@@ -113,13 +113,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly',
       priority: 0.95,
     },
-    // Tonight & Weekend pages
-    {
-      url: `${BASE_URL}/tonight`,
-      lastModified: lastmodFor('/tonight'),
-      changeFrequency: 'daily',
-      priority: 0.95,
-    },
+    // REMOVED: /tonight - next.config.ts permanently redirects it to
+    // /things-to-do-in-bahrain, so the URL can never render. Listing a
+    // redirect in the sitemap spends crawl budget on a URL that is never
+    // served, and its "daily" changeFrequency was a freshness claim the
+    // site cannot honour.
 
     // New SEO landing pages (Feb 2026)
     {
@@ -267,12 +265,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly',
       priority: 0.6,
     },
-    {
-      url: `${BASE_URL}/venues`,
-      lastModified: lastmodFor('/venues'),
-      changeFrequency: 'daily',
-      priority: 0.7,
-    },
+    // REMOVED: /venues - the route permanentRedirect()s to /places, so it is
+    // never served either. /places is the one canonical venue listing.
     {
       url: `${BASE_URL}/international`,
       lastModified: lastmodFor('/international'),
@@ -369,6 +363,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: lastmodFor('/content-guidelines'),
       changeFrequency: 'yearly',
       priority: 0.3,
+    },
+    // The emergency contacts page. It is a real, indexable, self-canonical
+    // page (its own title, description and canonical, robots index,follow)
+    // but it was missing from the sitemap, so Google had no sitemap path to
+    // it and reported "URL is unknown to Google" for a page that is live
+    // and linked.
+    {
+      url: `${BASE_URL}/emergency`,
+      lastModified: lastmodFor('/emergency'),
+      changeFrequency: 'monthly',
+      priority: 0.5,
     },
   ];
 
