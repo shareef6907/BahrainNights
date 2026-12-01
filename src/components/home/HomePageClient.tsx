@@ -8,7 +8,7 @@ import Image from 'next/image';
 // framer-motion removed for performance - using CSS animations instead
 import { MapPin, Clock, Star, ChevronRight, ChevronDown, Menu, X, Play, Building2, LogIn } from 'lucide-react';
 import { hasPlayableTrailer } from '@/lib/cinema/trailer';
-import { displayTitleFor } from '@/lib/cinema/film-identity';
+import { displayTitleFor, isUsableImage } from '@/lib/cinema/film-identity';
 import GlobalSearch from '@/components/search/GlobalSearch';
 import { useTranslation } from '@/lib/i18n/TranslationContext';
 import type { InternationalCountrySummary } from '@/lib/international-events';
@@ -241,19 +241,42 @@ function convertToMovieFormat(movie: HomepageMovie): Movie {
       ? `${hours}h ${mins}min`
       : `${mins}min`;
 
-  // Handle poster URL
+  /*
+   * THE COVER.
+   *
+   * These two helpers used to return '/images/movie-placeholder.jpg' and
+   * '/images/backdrop-placeholder.jpg' when a film had no artwork. Neither
+   * file exists in /public, so every such film rendered a 404 as a broken
+   * image where the cover should be. That is every newly added movie: the
+   * sync writes a poster_url and leaves backdrop_url null.
+   *
+   * A placeholder path is also a TRUTHY string, which made MovieModal's own
+   * `movie.backdrop || movie.poster` fallback dead code on this path — the
+   * homepage overrode it with a broken image instead.
+   *
+   * So: return '' when there is no usable image, and let the caller decide.
+   * The backdrop falls back to the poster — a film with no cover of its own
+   * is covered by its poster, which is the behaviour that was there before.
+   *
+   * The guard is isUsableImage from @/lib/cinema/film-identity, the same one
+   * the cinema page uses, so the page, the card, the hero and the modal
+   * cannot disagree about what counts as artwork.
+   */
   const getPosterUrl = (url: string | null): string => {
-    if (!url) return '/images/movie-placeholder.jpg';
-    if (url.startsWith('http')) return url;
+    if (!isUsableImage(url)) return '';
+    if (url!.startsWith('http')) return url!;
     return `https://image.tmdb.org/t/p/w500${url}`;
   };
 
-  // Handle backdrop URL
   const getBackdropUrl = (url: string | null): string => {
-    if (!url) return '/images/backdrop-placeholder.jpg';
-    if (url.startsWith('http')) return url;
+    if (!isUsableImage(url)) return '';
+    if (url!.startsWith('http')) return url!;
     return `https://image.tmdb.org/t/p/w1280${url}`;
   };
+
+  const poster = getPosterUrl(movie.poster_url);
+  // No cover of its own? The poster IS the cover.
+  const backdrop = getBackdropUrl(movie.backdrop_url) || poster;
 
   return {
     id: movie.id,
@@ -261,8 +284,11 @@ function convertToMovieFormat(movie: HomepageMovie): Movie {
     // a mangled title and its twin show the same, correct name.
     title: displayTitleFor(movie.title),
     slug: movie.slug,
-    poster: getPosterUrl(movie.poster_url),
-    backdrop: getBackdropUrl(movie.backdrop_url),
+    poster: poster,
+    // False when there is no usable poster artwork, so the modal renders a
+    // branded fallback instead of an image with an empty src.
+    hasPoster: !!poster,
+    backdrop: backdrop,
     rating: movie.tmdb_rating || 0,
     genres: movie.genre || [],
     duration: durationStr,
