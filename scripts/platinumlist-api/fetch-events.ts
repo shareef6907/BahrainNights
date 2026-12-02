@@ -11,19 +11,18 @@ dotenv.config({ path: resolve(__dirname, '../../.env.local') });
 dotenv.config({ path: resolve(__dirname, '../../.env') });
 
 import { createClient } from '@supabase/supabase-js';
-import type { PlatinumlistEvent, DbEvent, ApiResponse } from './types.js';
+import type { PlatinumlistEvent, DbEvent } from './types.js';
 import {
-  fetchFromPlatinumlist,
   generateAffiliateUrl,
   generateSlug,
   cleanDescription,
   log,
-  sleep,
   isBahrainEvent,
   extractVenueFromImageUrl,
   detectCountry,
   extractCity,
 } from './utils.js';
+import { fetchPlatinumlistFeed } from './feed.js';
 import { resolveSlugForUpsert } from '../../src/lib/slug.js';
 
 // Initialize Supabase client
@@ -162,57 +161,26 @@ function transformEvent(event: PlatinumlistEvent): DbEvent {
  * Fetch all events from Platinumlist API
  */
 async function fetchAllEvents(): Promise<PlatinumlistEvent[]> {
-  const allEvents: PlatinumlistEvent[] = [];
-  let page = 1;
-  const perPage = 50;
-  // Runaway guard only. The real end of the feed is decided by the API's own
-  // pagination metadata below -- NEVER by a hardcoded page count. A fixed cap
-  // silently truncates the feed the moment it grows, and because the feed is
-  // ordered oldest-first, the events that get dropped are the newest ones.
-  const maxPages = 2000; // runaway guard, not a page count
-  let hasMore = true;
+  // The feed is shared across all three sync phases -- it is fetched once per
+  // run and filtered per phase, instead of being walked three times over.
+  const feed = await fetchPlatinumlistFeed();
 
-  while (hasMore && page <= maxPages) {
-    log(`Fetching events page ${page}...`);
+  // Filter for Bahrain events that are not sold out and are not pure attractions
+  const bahrainEvents = feed.filter(e => {
+    // Must be from Bahrain
+    if (!isBahrainEvent(e)) return false;
 
-    const response = await fetchFromPlatinumlist<ApiResponse<PlatinumlistEvent>>(
-      `/events?page=${page}&per_page=${perPage}`
-    );
+    // Skip attractions (they go to attractions table)
+    if (e.is_attraction) return false;
 
-    if (!response || !response.data || response.data.length === 0) {
-      hasMore = false;
-      break;
-    }
+    // Must have tickets available (on sale)
+    if (e.status === 'sold out') return false;
 
-    // Filter for Bahrain events that are not sold out and are not pure attractions
-    const bahrainEvents = response.data.filter(e => {
-      // Must be from Bahrain
-      if (!isBahrainEvent(e)) return false;
+    return true;
+  });
 
-      // Skip attractions (they go to attractions table)
-      if (e.is_attraction) return false;
-
-      // Must have tickets available (on sale)
-      if (e.status === 'sold out') return false;
-
-      return true;
-    });
-
-    log(`Found ${bahrainEvents.length} Bahrain events on page ${page} (filtered from ${response.data.length})`);
-    allEvents.push(...bahrainEvents);
-
-    // Check pagination
-    if (response.meta?.pagination) {
-      hasMore = page < response.meta.pagination.total_pages;
-    } else {
-      hasMore = response.data.length === perPage;
-    }
-
-    page++;
-    await sleep(300); // Rate limiting
-  }
-
-  return allEvents;
+  log(`Found ${bahrainEvents.length} Bahrain events (filtered from ${feed.length})`);
+  return bahrainEvents;
 }
 
 /**

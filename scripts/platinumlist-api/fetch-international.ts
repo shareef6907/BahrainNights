@@ -11,20 +11,19 @@ dotenv.config({ path: resolve(__dirname, '../../.env.local') });
 dotenv.config({ path: resolve(__dirname, '../../.env') });
 
 import { createClient } from '@supabase/supabase-js';
-import type { PlatinumlistEvent, DbEvent, ApiResponse } from './types.js';
+import type { PlatinumlistEvent, DbEvent } from './types.js';
 import {
-  fetchFromPlatinumlist,
   generateAffiliateUrl,
   generateSlug,
   cleanDescription,
   log,
-  sleep,
   isInternationalEvent,
   detectCountry,
   extractCity,
   extractVenueFromImageUrl,
   getInternationalCountries,
 } from './utils.js';
+import { fetchPlatinumlistFeed } from './feed.js';
 
 // Initialize Supabase client
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -161,57 +160,26 @@ function transformEvent(event: PlatinumlistEvent): DbEvent {
  * International events are events from UAE, Saudi Arabia, Qatar, Egypt, Türkiye, UK
  */
 async function fetchAllInternationalEvents(): Promise<PlatinumlistEvent[]> {
-  const allEvents: PlatinumlistEvent[] = [];
-  let page = 1;
-  const perPage = 50;
-  // Runaway guard only. The real end of the feed is decided by the API's own
-  // pagination metadata below -- NEVER by a hardcoded page count. A fixed cap
-  // silently truncates the feed the moment it grows, and because the feed is
-  // ordered oldest-first, the events that get dropped are the newest ones.
-  const maxPages = 2000; // runaway guard, not a page count
-  let hasMore = true;
+  // The feed is shared across all three sync phases -- it is fetched once per
+  // run and filtered per phase, instead of being walked three times over.
+  const feed = await fetchPlatinumlistFeed();
 
-  while (hasMore && page <= maxPages) {
-    log(`Fetching international events page ${page}...`);
+  // Filter for international events (not Bahrain) that are not sold out and not attractions
+  const internationalEvents = feed.filter(e => {
+    // Must be from an international country (not Bahrain)
+    if (!isInternationalEvent(e)) return false;
 
-    const response = await fetchFromPlatinumlist<ApiResponse<PlatinumlistEvent>>(
-      `/events?page=${page}&per_page=${perPage}`
-    );
+    // Skip attractions (they go to attractions table)
+    if (e.is_attraction) return false;
 
-    if (!response || !response.data || response.data.length === 0) {
-      hasMore = false;
-      break;
-    }
+    // Must have tickets available
+    if (e.status === 'sold out') return false;
 
-    // Filter for international events (not Bahrain) that are not sold out and not attractions
-    const internationalEvents = response.data.filter(e => {
-      // Must be from an international country (not Bahrain)
-      if (!isInternationalEvent(e)) return false;
+    return true;
+  });
 
-      // Skip attractions (they go to attractions table)
-      if (e.is_attraction) return false;
-
-      // Must have tickets available
-      if (e.status === 'sold out') return false;
-
-      return true;
-    });
-
-    log(`Found ${internationalEvents.length} international events on page ${page} (filtered from ${response.data.length})`);
-    allEvents.push(...internationalEvents);
-
-    // Check pagination
-    if (response.meta?.pagination) {
-      hasMore = page < response.meta.pagination.total_pages;
-    } else {
-      hasMore = response.data.length === perPage;
-    }
-
-    page++;
-    await sleep(300); // Rate limiting
-  }
-
-  return allEvents;
+  log(`Found ${internationalEvents.length} international events (filtered from ${feed.length})`);
+  return internationalEvents;
 }
 
 /**
