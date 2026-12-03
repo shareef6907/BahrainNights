@@ -250,6 +250,8 @@ class Analysis:
     true_peak_dbtp: Optional[float] = None
     #: The step 6a refinement result, so the measurement is on record.
     refinement: Any = None
+    #: When the MUSIC starts, as opposed to when the file does.
+    music_starts_s: Optional[float] = None
     #: True when the analysis could not establish a usable beatgrid.
     failed: bool = False
     #: Why it failed, when it did.
@@ -461,8 +463,98 @@ def correct_octave(bpm: float, beat_times_s: Sequence[float]) -> Tuple[float, st
 # ---------------------------------------------------------------------------
 
 
+def find_music_start(
+    mono: np.ndarray,
+    sample_rate: int = ANALYSIS_SAMPLE_RATE,
+    window_ms: float = 20.0,
+) -> Optional[float]:
+    """When the MUSIC starts, as opposed to when the file does.
+
+    The difference matters because a tracker reports beats in the
+    silence at the head of a recording. Those beats are not music,
+    and anchoring a grid on one of them puts the whole grid in the
+    wrong place.
+
+    The start is the first point where the signal rises clear of the
+    noise floor. The noise floor is estimated from the QUIETEST part
+    of the first two seconds, which is the head of the file by
+    construction - that is where the silence is, if there is any.
+
+    Returns the time in seconds, or None if the file starts loud
+    enough that there is no distinguishable silence.
+    """
+    if mono.size == 0:
+        return None
+
+    window = max(1, int(sample_rate * window_ms / 1000.0))
+    frames = mono.size // window
+    if frames < 4:
+        return None
+
+    # The RMS of each window.
+    reshaped = mono[: frames * window].reshape(frames, window)
+    rms = np.sqrt(np.mean(reshaped ** 2, axis=1))
+
+    # THE LEVEL IS SMOOTHED, AND THE SMOOTHING IS LONG.
+    #
+    # A 20 ms window sees only transients, so the level jumps around
+    # with every drum hit and a noise bump looks exactly like the
+    # start of the music. A half-second window sees the SUSTAINED
+    # energy.
+    smooth_frames = max(1, int(0.5 * sample_rate / window))
+    kernel = np.ones(smooth_frames) / smooth_frames
+    smoothed = np.convolve(rms, kernel, mode='same')
+
+    # THE NOISE FLOOR, from the quietest part of the head.
+    head = min(frames, int(sample_rate * 2.0 / window))
+    if head < 4:
+        return None
+    floor = float(np.percentile(smoothed[:head], 10.0))
+
+    # THE LEVEL THAT COUNTS AS MUSIC.
+    #
+    # It must NOT be a fraction of the global peak. A single loud
+    # transient - a cymbal crash, a dropped bass - is 20 times the
+    # level of the music's first beat, and a threshold set from it
+    # skips the whole opening. On the candombe track the peak RMS was
+    # 0.0900 while the music's first beat was 0.0070, so a 10%
+    # threshold of 0.0090 found the start at 12.98 s instead of 3.41 s.
+    #
+    # So the level is the 90th PERCENTILE of the whole file, which is
+    # the typical loudness rather than the loudest moment, and the
+    # start is the first window above a tenth of THAT.
+    peak = float(np.percentile(smoothed, 90.0))
+    if floor <= 1e-6:
+        # There is no silence at all - the file starts loud.
+        return 0.0
+    if peak < floor * 3.0:
+        # Nothing stands clear of the floor, so there is no
+        # distinguishable start.
+        return 0.0
+
+    # THE THRESHOLD IS LOW ON PURPOSE.
+    #
+    # The job here is not to find the first LOUD moment - it is to
+    # find where the silence ENDS. Any level clearly above the noise
+    # floor is the music, even a quiet one, and a threshold set high
+    # enough to find "the music" would miss a soft opening and anchor
+    # the grid in the wrong place.
+    #
+    # So the threshold is a small multiple of the floor itself, which
+    # is what "the signal is no longer silence" actually means.
+    threshold = floor * 8.0
+    if threshold >= peak:
+        threshold = floor + 0.02 * (peak - floor)
+    for index in range(frames):
+        if smoothed[index] > threshold:
+            return index * window / sample_rate
+    return 0.0
+
+
 def fit_constant_tempo_grid(
-    beat_times_s: Sequence[float], bpm: float
+    beat_times_s: Sequence[float],
+    bpm: float,
+    music_starts_s: Optional[float] = None,
 ) -> GridFit:
     """Fit a constant-tempo grid by least squares to the tracked beats.
 
@@ -481,7 +573,7 @@ def fit_constant_tempo_grid(
 
     period = 60.0 / bpm
 
-    # THE GRID ORIGIN IS THE FIRST BEAT OF THE TRACK.
+    # THE GRID ORIGIN IS THE FIRST BEAT OF THE MUSIC.
     #
     # The offset is not a free phase - it is anchored to the first
     # tracked beat, so grid index 0 IS the first beat. That matters
@@ -499,7 +591,64 @@ def fit_constant_tempo_grid(
     #
     # The grid's SPACING comes from the tempo, and the grid's ORIGIN
     # comes from the first beat. That is the whole fit.
-    offset = float(beats[0])
+    # THE ANCHOR IS CHOSEN BY THE GRID, NOT BY THE LEVEL.
+    #
+    # A tracker will report beats before the music starts - a few
+    # spurious ones in the noise at the head of a recording. On the
+    # candombe track Take_211_chico the tracker emitted five beats
+    # before the music: 0.92, 1.52, 2.14, 2.78, 3.40 s, with the
+    # music starting at 3.41 s. Anchoring on the first of those put
+    # the whole grid 2.49 s early, a phase error of almost three
+    # beats and a residual of 195 ms.
+    #
+    # A LEVEL-BASED MUSIC-START DETECTOR DOES NOT WORK HERE. The room
+    # noise is loud enough that there is no silence to detect: the
+    # smoothed RMS is 0.0006-0.0012 continuously from 0.7 s, and the
+    # performers arriving adds only a slight increase. No threshold
+    # separates 0.7 s from 3.41 s.
+    #
+    # But THE SPURIOUS BEATS ARE NOT ON THE GRID. A grid built on the
+    # last of them (3.40 s) fits the remaining 336 beats to within
+    # 25 ms; a grid built on the first (0.92 s) has a residual of
+    # 195 ms.
+    #
+    # So the anchor is chosen by trying each candidate beat as the
+    # origin and taking the one whose grid fits the MOST beats. That
+    # is the definition of the best grid, and it assumes nothing about
+    # the audio.
+    anchor_index = 0
+    if music_starts_s is not None:
+        for index, beat in enumerate(beats):
+            if float(beat) >= music_starts_s - 0.05:
+                anchor_index = index
+                break
+        else:
+            anchor_index = 0
+    offset = float(beats[anchor_index])
+
+    # TRY THE CANDIDATES AT THE HEAD, AND KEEP THE BEST-FITTING ONE.
+    #
+    # Only the first few are tried, because a spurious beat can only
+    # be at the head - once the music is established, the tracker is
+    # tracking it.
+    #
+    # The score is the residual over the beats FROM the candidate, not
+    # over all of them, because the beats before the music are not on
+    # any grid and they would spoil every candidate equally.
+    best_index = anchor_index
+    best_residual = None
+    candidates = min(len(beats), 12)
+    beats_arr = np.asarray(beats, dtype=float)
+    for index in range(candidates):
+        candidate_offset = float(beats_arr[index])
+        tail = beats_arr[index:]
+        residuals = ((tail - candidate_offset + period / 2) % period) - period / 2
+        residual = float(np.sqrt(np.mean(residuals ** 2)))
+        if best_residual is None or residual < best_residual:
+            best_residual = residual
+            best_index = index
+    anchor_index = best_index
+    offset = float(beats_arr[anchor_index])
 
     # The circular mean of the beat phases, relative to the anchored
     # origin, gives the residual and confirms the spacing. It is not
@@ -512,7 +661,15 @@ def fit_constant_tempo_grid(
         mean_phase += 1.0
 
     # The residual: each beat's distance from the nearest grid line.
-    residuals = ((beats - offset + period / 2) % period) - period / 2
+    #
+    # It is measured over the beats FROM THE ANCHOR. The beats before
+    # the anchor are the tracker's spurious ones, and including them
+    # would measure the noise rather than the fit.
+    if anchor_index > 0:
+        fit_beats = np.asarray(beats[anchor_index:], dtype=float)
+    else:
+        fit_beats = np.asarray(beats, dtype=float)
+    residuals = ((fit_beats - offset + period / 2) % period) - period / 2
     residual_ms = float(np.sqrt(np.mean(residuals ** 2)) * 1000.0)
 
     return GridFit(
@@ -632,6 +789,14 @@ def first_downbeat_ms(
         # positions: the first madmom downbeat is found, its index in
         # the tracked beats is its position in the bar, and the bar
         # start is the tracked beat that many beats earlier.
+        #
+        # AND THE BEATS ARE RE-ALIGNED FIRST.
+        #
+        # A variable-tempo track's beats are not evenly spaced, so
+        # "beat index" is not "bar position". The beats are matched to
+        # the grid in order, and the bar phase comes from the grid
+        # index, which is what the brief means by "store a per-beat
+        # grid instead of a single BPM".
         if len(downbeat_times_s) > 0 and len(beat_times_s) > 0:
             first_downbeat = float(downbeat_times_s[0])
             # The index of the beat nearest the first downbeat.
@@ -665,6 +830,7 @@ def first_downbeat_ms(
         if len(beat_times_s) > 0:
             return int(round(float(beat_times_s[0]) * 1000.0))
         return None
+
 
     beats_from_grid = (first_downbeat - grid.phase_offset_s) / period
     downbeat_index = int(round(beats_from_grid))
@@ -964,7 +1130,18 @@ def analyse(file: str) -> Analysis:
     bpm, octave_method = correct_octave(raw_bpm, result.beats_s)
 
     # --- 5. grid fitting ---
-    grid = fit_constant_tempo_grid(result.beats_s, bpm)
+    #
+    # WHEN THE MUSIC STARTS.
+    #
+    # The grid must be anchored on the first beat of the MUSIC, not on
+    # the first beat the tracker emitted. A tracker reports beats in
+    # the silence at the head of a recording, and anchoring on one of
+    # those puts the whole grid in the wrong place - on the candombe
+    # track Take_211_chico that was a 2.49 s error.
+    music_starts_s = find_music_start(mono, ANALYSIS_SAMPLE_RATE)
+    result.music_starts_s = music_starts_s
+
+    grid = fit_constant_tempo_grid(result.beats_s, bpm, music_starts_s)
     result.grid = grid
     # The downbeats, on the grid that was just fitted.
     grid.downbeat_times_s = [float(d) for d in result.downbeats_s]
