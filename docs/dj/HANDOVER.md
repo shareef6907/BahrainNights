@@ -376,27 +376,35 @@ beat_this_candombe.zip  2072957923  6c30e2114f358e543a7decf955b28c0c
 is the dataset that matters most for the gate.** It is unpacked at
 `/Users/cheypunova/dj-datasets/beat_this_candombe/candombe.npz`.
 
-**The ballroom archive was still downloading when the project was
-paused** (it reached 3.75 GB of 4.78 GB). The download job was left
-running, so it may well have finished since. Check with:
+**ALL THREE ARCHIVES ARE DOWNLOADED, VERIFIED AND EXTRACTED.** The
+ballroom download finished after the project was paused. Every
+checksum was checked against the one **Zenodo publishes**:
 
 ```
-ls -la ~/dj-datasets/beat_this_*.part
-cat ~/dj-datasets/beat_this_CHECKSUMS.txt
+beat_this_gtzan.zip       306944985  39a7dfe6a6b0a5279a94d770506db879
+beat_this_candombe.zip   2072957923  6c30e2114f358e543a7decf955b28c0c
+beat_this_ballroom.zip   4780542478  8c2bc5363dd505d9122cbc65af0a58a1
 ```
 
-and then:
+And they are unpacked:
 
 ```
-bash scripts/dj/finish_beat_this_downloads.sh     # download + verify
-bash scripts/dj/extract_beat_this_audio.sh        # unpack, verifying first
+beat_this_gtzan/gtzan.npz         384,321,538 bytes    999 arrays
+beat_this_candombe/candombe.npz 2,516,512,410 bytes    770 arrays
+beat_this_ballroom/ballroom.npz 6,092,792,526 bytes 15,070 arrays
 ```
 
-verifies each against the checksum **Zenodo publishes** and renames
-it. A `.part` that already verifies is simply renamed; one that does
-not is restarted, because a partial download cannot be resumed.
+**ballroom is 685 tracks of ballroom DANCE music, and it has the same
+phase-shifted and time-stretched structure as candombe** — 15,070
+arrays for 685 tracks, so each track carries its base spectrogram plus
+a family of `ps` and `ts` variants. That is the dataset closest to
+the dance music the brief actually cares about.
 
-`scripts/dj/inspect_npz.py` prints what is in an `.npz` archive.
+**So the downbeat truth now covers 1,719 tracks with artwork across
+three datasets** — 999 gtzan, 685 ballroom, 35 candombe — and the
+phase-shifted variants turn the phase question into arithmetic.
+
+`scripts/dj/inspect_npz.py` prints what is in any `.npz` archive.
 
 ---
 
@@ -422,6 +430,8 @@ directory, not a temp directory, so nothing will clean it up.
                                       md5 39a7dfe6a6b0a5279a94d770506db879
   beat_this_candombe.zip           2.0 GB   35 tracks, mel spectrograms
                                       md5 6c30e2114f358e543a7decf955b28c0c
+  beat_this_ballroom.zip           4.6 GB   685 tracks, mel spectrograms
+                                      md5 8c2bc5363dd505d9122cbc65af0a58a1
   beat_this_annotations/            31 MB   the downbeat truth for 16 datasets
                                       md5 a11e22e5f9aec7b14d8dd92b6251117c
   track_table.json                           the normalised table
