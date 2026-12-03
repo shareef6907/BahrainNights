@@ -955,12 +955,38 @@ def _normalise_key_name(raw: str) -> Tuple[Optional[str], Optional[str]]:
     return (text or None), scale
 
 
+#: The ENHARMONIC equivalents.
+#:
+#: Essentia says "Bb" and the Camelot table is keyed on "A#", so
+#: without this the detector's own Camelot number is None for a track
+#: whose key was detected perfectly. And a None is scored as a
+#: FAILURE, so the key criterion was failing 137 tracks that agreed
+#: with the annotation.
+_ENHARMONIC = {
+    'C#': 'Db', 'Db': 'C#',
+    'D#': 'Eb', 'Eb': 'D#',
+    'F#': 'Gb', 'Gb': 'F#',
+    'G#': 'Ab', 'Ab': 'G#',
+    'A#': 'Bb', 'Bb': 'A#',
+}
+
+
 def to_camelot(key: Optional[str], scale: Optional[str]) -> Optional[str]:
-    """Convert a key and scale to Camelot notation."""
+    """Convert a key and scale to Camelot notation.
+
+    The enharmonic spelling is tried as well, because Essentia and the
+    annotations do not always agree on which spelling to use and
+    "A# major" and "Bb" are the same key.
+    """
     if not key:
         return None
     table = _CAMELOT_MINOR if scale == 'minor' else _CAMELOT_MAJOR
-    return table.get(key)
+    if key in table:
+        return table[key]
+    alternative = _ENHARMONIC.get(key)
+    if alternative and alternative in table:
+        return table[alternative]
+    return None
 
 
 def detect_key(path: str) -> KeyInfo:

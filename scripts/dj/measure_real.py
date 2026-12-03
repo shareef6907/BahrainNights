@@ -45,27 +45,47 @@ CAMELOT_MINOR = {
 }
 
 #: The annotation spellings, mapped to a note name.
+#:
+#: THE FLATS ARE NOT THE NATURAL NOTES.
+#:
+#: An earlier version had 'B♭': 'B' and 'Bb': 'B', which mapped the
+#: flat B to B NATURAL. So "Bb major" parsed as the note B, and the
+#: Camelot number came out 1B instead of 6B - and every track whose
+#: key is a flat was being compared against the wrong key.
+#:
+#: The accidentals are mapped to their SHARP spelling, and the
+#: enharmonic step happens later, on the Camelot table.
 NOTE_ALIASES = {
-    'A♯': 'A#', 'A#': 'A#', 'B♭': 'B', 'Bb': 'B', 'B♭': 'B',
-    'C♯': 'C#', 'C#': 'C#', 'D♯': 'D#', 'D#': 'D#',
-    'F♯': 'F#', 'F#': 'F#', 'G♯': 'G#', 'G#': 'G#',
-    'E♭': 'D#', 'Eb': 'D#', 'D♭': 'C#', 'Db': 'C#',
-    'G♭': 'F#', 'Gb': 'F#', 'A♭': 'G#', 'Ab': 'G#',
-    'D B': 'C#',
+    'A♯': 'A#', 'A#': 'A#',
+    'B♭': 'Bb', 'Bb': 'Bb',
+    'C♯': 'C#', 'C#': 'C#',
+    'D♯': 'D#', 'D#': 'D#',
+    'F♯': 'F#', 'F#': 'F#',
+    'G♯': 'G#', 'G#': 'G#',
+    'E♭': 'Eb', 'Eb': 'Eb',
+    'D♭': 'Db', 'Db': 'Db',
+    'G♭': 'Gb', 'Gb': 'Gb',
+    'A♭': 'Ab', 'Ab': 'Ab',
 }
 
 
 def normalise_note(text: str) -> Optional[str]:
-    """The note name from an annotation spelling."""
+    """The note name from an annotation spelling.
+
+    The accidental is matched BEFORE the plain letter, because "Bb"
+    starts with "B" and a letter-first match would turn it into B
+    natural.
+    """
     text = (text or '').strip()
     if not text:
         return None
     if text in NOTE_ALIASES:
         return NOTE_ALIASES[text]
-    # A♯ and friends, then a plain letter.
-    for symbol, replacement in NOTE_ALIASES.items():
+    # The accidentals first, longest symbol first so "A#" is not
+    # matched as "A".
+    for symbol in sorted(NOTE_ALIASES, key=len, reverse=True):
         if text.startswith(symbol):
-            return replacement
+            return NOTE_ALIASES[symbol]
     for letter in 'ABCDEFG':
         if text.startswith(letter):
             return letter
