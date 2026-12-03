@@ -170,14 +170,51 @@ This is worth stating plainly: **the first thing that broke was my own
 test fixture.** A test set that cannot be trusted produces a false
 signal in both directions.
 
+## THE TRANSITION ENGINE
+
+`scripts/dj/engine/transition.py` is the planner. It is **licence-clean** -
+no madmom, no Essentia, no encumbered library - because it consumes the
+ANALYSIS OUTPUT, whatever detector produced it.
+
+It does four things:
+
+1. **Scores every candidate** and takes the best, on the brief's weights:
+   tempo 0.30, harmonic 0.30, energy 0.25, repetition 0.15. The
+   disqualifiers short-circuit, because a disqualifier is absolute and
+   must not be overridable by a high score elsewhere.
+2. **Handles guest requests**: a request overrides the score entirely,
+   subject only to the tempo and key disqualifiers. A request that fails
+   those is HELD and played at the next point where it fits, not dropped.
+3. **Models the night** as a four-phase energy curve with the brief's
+   breathers every ~40 minutes and the release that comes down.
+4. **Builds the transition PLAN**, with every gain and EQ ramp computed at
+   plan time, so a stalled main thread cannot derail a transition.
+
+### THE 6% LIMIT IS IN CODE
+
+`build_transition` returns `None` for a track over the limit, and
+`score_track` disqualifies it. The planner picks a DIFFERENT TRACK rather
+than stretch harder.
+
+### THE TESTS FOUND FOUR REAL BUGS
+
+`scripts/dj/test_transition.py` - 49 checks, all passing.
+
+| Bug | What was wrong |
+|---|---|
+| the Camelot wheel | it was ONE 24-entry circle. It is TWO circles of twelve, one per mode, and a harmonic distance is measured WITHIN a mode. The relative major/minor is the one relationship that crosses between them, and it is free |
+| the bass swap | the outgoing ramp ended at beat 16 and the incoming at beat 32, so they NEVER crossed and both kick drums played from beat 9. The curves are now split at the crossover so they cross at beat 16 by construction |
+| cut_on_drop | it compared bar 0 with bar 1 and wanted bar 1 to be louder. That is not a drop - a drop is a sudden loud entrance, so the first bar is now read against the track's own baseline |
+| the 6% limit | it rejected a track at EXACTLY 6%, because of floating point. There is now a tolerance, because a percentage must not reject a track that is exactly at the limit |
+
 ## WHAT IS NOT IN THIS PHASE
 
 - The playback half of the engine: `load`, `cue`, `play`, `transition`,
-  `setGain`.
+  `setGain`. The PLANNER half of `transition` is done; the Web Audio
+  EXECUTOR is not.
 - Stem separation (htdemucs), which needs torch on the MPS backend.
 - The time-stretch limit, the loudness normalisation, the energy curve.
 - Any UI, including the manual grid-correction screen.
-- The transition engine.
 - Anything on the site.
 
 ## HOW TO RUN IT
@@ -185,7 +222,8 @@ signal in both directions.
     bash scripts/dj/setup_env.sh
     .venv-aidj/bin/python scripts/dj/make_test_tracks.py tests/fixtures/generated
     .venv-aidj/bin/python scripts/dj/run_beatgrid_gate.py
+    .venv-aidj/bin/python scripts/dj/test_transition.py
 
 `setup_env.sh` is the whole environment setup and it ends by proving the
 stack runs. `run_beatgrid_gate.py` exits non-zero if any track fails,
-so it can be a CI check.
+and so does `test_transition.py`, so both can be CI checks.
