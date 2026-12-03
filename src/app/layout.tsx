@@ -157,9 +157,17 @@ export default function RootLayout({
                     height: 512
                   },
                   description: "Bahrain's premier guide to events, dining, nightlife, and entertainment. Discover the best things to do in Bahrain and the region.",
+                  /*
+                   * NO FACEBOOK ENTRY.
+                   *
+                   * There is no live Bahrain Nights Facebook page. A
+                   * sameAs pointing at a page that does not exist is an
+                   * SEO liability, so the entry is removed rather than
+                   * left to rot. The Instagram entry is the real
+                   * bh.nights account.
+                   */
                   sameAs: [
                     'https://www.instagram.com/bh.nights/',
-                    'https://facebook.com/BahrainNights',
                     'https://www.eventsbahrain.com',
                     'https://www.filmproductionbahrain.com'
                   ],
