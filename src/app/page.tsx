@@ -1,5 +1,4 @@
 import { supabaseAdmin } from '@/lib/supabase';
-import { endAtAfterNow } from '@/lib/utils/event-filter';
 import HomePageClient, { HomepageMovie, TodayEvent } from '@/components/home/HomePageClient';
 import { getInternationalCountrySummaries } from '@/lib/international-events';
 import { getBookingUrlsByMovie } from '@/lib/cinema/booking-urls';
@@ -275,87 +274,6 @@ async function getLiveEventCounts() {
 }
 
 // Fetch stats for the homepage
-async function getStats() {
-  const defaultStats = { events: 0, venues: 0, cinema: 0, offers: 0, explore: 0, attractions: 0, blog: 0 };
-
-  try {
-    // Fetch counts in parallel (only Bahrain events for event count)
-    const [eventsResult, venuesResult, moviesResult, attractionsResult, blogResult] = await Promise.all([
-      supabaseAdmin.from('events').select('id', { count: 'exact', head: true }).eq('status', 'published').eq('is_hidden', false).eq('country', 'Bahrain'),
-      supabaseAdmin.from('venues').select('id', { count: 'exact', head: true }),
-      supabaseAdmin.from('movies').select('id', { count: 'exact', head: true }).eq('is_now_showing', true),
-      supabaseAdmin.from('attractions').select('id', { count: 'exact', head: true }).eq('is_active', true),
-      supabaseAdmin.from('blog_articles').select('id', { count: 'exact', head: true }).eq('status', 'published'),
-    ]);
-
-    return {
-      events: eventsResult.count || 0,
-      venues: venuesResult.count || 0,
-      cinema: moviesResult.count || 0,
-      offers: 0, // Will be added later
-      explore: 0, // Will be added later
-      attractions: attractionsResult.count || 0,
-      blog: blogResult.count || 0,
-    };
-  } catch (error) {
-    console.error('Error fetching stats:', error);
-    return defaultStats;
-  }
-}
-
-// Fetch happening now events (events happening today)
-async function getHappeningNowEvents() {
-  const today = new Date().toISOString().split('T')[0];
-  
-  const { data, error } = await supabaseAdmin
-    .from('events')
-    .select('id, title, slug, venue_name, cover_url, category, date, time, end_time, affiliate_url, booking_url, source_url')
-    .eq('status', 'published')
-    .eq('is_hidden', false)
-    .eq('country', 'Bahrain')
-    .eq('date', today)
-    .order('time', { ascending: true })
-    .limit(6);
-
-  if (error) {
-    console.error('Error fetching happening now events:', error);
-    return [];
-  }
-
-  return data || [];
-}
-
-// Fetch trending data for Trending This Week section
-async function getTrendingData() {
-  const today = new Date().toISOString().split('T')[0];
-  
-  const [venuesResult, eventsResult] = await Promise.all([
-    // Top 5 venues by view count
-    supabaseAdmin
-      .from('venues')
-      .select('id, name, slug, category, area, rating, image_url, view_count')
-      .eq('status', 'approved')
-      .order('view_count', { ascending: false })
-      .limit(5),
-    // Top 3 upcoming events by view count  
-    supabaseAdmin
-      .from('events')
-      .select('id, title, slug, venue_name, date, cover_url, view_count')
-      .eq('status', 'published')
-      .eq('is_hidden', false)
-      .eq('country', 'Bahrain')
-      .gte('date', today)
-      .gt('end_at', endAtAfterNow())
-      .order('view_count', { ascending: false })
-      .limit(3),
-  ]);
-
-  return {
-    venues: venuesResult.data || [],
-    events: eventsResult.data || [],
-  };
-}
-
 // Fetch surprise me data (random events, places, attractions)
 async function getSurpriseData() {
   const today = new Date().toISOString().split('T')[0];
@@ -421,14 +339,11 @@ async function getSurpriseData() {
 // Server Component - data is fetched BEFORE the page renders
 export default async function BahrainNightsHomepage() {
   // Fetch all data on the server - NO loading state needed!
-  const [movies, stats, todayEvents, internationalEvents, happeningNowEvents, surpriseData, trendingData, liveEventCounts, internationalCountries] = await Promise.all([
+  const [movies, todayEvents, internationalEvents, surpriseData, liveEventCounts, internationalCountries] = await Promise.all([
     getMovies(),
-    getStats(),
     getTodayEvents(),
     getInternationalEvents(),
-    getHappeningNowEvents(),
     getSurpriseData(),
-    getTrendingData(),
     getLiveEventCounts(),
     getInternationalCountrySummaries(),
   ]);
@@ -445,13 +360,10 @@ export default async function BahrainNightsHomepage() {
   return (
     <HomePageClient
       initialMovies={moviesWithUrls}
-      initialStats={stats}
       initialTodayEvents={todayEvents}
       initialInternationalEvents={internationalEvents}
       initialInternationalCountries={internationalCountries}
-      initialHappeningNowEvents={happeningNowEvents}
       initialSurpriseData={surpriseData}
-      initialTrendingData={trendingData}
       initialLiveEventCounts={liveEventCounts}
     />
   );

@@ -91,6 +91,38 @@ and `MovieCard.tsx` may receive `<PosterImage>`; their trailer blocks may not ch
 - **"Trending This Week"** — the Top 5 Venues / Top 3 Events toggle block. It rendered
   "0 views this week" with an empty row.
 
+### Also removed from the homepage in the same rebuild (3 Dec 2026)
+
+The rebuild brief asked for **exactly four sections** — Header, Cinema, Upcoming Local
+Events, International / GCC Events. Everything that sat between those anchors was cut,
+with its data fetches, not hidden:
+
+| Removed | Was | Data fetch deleted with it |
+|---|---|---|
+| Premium Ad Slider | the homepage's only ad slot (`placement=slider`) | `AdBanner` deferred mount + `showAds` timer |
+| "Happening Now" | live countdown strip | `getHappeningNowEvents()` (6 rows/day) |
+| "Tonight Quick View" | expandable tonight filter | shared `getHappeningNowEvents()` payload |
+| "Your Favorites" bar | localStorage saved-items strip | none (client-only) |
+| Category tile counts | 8 `COUNT(*)` queries | `getStats()` |
+
+**Deleted component files** (do not re-add): `components/home/CategoryShowcase.tsx`,
+`TrendingSection.tsx`, `HappeningNow.tsx`, `TonightQuickView.tsx`, `FavoritesBar.tsx`.
+
+**Monetisation consequence:** the homepage no longer serves ads. `GET
+/api/public/ads?targetPage=homepage&placement=slider` returned `{"ads":[]}` on 3 Dec
+2026, so no live revenue was lost — but any future homepage ad must be placed in a
+section that exists. `/offers` and `/places` keep their ad slots.
+
+**SEO consequence:** the six category tiles were the only links to `/events?category=sports`
+and `/attractions?category=family` in the *server-rendered* HTML (the header dropdowns
+are hover/click-expanded, so a crawler never sees them). Both now have footer links:
+`/events?category=sports` and `/events?category=family` in the Events column,
+`/family-kids` in the Explore column.
+
+**Kept, deliberately:** the hero (video masthead + the page's only `<h1>`) and the
+"Tonight in Bahrain" / "This Weekend" sub-links. Removing the hero would have deleted
+the homepage's only H1.
+
 These were deleted from the codebase, not hidden. Do not restore them under any framing
 (SEO, engagement, A/B test, "just temporarily"). The crawl paths to those category pages
 are preserved via the header nav / footer, not via the grid.
