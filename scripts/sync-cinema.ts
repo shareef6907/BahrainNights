@@ -362,6 +362,70 @@ async function findTrailer(
 /**
  * Create slug from title
  */
+/**
+ * THE POSTER INGEST GUARD (3 Dec 2026).
+ *
+ * A poster URL is only written to the database when it actually resolves to
+ * an image. A dead URL is worse than no URL at all: the render-time fallback
+ * (`<PosterImage>`) can catch a 404 at runtime, but a dead URL in the row is
+ * a dead URL in the sitemap, in the JSON-LD and in every share card.
+ *
+ * The rule the sync now follows:
+ *   - validate the URL returns HTTP 200 and an `image/*` content type
+ *   - a failure is retried ONCE
+ *   - a definite failure (404, 500, not an image) -> write null and log the title
+ *   - a network/timeout failure -> do not write the poster at all, so the
+ *     value a previous successful run stored is not blanked by a flaky network
+ */
+async function validatePosterUrl(
+  url: string | null | undefined
+): Promise<{ ok: boolean; url: string | null; reason: string }> {
+  if (!url || !url.trim()) return { ok: false, url: null, reason: 'empty' };
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let status = 0;
+    let contentType: string | null = null;
+    try {
+      const res = await fetch(url, {
+        method: 'HEAD',
+        redirect: 'follow',
+        signal: AbortSignal.timeout(10_000),
+      });
+      status = res.status;
+      contentType = res.headers.get('content-type');
+      // Some CDNs answer HEAD with no content-type. Fall back to a 1-byte GET.
+      if (status === 200 && !contentType) {
+        const probe = await fetch(url, {
+          method: 'GET',
+          headers: { Range: 'bytes=0-0' },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(10_000),
+        });
+        contentType = probe.headers.get('content-type');
+      }
+    } catch {
+      // Network error / timeout: retry once, then give up WITHOUT nulling.
+      if (attempt === 2) return { ok: false, url: null, reason: 'network-error' };
+      await new Promise((r) => setTimeout(r, 1500));
+      continue;
+    }
+
+    if (status === 200 && contentType && contentType.startsWith('image/')) {
+      return { ok: true, url, reason: 'ok' };
+    }
+    if (attempt === 2) {
+      return {
+        ok: false,
+        url: null,
+        reason: contentType ? `http-${status} ${contentType}` : `http-${status}`,
+      };
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+
+  return { ok: false, url: null, reason: 'unknown' };
+}
+
 function createSlug(title: string): string {
   return title
     .toLowerCase()
@@ -577,7 +641,19 @@ async function upsertMovie(
     // null would blank out a value a previous run stored.
     if (tmdbData) {
       payload.tmdb_id = tmdbId;
-      if (posterUrl) payload.poster_url = posterUrl;
+      if (posterUrl) {
+        // THE INGEST GUARD: never write a poster URL that does not resolve.
+        const posterCheck = await validatePosterUrl(posterUrl);
+        if (posterCheck.ok) {
+          payload.poster_url = posterCheck.url;
+        } else if (posterCheck.reason === 'network-error') {
+          // Do not blank a good poster because the network blinked.
+          console.warn(`  ⚠️ Poster check inconclusive for "${canonicalTitle}" (${posterCheck.reason}) — keeping the stored poster`);
+        } else {
+          console.warn(`  ⚠️ Poster rejected for "${canonicalTitle}" (${posterCheck.reason}) — writing null`);
+          payload.poster_url = null;
+        }
+      }
       if (backdropUrl) payload.backdrop_url = backdropUrl;
       payload.genre = genres;
       payload.rating = tmdbData.release_dates?.results?.[0]?.release_dates?.[0]?.certification || null;
@@ -626,7 +702,18 @@ async function upsertMovie(
        * bare title and nothing else, which is what produced the "BAHRAIN
        * NIGHTS" placeholder cards.
        */
-      if (cinemaPosterUrl) payload.poster_url = cinemaPosterUrl;
+      if (cinemaPosterUrl) {
+        // The cinema's own poster goes through the same guard.
+        const cinemaPosterCheck = await validatePosterUrl(cinemaPosterUrl);
+        if (cinemaPosterCheck.ok) {
+          payload.poster_url = cinemaPosterCheck.url;
+        } else if (cinemaPosterCheck.reason === 'network-error') {
+          console.warn(`  ⚠️ Poster check inconclusive for "${canonicalTitle}" (${cinemaPosterCheck.reason}) — keeping the stored poster`);
+        } else {
+          console.warn(`  ⚠️ Cinema poster rejected for "${canonicalTitle}" (${cinemaPosterCheck.reason}) — writing null`);
+          payload.poster_url = null;
+        }
+      }
       if (cinemaFields?.durationMinutes) {
         payload.duration_minutes = cinemaFields.durationMinutes;
         payload.runtime = cinemaFields.durationMinutes;

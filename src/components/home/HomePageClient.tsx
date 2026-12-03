@@ -9,6 +9,7 @@ import Image from 'next/image';
 import { MapPin, Clock, Star, ChevronRight, ChevronDown, Menu, X, Play, Building2, LogIn } from 'lucide-react';
 import { hasPlayableTrailer } from '@/lib/cinema/trailer';
 import { displayTitleFor, isUsableImage } from '@/lib/cinema/film-identity';
+import PosterImage from '@/components/cinema/PosterImage';
 import GlobalSearch from '@/components/search/GlobalSearch';
 import { useTranslation } from '@/lib/i18n/TranslationContext';
 import type { InternationalCountrySummary } from '@/lib/international-events';
@@ -737,15 +738,17 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
                   onClick={() => handleMovieClick(movie)}
                   className="group relative rounded-2xl overflow-hidden cursor-pointer block hover:scale-[1.02] transition-transform duration-200"
                 >
-                  <Image
-                    src={movie.poster_url?.startsWith('http') ? movie.poster_url : movie.poster_url ? `https://image.tmdb.org/t/p/w500${movie.poster_url}` : 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=300&h=450&fit=crop'}
+                  <PosterImage
+                    src={movie.poster_url}
                     alt={movie.title}
+                    title={movie.title}
                     width={300}
                     height={450}
-                    className="w-full h-[280px] md:h-[450px] object-cover group-hover:scale-105 transition-transform duration-300"
+                    className="w-full h-[280px] md:h-[450px]"
+                    imageClassName="object-cover group-hover:scale-105 transition-transform duration-300"
                     sizes="(max-width: 768px) 50vw, 25vw"
                     priority={index < 2}
-                    loading={index < 2 ? 'eager' : 'lazy'}
+                    unoptimized
                   />
                   {/*
                     The play buttons.
