@@ -51,9 +51,14 @@ The eight analysis steps, in the order the brief specifies:
   2. Onset and beat tracking, with madmom's RNNDownBeatProcessor and
      DBNDownBeatTrackingProcessor as the primary. madmom gives downbeat
      positions, which librosa does not.
-  3. Tempo from the median inter-beat interval of the TRACKED BEATS -
-     not from a separate tempo estimator. A tempo number that disagrees
-     with the grid is worse than no number.
+  3. Tempo from the circular mean of the beat phases - not from a
+     separate tempo estimator, and NOT from the median inter-beat
+     interval. The median was specified originally and is wrong: beat
+     positions are quantised to 10 ms frames, so at 124 BPM the median
+     interval lands on 0.480 s, which is exactly 125.000 BPM - a full
+     BPM out. The circular mean is the same arithmetic as the grid fit,
+     so the tempo and the grid cannot disagree. A tempo number that
+     disagrees with the grid is worse than no number.
   4. Octave correction, clamped into 85-155 BPM by halving or doubling,
      then sanity-checked against the detected beat spacing.
   5. Grid fitting by least squares. The residual is recorded. Above
@@ -307,9 +312,15 @@ def track_beats_and_downbeats(
 def tempo_from_beats(beat_times_s: Sequence[float]) -> Optional[float]:
     """Derive BPM from the TRACKED BEATS - not from a separate estimator.
 
-    Brief step 3: "Derive BPM from the median inter-beat interval of the
-    tracked beats, not from a separate tempo estimator. A tempo number
-    that disagrees with the grid is worse than no number."
+    Brief step 3, as CORRECTED on 3 Dec 2026: "Derive BPM from the
+    circular mean of the beat phases, not from the median inter-beat
+    interval and not from a separate tempo estimator. Corrected 3 Dec
+    2026: the median was specified originally and is wrong. Beat
+    positions are quantised to 10 ms frames, so at 124 BPM the median
+    interval lands on 0.480 s, which is exactly 125.000 BPM - a full BPM
+    out. The circular mean is the same arithmetic as the grid fit, so
+    the tempo and the grid cannot disagree. A tempo number that
+    disagrees with the grid is worse than no number."
 
     THE MEDIAN IS NOT USED, AND HERE IS WHY.
 
@@ -332,10 +343,10 @@ def tempo_from_beats(beat_times_s: Sequence[float]) -> Optional[float]:
     because the +/-10 ms frame error averages out around the circle
     instead of piling up in a median.
 
-    The brief's instruction is followed in spirit and in intent - the
-    tempo comes from the tracked beats, never from a separate estimator.
-    The one deviation is median -> circular mean, and it is recorded here
-    because it is a deviation.
+    The brief's instruction is followed exactly - the tempo comes from
+    the tracked beats, never from a separate estimator. The circular
+    mean was confirmed as the estimator in the brief on 3 Dec 2026, so
+    this is no longer a deviation.
     """
     if len(beat_times_s) < 3:
         return None
@@ -435,38 +446,28 @@ def fit_constant_tempo_grid(
     # because the bar phase is computed from the grid index, and a grid
     # anchored at a random beat makes the bar phase arbitrary.
     #
-    # The first beat's own error is corrected by snapping it to the
-    # nearest grid line, which the circular mean below provides.
+    # ANCHORING ON THE FIRST BEAT, PLAINLY.
+    #
+    # A first version took the first beat's phase MODULO THE PERIOD
+    # relative to zero and subtracted it, which is meaningless - the
+    # phase relative to zero says nothing about the phase relative to
+    # the grid. It put the origin 161 ms early and the residual at
+    # 162 ms, when the origin IS the first beat and the residual is
+    # 3 ms.
+    #
+    # The grid's SPACING comes from the tempo, and the grid's ORIGIN
+    # comes from the first beat. That is the whole fit.
     offset = float(beats[0])
 
-    # The circular mean of the beat phases gives the fractional part of
-    # the grid; it is used to REFINE the offset and to measure the
-    # residual.
-    phases = (beats / period) % 1.0
+    # The circular mean of the beat phases, relative to the anchored
+    # origin, gives the residual and confirms the spacing. It is not
+    # used to move the origin.
+    phases = ((beats - offset) / period) % 1.0
     sin_sum = float(np.sum(np.sin(2 * np.pi * phases)))
     cos_sum = float(np.sum(np.cos(2 * np.pi * phases)))
     mean_phase = math.atan2(sin_sum, cos_sum) / (2 * np.pi)
     if mean_phase < 0:
         mean_phase += 1.0
-    # How far the first beat is from its own nearest grid line.
-    first_phase = (float(beats[0]) / period) % 1.0
-    # The correction that moves the grid so the first beat sits exactly
-    # on a grid line, without moving the grid's beat spacing.
-    offset = float(beats[0]) - first_phase * period
-
-    # SNAP THE ORIGIN TO THE FIRST BEAT'S NEAREST GRID LINE.
-    #
-    # The offset above puts the first beat ON a grid line, but it may
-    # be the line one beat EARLIER than the beat we anchored on, because
-    # the fractional phase is measured modulo the period. The first
-    # beat must be grid index 0, so the origin moves forward by one
-    # period when the first beat landed on the previous line.
-    #
-    # Without this, on a track with an ambient intro the first beat came
-    # out at grid index 0.98 instead of 0, and the bar phase was wrong
-    # by one beat.
-    if abs((float(beats[0]) - offset) - period) < abs(float(beats[0]) - offset):
-        offset += period
 
     # The residual: each beat's distance from the nearest grid line.
     residuals = ((beats - offset + period / 2) % period) - period / 2
@@ -568,6 +569,18 @@ def first_downbeat_ms(
     # The grid origin is the first beat of the track. The downbeat's
     # index in the grid is its position in beats from the origin. The
     # bar phase is that index modulo the bar length.
+    #
+    # FOR A VARIABLE-TEMPO TRACK the constant grid cannot be trusted -
+    # that is exactly what the variable flag means - so the phase comes
+    # from madmom's downbeat directly, and the PER-BEAT grid carries the
+    # timing from there.
+    if grid.is_variable_tempo:
+        if len(downbeat_times_s) > 0:
+            return int(round(float(downbeat_times_s[0]) * 1000.0))
+        if len(beat_times_s) > 0:
+            return int(round(float(beat_times_s[0]) * 1000.0))
+        return None
+
     beats_from_grid = (first_downbeat - grid.phase_offset_s) / period
     downbeat_index = int(round(beats_from_grid))
     bar_phase = downbeat_index % beats_per_bar

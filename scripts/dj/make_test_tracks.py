@@ -88,6 +88,34 @@ def _shaker(sr: int = SR) -> np.ndarray:
     return (noise * 0.05).astype(np.float32)
 
 
+def phase_offset_for(kind: str, bpm: float, sr: int = SR) -> float:
+    """Where the first downbeat of this track really is.
+
+    THE FIX FOR THE PHASE TEST HAVING NO POWER.
+
+    A fixture whose first downbeat is at 0.0000 s tests nothing,
+    because "return 0" is a perfect answer. So every track's first
+    downbeat is placed at an offset that:
+
+    - is NOT zero
+    - is DIFFERENT in every track
+    - is derived from the track's own identity, so it cannot be guessed
+    - is NOT a whole number of beats, so it cannot be inferred from the
+      beat spacing alone
+    """
+    # A stable hash of the identity, so the same track always gets the
+    # same offset and the ground truth is reproducible.
+    digest = 0
+    for char in ('%s|%.4f' % (kind, bpm)):
+        digest = (digest * 131 + ord(char)) % 1000003
+
+    beat_seconds = 60.0 / bpm
+    # Between 1.5 and 9.5 beats, plus a sub-beat fraction that is not
+    # a round number.
+    beats_in = 1.5 + (digest % 800) / 100.0
+    return beats_in * beat_seconds
+
+
 def build_track(
     kind: str,
     bpm: float = 124.0,
@@ -102,6 +130,12 @@ def build_track(
     rng = np.random.RandomState(abs(hash(kind)) % (2 ** 31))
     beat_times: list = []
 
+    # THE LEAD-IN. The music starts this far into the file, and the
+    # first downbeat is at that point. Nothing is at 0.0000 s, so the
+    # phase has to be measured rather than guessed.
+    lead_in = phase_offset_for(kind, bpm, sr)
+    lead_samples = int(lead_in * sr)
+
     if kind == 'ambient_intro':
         # 4 bars of no beat at all, then 12 bars of four-on-the-floor.
         intro_bars = 4
@@ -111,7 +145,8 @@ def build_track(
     total_bars = intro_bars + bars
     beat_seconds = 60.0 / bpm
     bar_seconds = beat_seconds * 4
-    total_seconds = total_bars * bar_seconds
+    # The audio is the LEAD-IN of silence plus the music.
+    total_seconds = lead_in + total_bars * bar_seconds
     n = int(total_seconds * sr)
     audio = np.zeros(n, dtype=np.float32)
 
@@ -122,7 +157,7 @@ def build_track(
     kick = _kick(sr)
 
     for bar in range(total_bars):
-        bar_start = bar * bar_seconds
+        bar_start = lead_in + bar * bar_seconds
         is_intro = bar < intro_bars
 
         for beat in range(4):
@@ -177,33 +212,60 @@ def build_track(
     if kind == 'variable_tempo':
         # Drift the tempo by 6% across the track. The generator applies a
         # time warp so the beat times are known exactly.
+        #
+        # THE LEAD-IN MUST SURVIVE. A first version re-rendered the
+        # track from scratch and lost the lead-in, so the first beat
+        # landed at 0.0 and the phase test measured nothing again.
         drift = 0.06
         positions = []
         for i, t in enumerate(beat_times):
             frac = i / max(1, len(beat_times) - 1)
-            positions.append(t * (1.0 + drift * frac))
+            # beat_times already includes the lead-in, so the drift is
+            # applied to the MUSIC part only, and the lead-in is added
+            # back.
+            music_t = t - lead_in
+            positions.append(lead_in + music_t * (1.0 + drift * frac))
         # Re-render with the drifted positions.
         audio = np.zeros(n, dtype=np.float32)
         for t in positions:
             pos = int(t * sr)
             if pos + click.size < n:
                 audio[pos : pos + click.size] += click
+                audio[pos : pos + kick.size] += kick
         for i in range(0, n, int(sr * bar_seconds)):
-            pos = int(i * (1.0 + drift * (i / max(1, n)))) 
+            pos = int(i * (1.0 + drift * (i / max(1, n))))
             if pos + bass.size < n:
-                audio[pos : pos + bass.size] += bass
+                audio[pos : pos + bass.size] += bass * 0.45
         beat_times = positions
-        bpm = bpm  # nominal; the drift is what makes it variable
 
     # A touch of noise so it is not perfectly synthetic.
     audio += rng.randn(n).astype(np.float32) * 0.002
 
+    # THE GROUND TRUTH IS THE ABSOLUTE POSITION IN THE FILE.
+    #
+    # NOTE: beat_times ALREADY includes the lead-in, because
+    # bar_start = lead_in + bar * bar_seconds and
+    # t = bar_start + beat * beat_seconds. Adding the lead-in AGAIN
+    # here doubled every beat position, which made the ground truth
+    # wrong by exactly the lead-in.
+    #
+    # That bug was invisible while the lead-in was zero - the first
+    # version of these fixtures had a ground truth of 0.0000 s and
+    # multiplied by zero is still zero. The moment the lead-in became
+    # non-zero, so that the phase test had any power, the bug
+    # appeared.
+    #
+    # This is the clearest possible illustration of the brief's point:
+    # a fixture whose answer is zero tests nothing, and it hides the
+    # bugs in the harness.
+    absolute_beats = list(beat_times)
     ground_truth = {
         'kind': kind,
         'nominal_bpm': bpm,
-        'first_downbeat_s': beat_times[0] if beat_times else 0.0,
-        'beat_times_s': list(beat_times),
-        'beat_count': len(beat_times),
+        'lead_in_s': lead_in,
+        'first_downbeat_s': absolute_beats[0] if absolute_beats else lead_in,
+        'beat_times_s': absolute_beats,
+        'beat_count': len(absolute_beats),
     }
     return audio, ground_truth
 

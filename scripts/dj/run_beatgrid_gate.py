@@ -131,6 +131,32 @@ def evaluate(manifest_path: str) -> int:
     total = len(manifest)
     print('-' * 104)
     print('')
+
+    # WRITE WHAT WAS MEASURED, so the phase power can be computed from
+    # this run's own data. The gate is the measurement; the phase power
+    # script is a check ON the measurement.
+    measured_rows = []
+    for entry in manifest:
+        path = os.path.join(base, entry['file'])
+        result = analysis.analyse(path)
+        measured_rows.append({
+            'file': entry['file'],
+            'expected_bpm': float(entry['nominal_bpm']),
+            'expected_downbeat_s': float(entry['first_downbeat_s']),
+            'measured_downbeat_s': (
+                None if result.failed or result.first_downbeat_ms is None
+                else result.first_downbeat_ms / 1000.0
+            ),
+            'measured_bpm': None if result.failed else result.bpm,
+            'failed': result.failed,
+            'failure_reason': result.failure_reason,
+        })
+    measured_path = os.path.join(base, 'measured.json')
+    with open(measured_path, 'w', encoding='utf-8') as fh:
+        json.dump(measured_rows, fh, indent=2)
+    print('  measured values written to:', measured_path)
+    print('')
+
     print('=== THE COUNTS ===')
     print('  tracks measured :', total)
     print('  passed          :', passed)
