@@ -693,6 +693,59 @@ def fit_constant_tempo_grid(
 # ---------------------------------------------------------------------------
 
 
+def _spurious_head_beats(
+    beat_times_s: Sequence[float],
+    grid: GridFit,
+) -> Optional[float]:
+    """Where the music starts, found from the BEATS alone.
+
+    A tracker reports beats in the noise at the head of a recording,
+    and those beats are not on the grid: their spacing does not match
+    the tempo, or they sit at an offset the grid cannot explain.
+
+    This returns the time after which the beats ARE on the grid, or
+    None if they all are.
+
+    It is used only for the variable-tempo case, where the grid's
+    constant spacing cannot be used to fit the beats, so the test is
+    on the LOCAL spacing instead: a run of beats whose intervals
+    match the local tempo is the music, and a beat that does not fit
+    the run around it is spurious.
+    """
+    beats = [float(b) for b in beat_times_s]
+    if len(beats) < 8:
+        return None
+
+    # The local period, from the middle of the track where the music
+    # is certainly established.
+    middle = len(beats) // 2
+    window = beats[middle:middle + 8]
+    if len(window) < 2:
+        return None
+    local_period = sum(
+        window[i + 1] - window[i] for i in range(len(window) - 1)
+    ) / (len(window) - 1)
+    if local_period <= 0:
+        return None
+
+    # Walk forward while the intervals match the local period.
+    # The head beats are the ones before the run starts.
+    index = 1
+    while index < len(beats):
+        interval = beats[index] - beats[index - 1]
+        if abs(interval - local_period) > local_period * 0.15:
+            break
+        index += 1
+
+    if index >= len(beats) - 4:
+        # The run reaches the end, so the head beats are on the grid
+        # too and there is nothing to skip.
+        return None
+    if index <= 1:
+        return None
+    return beats[index - 1]
+
+
 def first_downbeat_ms(
     downbeat_times_s: Sequence[float],
     beat_times_s: Sequence[float],
@@ -799,6 +852,30 @@ def first_downbeat_ms(
         # grid instead of a single BPM".
         if len(downbeat_times_s) > 0 and len(beat_times_s) > 0:
             first_downbeat = float(downbeat_times_s[0])
+
+            # THE SPURIOUS HEAD BEATS ARE NOT YET HANDLED HERE.
+            #
+            # A tracker reports beats in the noise at the head of a
+            # recording, and madmom's FIRST DOWNBEAT can be one of
+            # them. On the candombe track the first downbeat was
+            # reported at 1.17 s, which is in the noise - the music
+            # starts at 3.41 s.
+            #
+            # A heuristic that walked the head beats looking for a
+            # run with the local spacing was tried and made the
+            # error WORSE (641 ms became 9966 ms), because on a
+            # variable-tempo track the local spacing itself drifts,
+            # so the "run" test cuts in the wrong place.
+            #
+            # The constant-tempo case handles it by choosing the
+            # anchor whose grid fits the most beats. The variable
+            # case needs the per-beat grid to be fitted first, and
+            # the phase then read from it - that is the brief's step
+            # 5 and it is not written yet.
+            #
+            # So this is left as it is, and the track is a known
+            # failure with the reason recorded.
+
             # The index of the beat nearest the first downbeat.
             nearest = min(
                 range(len(beat_times_s)),
