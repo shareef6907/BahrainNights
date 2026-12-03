@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { getInternationalEvents } from '@/lib/international-events';
+import { getInternationalEventsWithCount } from '@/lib/events/counts';
 import InternationalPageClient from './InternationalPageClient';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
 import EventListSchema from '@/components/SEO/EventListSchema';
@@ -63,8 +63,15 @@ const COUNTRY_CONFIG: Record<string, { flag: string; code: string }> = {
 
 export default async function InternationalPage() {
   // ONE dataset: full filtered list, no limit, same sort as country pages
-  const [internationalEvents, featuredTrailers] = await Promise.all([
-    getInternationalEvents(),
+  /*
+   * THE LIST AND THE COUNT, FROM ONE CODE PATH.
+   *
+   * `getInternationalEventsWithCount()` returns the list the page renders
+   * AND that list's length. The "All Countries (N)" header is therefore the
+   * count of the list directly beneath it — they cannot drift.
+   */
+  const [{ events: internationalEvents, count: internationalCount }, featuredTrailers] = await Promise.all([
+    getInternationalEventsWithCount(),
     getFeaturedTrailers(6),
   ]);
 
@@ -131,6 +138,7 @@ export default async function InternationalPage() {
       />
       <InternationalPageClient
         events={internationalEvents}
+        totalCount={internationalCount}
         eventsByCountry={eventsByCountry}
         countries={countriesWithEvents}
         trailerFilms={trailerFilms}

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
 import { parseDate, toISODateString, BAHRAIN_TIMEZONE } from '@/lib/utils/date';
+import { applyLocalEventFilter } from '@/lib/events/counts';
 
 export const metadata: Metadata = {
   title: 'Events in Bahrain This Weekend | What\'s On',
@@ -78,13 +79,21 @@ async function getWeekendEvents() {
 
   const { friday, endOfWeekend } = getWeekendDates();
 
-  const { data: events, error } = await supabase
-    .from('events')
-    .select('id, title, slug, date, time, venue_name, category, image_url, price')
-    .eq('status', 'published')
-    .eq('is_hidden', false)
+  /*
+   * THE SHARED LOCAL EVENT FILTER + the weekend window.
+   *
+   * This page is titled "Events in Bahrain This Weekend" and its JSON-LD
+   * declares `numberOfItems: events.length`. Its query had NO country
+   * filter, so it listed Dubai and London events and counted them in a
+   * Bahrain page. The shared filter fixes the population; the window stays
+   * local to this page.
+   */
+  const { data: events, error } = await applyLocalEventFilter(
+    supabase
+      .from('events')
+      .select('id, title, slug, date, time, venue_name, category, image_url, price')
+  )
     .gte('date', friday)
-    .gt('end_at', endAtAfterNow())
     .lt('date', endOfWeekend)
     .order('date', { ascending: true })
     .order('time', { ascending: true });

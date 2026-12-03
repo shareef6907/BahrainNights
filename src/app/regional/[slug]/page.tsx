@@ -1,12 +1,12 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
-import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { getAdminClient } from '@/lib/supabase/server';
 import type { BlogArticle } from '@/types/database';
 import { LOCATION_DATA } from '@/types/blog';
 import EventSchema from '@/components/SEO/EventSchema';
 import { PUBLIC_BLOG_SELECT } from '@/lib/public-fields';
+import SafeImage from '@/components/common/SafeImage';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -197,12 +197,13 @@ export default async function ArticlePage({ params }: Props) {
         {/* Hero Image */}
       {article.featured_image && (
         <div className="w-full h-[40vh] md:h-[50vh] relative">
-          <Image
+          <SafeImage
             src={article.featured_image}
             alt={article.title}
+                title={article.title}
             fill
             sizes="100vw"
-            className="object-cover"
+            imageClassName="object-cover"
             priority
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/50 to-transparent" />
@@ -384,12 +385,13 @@ export default async function ArticlePage({ params }: Props) {
               >
                 {item.featured_image ? (
                   <div className="relative aspect-video overflow-hidden">
-                    <Image
+                    <SafeImage
                       src={item.featured_image}
                       alt={item.title}
+                title={item.title}
                       fill
                       sizes="(max-width: 768px) 100vw, 33vw"
-                      className="object-cover group-hover:scale-105 transition-transform duration-300"
+                      imageClassName="object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   </div>
                 ) : (

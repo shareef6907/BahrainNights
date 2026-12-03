@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import Image from 'next/image';
 import { X, Calendar, MapPin, Ticket, Share2, Clock, Globe, ExternalLink } from 'lucide-react';
 import { parseDate, formatDate, formatDateRange, getRelativeDateLabel } from '@/lib/utils/date';
+import SafeImage from '@/components/common/SafeImage';
 
 interface RegionalEvent {
   id: string;
@@ -182,12 +182,13 @@ export function EventModal({ event, isOpen, onClose }: EventModalProps) {
           {/* Hero Image */}
           <div className="relative aspect-[16/9]">
             {event.featured_image ? (
-              <Image
+              <SafeImage
                 src={event.featured_image}
                 alt={event.title}
+                title={event.title}
                 fill
                 sizes="(max-width: 768px) 100vw, 800px"
-                className="object-cover"
+                imageClassName="object-cover"
                 priority
               />
             ) : (

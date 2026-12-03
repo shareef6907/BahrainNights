@@ -768,6 +768,93 @@ async function checkNoBlankImages() {
   );
 }
 
+// ── 13. the counters agree ──────────────────────────────────────────────────
+/**
+ * THE COUNTERS MUST AGREE WITH THE PAGES THEY DESCRIBE.
+ *
+ * On 3 Dec 2026 the homepage hero said "26 local events" while the /events
+ * page said "45 events found". Two call sites, two definitions of "local
+ * event", two numbers for the same list. The visitor saw one number on the
+ * homepage and a different one on the page it linked to.
+ *
+ * These assertions are the reason it stays fixed:
+ *   - the hero's local count equals the count /events returns;
+ *   - the hero's international count equals the count /international returns;
+ *   - the homepage and the regional page show the SAME international number;
+ *   - no count exceeds the number of rows it is drawn from.
+ *
+ * The numbers are read out of the rendered pages, not out of the database,
+ * so this checks what a VISITOR sees — not what the code intended.
+ */
+async function checkCountersAgree() {
+  const problems = [];
+  const readNumbers = async (path) => {
+    const page = await browser.newPage();
+    try {
+      await page.goto(`${BASE}${path}`, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+      await sleep(3000);
+      return await page.evaluate(() => {
+        const text = document.body.innerText || '';
+        const num = (re) => {
+          const m = re.exec(text);
+          return m ? parseInt(m[1].replace(/,/g, ''), 10) : null;
+        };
+        return {
+          // "26 local events" / "45 events found" / "443 International Events"
+          local: num(/(\d[\d,]*)\s+local events/i),
+          intlHero: num(/(\d[\d,]*)\s+International Events/i),
+          eventsFound: num(/(\d[\d,]*)\s+events found/i),
+          allCountries: num(/All Countries\s*\((\d[\d,]*)\)/i),
+          bodyText: text.slice(0, 400),
+        };
+      });
+    } catch {
+      return null;
+    } finally {
+      await page.close();
+    }
+  };
+
+  const home = await readNumbers('/');
+  const events = await readNumbers('/events');
+  const intl = await readNumbers('/international');
+  const regional = await readNumbers('/regional');
+
+  if (!home || !events || !intl) {
+    problems.push('could not read the counter pages');
+  } else {
+    // hero local === /events count
+    if (home.local !== null && events.eventsFound !== null && home.local !== events.eventsFound) {
+      problems.push(
+        `the homepage hero says ${home.local} local events but /events says ${events.eventsFound} events found`
+      );
+    }
+    // hero international === /international count
+    if (home.intlHero !== null && intl.allCountries !== null && home.intlHero !== intl.allCountries) {
+      problems.push(
+        `the homepage hero says ${home.intlHero} International Events but /international says ${intl.allCountries}`
+      );
+    }
+    // the homepage and the regional page must show the SAME international number
+    if (home.intlHero !== null && regional?.intlHero !== null && home.intlHero !== regional.intlHero) {
+      problems.push(
+        `the homepage says ${home.intlHero} International Events but /regional says ${regional.intlHero}`
+      );
+    }
+    // no count may exceed the number of rows it is drawn from
+    if (intl.allCountries !== null && home.intlHero !== null && home.intlHero > intl.allCountries) {
+      problems.push(`the hero's international count (${home.intlHero}) exceeds /international's (${intl.allCountries})`);
+    }
+  }
+
+  record(
+    '13. the counters agree',
+    problems.length === 0,
+    `hero ${home?.local ?? '?'}/${home?.intlHero ?? '?'} · /events ${events?.eventsFound ?? '?'} · /international ${intl?.allCountries ?? '?'} · /regional ${regional?.intlHero ?? '?'}`,
+    problems
+  );
+}
+
 // ── main ───────────────────────────────────────────────────────────────────
 const today = new Date().toISOString().slice(0, 10);
 console.log(`=== SITE HEALTH — ${BASE} — ${today}\n`);
@@ -786,6 +873,7 @@ try {
   await checkNoInventedTimes();
   await checkNoDuplicates();
   await checkNoBlankImages();
+  await checkCountersAgree();
 } finally {
   await browser.close().catch(() => {});
 }

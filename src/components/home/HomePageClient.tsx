@@ -677,7 +677,7 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
           >
             {t.home.hero.subtitle} •
             <span className="text-white font-semibold"> {initialLiveEventCounts?.local || 0} local events</span> •
-            <span className="text-white font-semibold">{initialLiveEventCounts?.international || initialInternationalEvents.length || 0} Events in GCC and UK</span>
+            <span className="text-white font-semibold">{initialLiveEventCounts?.international ?? initialInternationalEvents.length} International Events</span>
           </p>
 
           {/* Intro copy — visible descriptive text for search engines */}
