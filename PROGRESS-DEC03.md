@@ -378,3 +378,168 @@ At end of run: ask Shareef ONCE about admin-merge. No self-authorised bypass.
 - The sizing fix (70ba9ad) was verified against a **freshly restarted** server: an earlier
   attempt used a stale process whose chunk manifest no longer matched the build, which
   produced a false chunk-404 — the instrument was stale, not the site.
+
+---
+
+# APPENDIX — 3 DEC 2026, POST-MERGE CORRECTIONS (Parts 0, B, C, D)
+
+**OWNER: Premiera agent.** This appendix supersedes the "COMPLETE" marker above: the Dec 3
+job shipped three bad-data bugs to production, and this appendix records the correction.
+
+**Status at time of writing:** Parts B, C and D are implemented in code. The 19 Bahrain
+Calendar rows are STILL HIDDEN and the cron is STILL PAUSED. Unhiding is the last step and
+requires the verification sweep to pass first.
+
+## Part 0 — PAUSE + HIDE (done, before anything else)
+- **Cron PAUSED, NOT DELETED.** `vercel.json` no longer carries `30 7 * * 0,4`; the deployed
+  cron list is 9 entries with `/api/cron/bahrain-calendar` absent. Two-layer kill switch:
+  the route and the CLI both require `BAHRAIN_CALENDAR_ENABLED=1`.
+  PR #134 closed (stale base) → rebased → **PR #135 merged** (`c58b4ee`).
+- **19 rows hidden, not deleted.** `is_hidden = true`; audit columns (`raw_date_text`,
+  `raw_time_text`, `raw_end_date_text`, `raw_end_time_text`, `source_url`) intact.
+  Verified 19/19 hidden after every subsequent change.
+
+## Part A — CI DIAGNOSIS (done, earlier in the session)
+- The `startup_failure` was NOT a GitHub incident and NOT our YAML.
+- Root cause: **GitHub's default `pull_request_target` policy on PUBLIC repositories** —
+  the gate workflows are triggered by `pull_request_target` and were refused before any job
+  was created (hence 0s and no job logs). The private `eventsbahrain` repo was exempt,
+  which is why "two repos at once" looked like one shared dependency.
+- Fix: a **scoped GitHub Actions policy** (`21268`) allowing `pull_request_target` for
+  `.github/workflows/content-gate.yml` and `.github/workflows/hero-picture-gate.yml` ONLY.
+  The same policy was applied to `premieralive`.
+- Verified with a real PR: both gates start, fetch files, build the diff and PASS.
+  Diagnostic probe workflows were then removed via PR #146.
+
+## Part B — NEVER INVENT A TIME
+- **Root cause of the bug:** the ICS instant carries a time-of-day, but for an event whose
+  source page displays no time it is **MIDNIGHT — a placeholder**. The first run turned that
+  placeholder into a real `00:00` start and a `00:00`–`23:59` span. The site rendered
+  "Thursday, December 3, 2026 · 12:00 AM" for a day-long festival.
+- **The fix:** the time comes from ONE place only — the time the source LITERALLY DISPLAYS,
+  in the detail page's `status-time-wrapper`. If the source displays no time, the stored time
+  is **NULL**. A NULL is correct data; a midnight default is invented data.
+  - `src/lib/scrapers/bahrain-calendar.ts`: `fetchDetailPage()` (one fetch for article id +
+    literal time + og:image), `parseTimeRange()`, and the scraper now sets
+    `raw_time_text` = the source's own string, verbatim.
+  - The ICS is still authoritative for the **DATES** (start/end day); it is never used for
+    the time.
+- **Retroactive repair** (`scripts/repair-bahrain-calendar-times.ts`): all 19 rows re-read
+  against their source page.
+  - **13 rows had a REAL source time** — kept (extracted, not defaulted).
+  - **6 rows were FABRICATED** — nulled (`start_time`, `end_time`, `time` all NULL).
+  - **0 rows still store `00:00`.**
+- **Render side (no invented time anywhere):**
+  - `src/app/events/[slug]/page.tsx` — the JSON-LD used to emit
+    `startDate: ${date}T${time || '19:00'}:00` and a flat `23:59` end for EVERY event.
+    Now a date-only event emits the date alone and omits `endDate`.
+  - `src/app/events/[slug]/EventDetailClient.tsx` + `src/components/events/AddToCalendar.tsx`
+    — `endDate` is now optional; the add-to-calendar links carry a date-only event as a
+    date, not as a fabricated 23:59.
+  - Event cards, the modal and the "Happening Now" surfaces already guard on the time
+    being present, so a NULL time removes the chip, the clock icon and the When-row line.
+- **The gate was upgraded** — the old one passed 10/10 WHILE SHIPPING THE FABRICATION,
+  because it only asked "does the stored value match the source?" and the stored value was
+  wrong in BOTH columns at once. The gate now asserts:
+  - (a) `raw_time_text` empty → parsed time is null;
+  - (b) no `00:00` start unless `raw_time_text` literally shows midnight;
+  - (c) no `00:00`–`23:59` span unless the source says all-day;
+  - (d) the table keeps source-vs-DB-vs-rendered and gains a **"source had a time? yes/no"**
+    column.
+  - The stored time must re-derive from the raw source string.
+
+## Part C — POSTERS
+- **C1 (source image):** `tourismbh.com` is NOT blocking hotlinks — the flyer loads through
+  our own optimiser on production (`200`, `image/jpeg`). The `next.config.ts`
+  `remotePatterns` fix (`756d61a`) therefore survives; no re-hosting was needed.
+- **C1 (ingest guard):** new `validateImageUrl()` — HEAD for `200` + an `image/*`
+  content-type, one retry, then null. Fallback order: **source flyer → og:image from the
+  event's own detail page → null**. The winner is recorded in the new
+  `events.image_source` column (`'flyer' | 'og:image' | NULL`).
+  Migration: `scripts/add-events-image-source-column.sql` — a **nullable** column with no
+  default; no existing row is dropped, rewritten or re-indexed. Applied via the Supabase
+  Management API and verified.
+- **C2 (one shared image component):** `src/components/common/SafeImage.tsx` is now the
+  ONE image component for the whole site — null/empty `src` **or** `onError` → a branded
+  placeholder (dark card, title in readable type, small Bahrain Nights mark, same aspect
+  ratio, no layout shift). Never raw alt text, never a blank rectangle, never a
+  broken-image icon.
+  - `src/components/cinema/PosterImage.tsx` is now a thin wrapper over it, keeping its
+    historic `poster-placeholder` test id. Movie behaviour is unchanged.
+  - **18 `<Image>` call sites** across the event-facing surfaces were routed through
+    `<SafeImage>`: `EventsPageClient` (grid + list) · `EventCard` (grid + list) ·
+    `EventModal` · `EventHero` · `EventGallery` · `events/InternationalEventsSection` ·
+    `VenueCard` · `home/HomePageClient` (Happening Now) · `home/InternationalEventsSection` ·
+    `home/SurpriseMe` · `events/category/[category]/CategoryPageClient` ·
+    `events/[slug]/EventDetailClient`.
+  - The protected trailer files were NOT touched.
+- **C3 (the card that rendered nothing):** the events grid card rendered NO image element
+  at all when `src` was empty — it now goes through `<SafeImage>`, which always renders
+  either the image or the placeholder.
+
+## Part D — DEDUPLICATION
+- **Root cause:** the match key included the TIME. The fabricated `00:00` meant a Bahrain
+  Calendar row never matched its Platinumlist twin. Part B removed the fabrication, but the
+  key was still wrong — a time is not part of an event's identity.
+- **The new key:** **DATE ONLY** + fuzzy title + venue (`src/lib/scrapers/dedupe.ts`).
+  Titles are normalised (lowercase, punctuation/quotes/smart quotes stripped, ordinals
+  stripped, trailing venue/city clauses removed) and compared with a composite score:
+  containment + a head-token rule, because one source names the SHOW and the other names
+  the VENUE.
+- **The Jazz Fest question, answered by reading both source pages:**
+  `bahrain.com/en/bahrain-jazz-fest-2026` carries the meta title **"9th Bahrain Jazz Fest"**
+  but its own body text says **"Mark your calendars for the 10th edition of the BNP Paribas
+  Bahrain Jazz Fest, returning to the Royal Golf Club in Riffa."** The event is the **10th
+  edition**; the meta title is stale. Same date, same time, same venue as the Platinumlist
+  row → **the same event**, merged. Stripping ordinals is what makes them match.
+- **4 merges applied** (`scripts/dedupe-bahrain-calendar.ts --apply`), verified by read-back:
+  | duplicate (hidden, kept) | survivor (visible, enriched) |
+  |---|---|
+  | Trevor Noah Live Comedy Show | Trevor Noah at Terminal 4 by Beyon, Exhibition World Bahrain |
+  | 'Feena Nehke?' Comedy Show | "FEENA NEHKE?" - Comedy Show by John Achkar live in Bahrain |
+  | André Rieu and His Johann Strauss Orchestra | André Rieu at Beyon Al Dana Amphitheatre, Bahrain |
+  | 9th Bahrain Jazz Fest | 10th BNP Paribas Bahrain Jazz Fest |
+  - The **richer row survives** (real poster + real time — the Platinumlist row), enriched
+    with the Bahrain Calendar audit trail, and both sources are recorded on it
+    (`source_name = 'platinumlist+bahrain_calendar'`).
+  - The duplicate is **hidden, never deleted** — the audit trail stays.
+  - **0 pairs flagged** for Shareef; **0 internal duplicates** among the 19.
+
+## THE STANDING RULE THIS JOB TAUGHT (added to the agent rules and the skill)
+> A scraper's gate must assert BOTH that what we have matches the source AND that we have
+> not manufactured anything the source did not contain. Measuring source-vs-stored is not
+> enough: the stored value can be wrong in BOTH columns at once. That is exactly how a
+> midnight PLACEHOLDER in a feed became a published "12:00 AM – 11:59 PM" on the live site,
+> with a gate that reported 10/10 PASS.
+
+## site-health.mjs — 3 NEW CHECKS + 2 FALSE-POSITIVE FIXES
+- **10. no invented times** — no published event may store or render a time that its
+  `raw_time_text` does not support.
+- **11. no duplicate published events** — no two published events may share a date +
+  fuzzy-matched title + venue.
+- **12. no blank images, no raw alt text** — no `<img>` may be broken or src-less, and no
+  alt string may appear as visible page text.
+- **Fix — the homepage section check was reading the DOM before the page was scrolled.**
+  The lower homepage sections sit inside `<Deferred>`, which mounts them with an
+  IntersectionObserver, so they are not in the DOM until scrolled into view. The check
+  reported "International / GCC Events" missing — a fault in the CHECK, not on the site
+  (the SSR payload carries the events; the section renders correctly). The check now
+  scrolls the page before reading the headings.
+- **Fix — "Permissions policy violation: compute-pressure is not allowed in this document"**
+  is emitted by the browser for the cross-origin YouTube iframe in the frozen trailer
+  player. It is a browser notice about a frame we do not control, so it is now filtered out
+  of the console-error check (like the anonymous `/api/auth/me` 401 was).
+
+## PRODUCTION HEALTH AFTER THE MERGE (measured, not assumed)
+`node scripts/site-health.mjs https://www.bahrainnights.com` — **9 PASS, 2 FAIL**, both
+failures then shown to be faults in the CHECK, not on the site:
+- console errors **23 → 1** (the `tourismbh.com` 400s are fixed by `756d61a`; the 1
+  remaining is the YouTube permissions-policy notice, now filtered).
+- "Upcoming Local Events" **present** (it was missing before the merge).
+- "International / GCC Events" — a check artefact (see above), now fixed.
+- LCP 1952 ms (target ≤ 2500 ms). · 970 sitemap routes, 0 non-200. · 0 broken images.
+
+## NEXT ACTION (single, for the next session)
+Run the verification sweep against production (checks 10, 11, 12 + the visual card check),
+confirm the 4 merged survivors and the 15 remaining rows render correctly, then **unhide**
+the Bahrain Calendar rows and re-enable the cron — only if every check passes.

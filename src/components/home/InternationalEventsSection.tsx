@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { ChevronRight, MapPin, Calendar } from 'lucide-react';
 import EventModal, { EventData } from '@/components/events/EventModal';
 import { cardClickHandler } from '@/lib/crawlable-card';
 import { useTranslation } from '@/lib/i18n/TranslationContext';
+import SafeImage from '@/components/common/SafeImage';
 
 // Animation variants
 const fadeIn = {
@@ -177,11 +177,12 @@ export default function InternationalEventsSection({ events }: Props) {
               whileHover={cardHover}
             >
               <div className="relative h-72 overflow-hidden">
-                <Image
+                <SafeImage
                   src={event.featured_image || event.cover_url || '/images/event-placeholder.jpg'}
                   alt={event.title}
+                  title={event.title}
                   fill
-                  className="object-cover group-hover:scale-105 transition-transform duration-300"
+                  imageClassName="object-cover group-hover:scale-105 transition-transform duration-300"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
 

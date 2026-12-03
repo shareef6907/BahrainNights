@@ -106,6 +106,8 @@ function buildDbRow(e: ScrapedEvent): Record<string, any> {
     city: e.venue,
     featured_image: e.image,
     cover_url: e.image,
+    // WHICH source supplied the poster: 'flyer' | 'og:image' | null.
+    image_source: e.imageSource,
     booking_url: e.bookingUrl,
     source: 'bahrain_calendar',
     source_name: 'bahrain_calendar',
@@ -113,12 +115,16 @@ function buildDbRow(e: ScrapedEvent): Record<string, any> {
     source_url: e.ics ? e.ics.sourceUrl : `${SOURCE_BASE}/en/${e.slug}`,
     // THE AUDIT TRAIL. Never derived, never reformatted.
     raw_date_text: e.ics ? e.ics.rawStart : `${e.listingDateText}${e.listingEndDateText ? ' - ' + e.listingEndDateText : ''}`,
-    raw_time_text: e.listingTimeText ?? (e.ics ? e.ics.rawStart : null),
+    // The source's OWN time text, verbatim. NULL when the source shows no
+    // time - and then the parsed time is NULL too. Never a midnight default.
+    raw_time_text: e.rawTimeText,
     raw_end_date_text: e.ics ? e.ics.rawEnd : (e.listingEndDateText ?? null),
     raw_end_time_text: e.endTime,
     status: 'published',
     is_active: true,
-    is_hidden: false,
+    // New rows are HIDDEN by default: they do not appear on the site until
+    // they have been reviewed and explicitly unhidden.
+    is_hidden: true,
     is_featured: false,
     updated_at: new Date().toISOString(),
     last_scraped_at: new Date().toISOString(),
@@ -129,25 +135,30 @@ function buildDbRow(e: ScrapedEvent): Record<string, any> {
 function printGate(rows: ReturnType<typeof buildParityGate>) {
   console.log('\n=== DATE PARITY GATE (10 events, spread across the range) ===\n');
   console.log(
-    '| # | source page date | source page time | source ICS range (UTC) | stored DB value | rendered | match |'
+    '| # | source page date | source had a time? | source time text | source ICS range (UTC) | stored DB value | rendered | match |'
   );
-  console.log('|---|---|---|---|---|---|---|');
+  console.log('|---|---|---|---|---|---|---|---|');
   rows.forEach((r, i) => {
     console.log(
-      `| ${i + 1} | ${r.source_page_date} | ${r.source_page_time} | ${r.source_ics_range} | ${r.stored} | ${r.rendered} | ${r.match ? '✅' : '❌'} |`
+      `| ${i + 1} | ${r.source_page_date} | ${r.source_had_a_time} | ${r.source_page_time} | ${r.source_ics_range} | ${r.stored} | ${r.rendered} | ${r.match ? '✅' : '❌'} |`
     );
   });
   const failures = rows.filter((r) => !r.match);
+  const violations = rows.flatMap((r) => r.violations.map((v) => `${r.title}: ${v}`));
   console.log(
-    `\n${failures.length === 0 ? '✅ GATE PASSED' : `❌ GATE FAILED (${failures.length} mismatch)`} — ${rows.length - failures.length}/${rows.length} match`
+    `\n${failures.length === 0 && violations.length === 0 ? '✅ GATE PASSED' : `❌ GATE FAILED (${failures.length} mismatch, ${violations.length} assertion violation)`} — ${rows.length - failures.length}/${rows.length} match`
   );
+  if (violations.length) {
+    console.log('\nASSERTION VIOLATIONS:');
+    for (const v of violations) console.log('  ✗ ' + v);
+  }
   if (failures.length) {
     console.log('\nMISMATCHES:');
     for (const f of failures) {
       console.log(`  ${f.title}: source ${f.source_ics_range} != stored ${f.stored}`);
     }
   }
-  return failures.length === 0;
+  return failures.length === 0 && violations.length === 0;
 }
 
 (async () => {
@@ -211,7 +222,9 @@ function printGate(rows: ReturnType<typeof buildParityGate>) {
         const existingSlug = current?.slug ?? '';
         const { error } = await supabase
           .from('events')
-          .update({ ...row, slug: isUnusableSlug(existingSlug) ? row.slug : existingSlug })
+          // is_hidden is deliberately NOT written: visibility is changed only
+          // by an explicit hide/unhide operation, never by a re-sync.
+          .update({ ...row, is_hidden: own.is_hidden, slug: isUnusableSlug(existingSlug) ? row.slug : existingSlug })
           .eq('id', own.id);
         if (error) { stats.errors++; console.error('  UPDATE FAILED:', e.title, '->', error.message, error.code, error.details); }
         else stats.updated++;

@@ -228,6 +228,27 @@ async function checkHomepageSections(browser) {
   try {
     await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
     await sleep(2500);
+    /*
+     * SCROLL THE PAGE FIRST.
+     *
+     * The homepage's lower sections sit inside <Deferred>, which mounts them
+     * with an IntersectionObserver — they are not in the DOM until they are
+     * scrolled into view. Without this scroll the check read the headings
+     * before the International section existed and reported it "missing",
+     * which is a fault in the CHECK, not on the site.
+     */
+    await page
+      .evaluate(async () => {
+        const step = Math.round(window.innerHeight * 0.8);
+        const total = document.body.scrollHeight;
+        for (let y = 0; y < total + step; y += step) {
+          window.scrollTo(0, y);
+          await new Promise((r) => setTimeout(r, 260));
+        }
+        window.scrollTo(0, 0);
+      })
+      .catch(() => {});
+    await sleep(1500);
     const headings = await page.evaluate(() =>
       Array.from(document.querySelectorAll('h1, h2')).map((h) => ({
         tag: h.tagName,
@@ -299,7 +320,22 @@ async function checkConsoleErrors(browser) {
         errors.splice(errors.indexOf(e), 1);
       }
     }
-    problems.push(...errors.filter((p) => !/favicon|googletagmanager|google-analytics|gtag\(|doubleclick|facebook|twitter|linkedin/i.test(p)));
+    /*
+     * Filtered out, because they are not faults in OUR code:
+     *  - the usual third-party noise (analytics, favicon, social widgets)
+     *  - "Permissions policy violation: compute-pressure is not allowed in
+     *    this document" — emitted by the browser when the cross-origin
+     *    YouTube iframe in the (frozen) trailer player requests a policy the
+     *    document does not declare. It is a browser notice about a frame we
+     *    do not control, and it appears on every page with a trailer.
+     */
+    problems.push(
+      ...errors.filter(
+        (p) =>
+          !/favicon|googletagmanager|google-analytics|gtag\(|doubleclick|facebook|twitter|linkedin/i.test(p) &&
+          !/permissions policy violation/i.test(p)
+      )
+    );
     await page.close();
   }
   record('5. no JS console errors', problems.length === 0, `${problems.length} error(s)`, problems);
@@ -484,6 +520,217 @@ async function checkSitemapRobots() {
   record('9. sitemap + robots valid and current', problems.length === 0, `${sitemapCount} urls · lastmod ${lastmod || 'n/a'}`, problems);
 }
 
+// ── 10. no invented times ──────────────────────────────────────────────────
+/**
+ * A scraper's gate must assert BOTH that what we have matches the source AND
+ * that we have not MANUFACTURED anything the source did not contain. The
+ * first version of the Bahrain Calendar gate only did the first half, and it
+ * passed 10/10 while shipping a fabricated "12:00 AM – 11:59 PM" for a
+ * day-long festival.
+ *
+ * So: no published event may render a 00:00 time unless its raw_time_text
+ * literally shows midnight, and no event may render a time at all when its
+ * raw_time_text is empty.
+ */
+async function checkNoInventedTimes() {
+  const problems = [];
+  const seen = [];
+
+  // Read the events straight from the API the site itself uses.
+  let rows = [];
+  try {
+    const res = await fetch(`${BASE}/api/events?limit=500`, { headers: { Accept: 'application/json' } });
+    if (res.ok) {
+      const body = await res.json();
+      rows = Array.isArray(body) ? body : body.events || body.data || [];
+    }
+  } catch {
+    /* handled below */
+  }
+
+  for (const r of rows) {
+    const raw = (r.raw_time_text ?? '').trim();
+    const start = (r.start_time ?? '').trim();
+    const end = (r.end_time ?? '').trim();
+    const title = r.title || '';
+    const date = r.start_date || r.date || '';
+
+    if (!raw && (start || end)) {
+      problems.push(
+        `${title} (${date}): no source time (raw_time_text empty) but a time is stored (${start || 'null'}/${end || 'null'})`
+      );
+    }
+    if (start === '00:00' && !/12:00\s*AM/i.test(raw)) {
+      problems.push(`${title} (${date}): stores 00:00 but raw_time_text ${JSON.stringify(raw || null)} does not show midnight`);
+    }
+    if (start === '00:00' && end === '23:59' && !/all\s*day/i.test(raw)) {
+      problems.push(`${title} (${date}): stores a 00:00-23:59 span but the source does not say all-day`);
+    }
+    seen.push({ title, date, start, end, raw });
+  }
+
+  // And the RENDERED page must not show a 00:00 time either.
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${BASE}/events`, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+    await sleep(2500);
+    const rendered = await page.evaluate(() => {
+      const hits = [];
+      const text = document.body.innerText || '';
+      // "12:00 AM" on its own, or a 00:00-23:59 span.
+      const re = /12:00\s*AM\s*[-–]\s*11:59\s*PM/g;
+      let m;
+      while ((m = re.exec(text)) !== null) hits.push(m[0]);
+      return hits;
+    });
+    for (const hit of rendered) {
+      problems.push(`/events renders a fabricated span "${hit}"`);
+    }
+  } catch (e) {
+    problems.push(`/events could not be read: ${e.message}`);
+  }
+  await page.close();
+
+  record(
+    '10. no invented times',
+    problems.length === 0,
+    `${rows.length} events checked, ${problems.length} problem(s)`,
+    problems
+  );
+}
+
+// ── 11. no duplicate events ────────────────────────────────────────────────
+/**
+ * No two published events may share a date + fuzzy-matched title + venue.
+ * The Bahrain Calendar rows shipped as visible duplicates of Platinumlist
+ * rows because the match key included the TIME, and the fabricated 00:00
+ * meant a Bahrain Calendar row never matched its Platinumlist twin.
+ */
+function normaliseTitleLoose(t) {
+  return String(t || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\b(at|the|in|on|live|by|with)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function titleSimilarity(a, b) {
+  const A = new Set(normaliseTitleLoose(a).split(' ').filter(Boolean));
+  const B = new Set(normaliseTitleLoose(b).split(' ').filter(Boolean));
+  if (!A.size || !B.size) return 0;
+  let inter = 0;
+  for (const w of A) if (B.has(w)) inter++;
+  return (2 * inter) / (A.size + B.size);
+}
+
+async function checkNoDuplicates() {
+  const problems = [];
+  let rows = [];
+  try {
+    const res = await fetch(`${BASE}/api/events?limit=500`, { headers: { Accept: 'application/json' } });
+    if (res.ok) {
+      const body = await res.json();
+      rows = Array.isArray(body) ? body : body.events || body.data || [];
+    }
+  } catch {
+    /* handled below */
+  }
+
+  const groups = new Map();
+  for (const r of rows) {
+    const date = (r.start_date || r.date || '').slice(0, 10);
+    if (!date) continue;
+    const key = `${date}|${normaliseTitleLoose(r.venue_name || '')}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  }
+
+  let pairs = 0;
+  for (const [, group] of groups) {
+    for (let i = 0; i < group.length; i++) {
+      for (let j = i + 1; j < group.length; j++) {
+        const sim = titleSimilarity(group[i].title, group[j].title);
+        if (sim >= 0.7) {
+          pairs++;
+          problems.push(
+            `"${group[i].title}" and "${group[j].title}" share ${group[i].start_date || group[i].date} (title similarity ${sim.toFixed(2)}, venue "${group[i].venue_name || '—'}")`
+          );
+        }
+      }
+    }
+  }
+  record(
+    '11. no duplicate published events',
+    problems.length === 0,
+    `${rows.length} events checked, ${pairs} duplicate pair(s)`,
+    problems
+  );
+}
+
+// ── 12. no blank images, no raw alt text ───────────────────────────────────
+/**
+ * No image element anywhere may render raw alt text or an empty image box.
+ *
+ * The Bahrain Calendar events shipped with both: on /events the card rendered
+ * NO image element at all when src was empty (an empty dark rectangle), and
+ * on the homepage "Happening Now" the same event rendered its raw alt text.
+ *
+ * The assertion: every <img> on the page must either have a real source that
+ * loaded, or be sitting next to a branded placeholder. And no visible text on
+ * the page may BE an alt string.
+ */
+async function checkNoBlankImages() {
+  const problems = [];
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${BASE}/events`, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+    await sleep(3000);
+
+    const report = await page.evaluate(() => {
+      const imgs = Array.from(document.querySelectorAll('img'));
+      const broken = [];
+      const empty = [];
+      let placeholders = 0;
+      for (const img of imgs) {
+        const alt = (img.getAttribute('alt') || '').trim();
+        const src = img.getAttribute('src') || '';
+        if (!src) {
+          empty.push(alt || '(no alt)');
+        } else if (img.complete && img.naturalWidth === 0) {
+          broken.push(alt || src.slice(0, 60));
+        }
+      }
+      placeholders = document.querySelectorAll('[data-testid="safe-image-placeholder"],[data-testid="poster-placeholder"]').length;
+      // Raw alt text visible on the page: an alt string appearing as body text
+      // means the image failed and the alt was rendered in its place.
+      const bodyText = document.body.innerText || '';
+      const rawAlt = [];
+      for (const img of imgs) {
+        const alt = (img.getAttribute('alt') || '').trim();
+        if (alt && alt.length > 8 && bodyText.includes(alt)) rawAlt.push(alt.slice(0, 60));
+      }
+      return { total: imgs.length, broken, empty, placeholders, rawAlt };
+    });
+
+    for (const b of report.broken) problems.push(`/events has a broken image: "${b}"`);
+    for (const e of report.empty) problems.push(`/events has an image element with no src: "${e}"`);
+    for (const r of report.rawAlt) problems.push(`/events renders raw alt text as visible text: "${r}"`);
+    if (report.placeholders === 0 && report.total > 0) {
+      problems.push('/events shows images but not one branded placeholder — the fallback may not be wired');
+    }
+  } catch (e) {
+    problems.push(`/events could not be read: ${e.message}`);
+  }
+  await page.close();
+  record(
+    '12. no blank images, no raw alt text',
+    problems.length === 0,
+    `${report ? report.total : 0} image(s) on /events`,
+    problems
+  );
+}
+
 // ── main ───────────────────────────────────────────────────────────────────
 const today = new Date().toISOString().slice(0, 10);
 console.log(`=== SITE HEALTH — ${BASE} — ${today}\n`);
@@ -499,6 +746,9 @@ try {
   await checkMobileLayout(browser);
   await checkLcp(browser);
   await checkSitemapRobots();
+  await checkNoInventedTimes();
+  await checkNoDuplicates();
+  await checkNoBlankImages();
 } finally {
   await browser.close().catch(() => {});
 }

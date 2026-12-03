@@ -342,10 +342,30 @@ export default async function EventDetailPage({ params }: PageProps) {
         website: venueData?.website || dbEvent.source_url || undefined,
       };
     })(),
-    startDate: `${dbEvent.date}T${dbEvent.time || '19:00'}:00`,
-    endDate: dbEvent.end_date
-      ? `${dbEvent.end_date}T${dbEvent.end_time || '23:59'}:00`
-      : `${dbEvent.date}T23:59:00`,
+    /*
+     * THE TIME — never invented.
+     *
+     * This used to be `${dbEvent.date}T${dbEvent.time || '19:00'}:00`, which
+     * fabricated a 7 PM start for every event whose source displays no time.
+     * The same happened on the end: a flat '23:59' for every event.
+     *
+     * Now: no time means no time. `startDate` is the DATE alone when the
+     * event has no time, and `endDate` is omitted entirely — a schema.org
+     * Event with no endDate is correct, and a wrong one is a lie to Google.
+     */
+    ...(dbEvent.time
+      ? {
+          startDate: `${dbEvent.date}T${dbEvent.time}:00`,
+          endDate: dbEvent.end_date
+            ? `${dbEvent.end_date}T${dbEvent.end_time || dbEvent.time}:00`
+            : `${dbEvent.date}T${dbEvent.end_time || dbEvent.time}:00`,
+        }
+      : {
+          startDate: dbEvent.date,
+          ...(dbEvent.end_date && dbEvent.end_date !== dbEvent.date
+            ? { endDate: dbEvent.end_date }
+            : {}),
+        }),
   };
 
   // Get similar events

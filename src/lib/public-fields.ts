@@ -30,6 +30,12 @@ export const PUBLIC_EVENT_FIELDS = [
   'start_time',
   'end_date',
   'end_time',
+  // The scraper's audit trail: the source's OWN time text, verbatim. It is
+  // what proves a stored time was extracted rather than invented — a stored
+  // time with an empty raw_time_text is a fabrication. It is not personal
+  // data, so it is safe to publish.
+  'raw_time_text',
+  'raw_date_text',
   'price',
   'price_min',
   'price_max',

@@ -3,10 +3,10 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { MapPin, Clock, Calendar, Star, Repeat } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { formatRecurrence } from '@/lib/utils/recurrence';
 import { WeekDay, RecurrenceType } from '@/types/recurrence';
+import SafeImage from '@/components/common/SafeImage';
 
 export interface Event {
   id: string;
@@ -114,11 +114,12 @@ function EventCard({ event, view = 'grid', index = 0 }: EventCardProps) {
           <div className={`flex gap-4 bg-white/5 backdrop-blur-sm border ${event.isFeatured ? 'border-yellow-400/50 ring-1 ring-yellow-400/20' : 'border-white/10'} rounded-2xl overflow-hidden hover:border-yellow-400/50 transition-all duration-300`}>
             {/* Image */}
             <div className="relative w-48 h-32 flex-shrink-0 overflow-hidden">
-              <Image
+              <SafeImage
                 src={event.image}
                 alt={event.title}
+                title={event.title}
                 fill
-                className="object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                imageClassName="object-cover object-top group-hover:scale-105 transition-transform duration-300"
                 sizes="192px"
               />
               <div className={`absolute top-2 left-2 px-2 py-1 ${event.categoryColor} text-white text-xs font-bold rounded-full`}>
@@ -192,11 +193,12 @@ function EventCard({ event, view = 'grid', index = 0 }: EventCardProps) {
         <div className={`relative bg-white/5 backdrop-blur-sm border ${event.isFeatured ? 'border-yellow-400/50 ring-1 ring-yellow-400/20' : 'border-white/10'} rounded-2xl overflow-hidden hover:border-yellow-400/50 transition-all duration-300`}>
           {/* Image Container */}
           <div className="relative aspect-video overflow-hidden">
-            <Image
+            <SafeImage
               src={event.image}
               alt={event.title}
+              title={event.title}
               fill
-              className="object-cover object-top group-hover:scale-105 transition-transform duration-300"
+              imageClassName="object-cover object-top group-hover:scale-105 transition-transform duration-300"
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             />
 

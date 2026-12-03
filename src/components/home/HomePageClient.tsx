@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import PremieraLiveCompanyLine from '@/components/PremieraLiveCompanyLine';
-import Image from 'next/image';
 // framer-motion removed for performance - using CSS animations instead
 import { MapPin, Clock, Star, ChevronRight, ChevronDown, Menu, X, Play, Building2, LogIn } from 'lucide-react';
 import { hasPlayableTrailer } from '@/lib/cinema/trailer';
@@ -128,6 +127,7 @@ export interface TodayEvent {
 
 // Import EventData type for modal
 import type { EventData } from '@/components/events/EventModal';
+import SafeImage from '@/components/common/SafeImage';
 
 // Helper to convert TodayEvent to EventData format for modal
 function convertTodayEventToEventData(event: TodayEvent): EventData {
@@ -843,7 +843,8 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
                   className="group relative bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl overflow-hidden cursor-pointer hover:border-orange-400/50 hover:scale-[1.02] transition-all duration-200 block"
                 >
                   <div className="relative h-72 overflow-hidden">
-                    <Image src={event.image} alt={event.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
+                    <SafeImage src={event.image} alt={event.title}
+                    title={event.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw" imageClassName="object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
                     <div className="absolute top-4 right-4 px-4 py-1.5 bg-yellow-500 text-black text-xs font-bold rounded-full">
                       {event.category}

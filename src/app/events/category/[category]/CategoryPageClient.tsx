@@ -4,9 +4,9 @@ import { useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { MapPin, Clock, Calendar, Star, ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
-import Image from 'next/image';
 import EventModal, { EventData } from '@/components/events/EventModal';
 import { cardClickHandler } from '@/lib/crawlable-card';
+import SafeImage from '@/components/common/SafeImage';
 
 interface Event {
   id: string;
@@ -169,11 +169,12 @@ export default function CategoryPageClient({ category, categoryInfo, events }: C
               >
                 <div className={`relative bg-white/5 backdrop-blur-sm border ${event.isFeatured ? 'border-yellow-400/50 ring-1 ring-yellow-400/20' : 'border-white/10'} rounded-2xl overflow-hidden hover:border-yellow-400/50 transition-all duration-300`}>
                   <div className="relative aspect-video overflow-hidden">
-                    <Image
+                    <SafeImage
                       src={event.image}
                       alt={event.title}
+                      title={event.title}
                       fill
-                      className="object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                      imageClassName="object-cover object-top group-hover:scale-105 transition-transform duration-300"
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
