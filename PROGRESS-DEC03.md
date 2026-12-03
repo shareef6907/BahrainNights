@@ -13,6 +13,41 @@ context overflowed; her uncommitted Phase 4 work was reviewed and adopted, not r
 > Resume rule: on restart, read this file and continue from the last completed phase.
 > Do NOT restart from Phase 1.
 
+## ✅ JOB STATUS: COMPLETE (3 Dec 2026)
+**OWNER: Premiera agent, from 3 Dec 2026. Nova stands down on BahrainNights homepage,
+cinema poster, site-health and Bahrain Calendar work until this file says COMPLETE.**
+
+All six phases are done. Everything is on branch `nova/dec03-homepage-rebuild`, PR #133,
+pushed. **The one thing left for Shareef is the merge** — see "THE MERGE QUESTION" at the
+bottom of this file. Do NOT restart any phase from Phase 1.
+
+| Phase | Status | Commit |
+|---|---|---|
+| 1 — freeze trailer code | ✅ COMPLETE | 39a7475 (pre-existing, adopted) |
+| 2 — homepage layout | ✅ COMPLETE | 7dafb64 (pre-existing, adopted) |
+| 3 — poster guarantee | ✅ COMPLETE | be1e19d + 70ba9ad (pre-existing, adopted) |
+| 4 — homepage speed | ✅ COMPLETE | 04cb246 · LCP 2000 ms → 540 ms |
+| 5 — site-health + daily duty | ✅ COMPLETE | 523eef3 |
+| 6 — Bahrain Calendar scraper | ✅ COMPLETE | 66944ed + 756d61a |
+
+Commits pushed this session: `703816f` (claim) · `04cb246` (Phase 4) · `523eef3` (Phase 5)
+· `66944ed` (Phase 6) · `756d61a` (tourismbh.com remotePatterns fix).
+
+## THE MERGE QUESTION (for Shareef)
+PR #133 is **MERGEABLE** but its mergeStateStatus is **BLOCKED**, because `content-gate` and
+`hero-picture-gate` die with `startup_failure` at 0s on the GitHub side (runs 47099448610 /
+47099446323). `Vercel` and `Vercel Preview Comments` **PASS**. The workflow files are
+byte-identical to the versions that passed on 2 Dec, so this is a runner problem, not a
+code problem. Per the brief the gates were not rewritten and were not rerun in a loop.
+**Shareef's decision: admin-merge past branch protection, or fix the GitHub-side runner.**
+
+**THIS MATTERS NOW:** the 19 Bahrain Calendar events went live in the database, and their
+artwork is hosted on `tourismbh.com`, which was NOT in `next.config.ts`'s
+`images.remotePatterns`. Until PR #133 merges, the Next image optimizer answers **400** for
+every one of those images on the live site — the events show with broken images, and the
+homepage LCP regressed to 4584 ms (it was 2488 ms before the events landed). Commit
+`756d61a` fixes it and is pushed; it needs the merge to take effect.
+
 ## PHASE 4 — ✅ COMPLETE (commit 04cb246, branch nova/dec03-homepage-rebuild, PR #133)
 - **Changed:** homepage speed — server-rendered all 4 sections, capped payload 8/8/8,
   image discipline (explicit width+height, priority on first row only, modern formats),
@@ -41,9 +76,14 @@ built and served on the SAME port on the SAME machine.
 - **PROTECTED TRAILER FILES: untouched** (verified via `git diff --stat`).
 - **NEXT ACTION:** Phase 5 — site-health script.
 
-## PHASE 5 — SITE VERIFICATION + DAILY FAULT CHECK — IN PROGRESS
-- `scripts/site-health.mjs` written (9 checks, non-zero exit on failure, writes a
-  PASS/FAIL report with specifics). 4 script bugs found and fixed while testing it:
+## PHASE 5 — ✅ COMPLETE (commit 523eef3, branch nova/dec03-homepage-rebuild, PR #133)
+- **Changed:** `scripts/site-health.mjs` (new) — 9 checks, non-zero exit on failure, writes
+  `reports/site-health-YYYY-MM-DD.md` with PASS/FAIL per check and every failure's specifics.
+- **The daily duty:** attached to the EXISTING daily job — the fleet heartbeat
+  (`~/clawd/HEARTBEAT.md`, MORNING SHIFT). **No new cron job was created.** The standing
+  duty is also saved in persistent memory, next to the protected-code rule.
+- **Files touched:** `scripts/site-health.mjs` (new) · `~/clawd/HEARTBEAT.md` (the duty)
+- 4 script bugs found and fixed while testing it:
   1. Check 3 looked for a `<video>` element — the trailers are **YouTube iframes** that are
      only created when the visitor presses play. Now it presses play and asserts the
      youtube-nocookie iframe mounts with a real video id.
@@ -53,10 +93,13 @@ built and served on the SAME port on the SAME machine.
   4. Check 7 flagged any element past the viewport, including ones an ancestor clips with
      overflow:hidden (the hero poster does exactly that). Now only real document-level
      overflow, or an overflow element with NO clipping ancestor, fails.
-- **NEXT ACTION:** finish Phase 5, attach the daily duty to the EXISTING daily job (do NOT
-  create a new cron), save the standing duty to persistent memory.
+- 5. `waitUntil: 'networkidle'` HANGS on this site (it keeps a connection open) — the run
+     timed out at 900 s. Every wait is now `domcontentloaded` + a fixed settle wait.
+- **Production result of the first full run: 7 of 9 PASS.** The 2 failures are real and
+  understood: check 4 (production still serves the pre-merge homepage — the check is right,
+  the deploy has not happened) and check 2 (3 dead Cineco posters — see FOUND #6, fixed).
 
-## PHASE 6 — BAHRAIN CALENDAR SCRAPER — IN PROGRESS
+## PHASE 6 — ✅ COMPLETE (commits 66944ed + 756d61a, branch nova/dec03-homepage-rebuild, PR #133)
 - Source: **https://www.bahrain.com/en/bahrain-calendar** (Bahrain Tourism & Exhibitions Board).
   The original scraper `scrapers/events/sources/bahrain-calendar.ts` was deleted in commit
   435325f; its URL was recovered from git history.
@@ -96,7 +139,11 @@ built and served on the SAME port on the SAME machine.
 - **Audit trail:** `raw_date_text`, `raw_time_text`, `raw_end_date_text`, `raw_end_time_text`
   — the source's own strings, verbatim, never derived. 4 nullable TEXT columns added
   (additive only; no existing event or movie row dropped, rewritten or altered).
-- **NEXT ACTION:** finish Phase 6, commit, push.
+- **RESULT: 19 events published to the live database.** The gate passed 10/10, then a
+  read-back re-derived every stored date from the raw audit-trail text on the row itself:
+  **19 match, 0 mismatch.** The second run updated all 19 and inserted 0, so the sync is
+  idempotent. All 19 are already rendering on the live events page.
+- **Files touched:** see above.
 
 ## PHASE STATUS
 - Phase 1 (freeze trailer code) — ✅ DONE · PR #133 · CI: startup_failure (GitHub-side)
