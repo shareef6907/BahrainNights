@@ -1,0 +1,15 @@
+name: shape-d
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: ${{ true }}
+    strategy:
+      matrix:
+        n: [1]
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "shape-d ran"

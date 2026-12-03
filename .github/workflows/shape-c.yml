@@ -1,0 +1,13 @@
+name: shape-c
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: ["ci/trigger-shape-probe"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "shape-c ran"
