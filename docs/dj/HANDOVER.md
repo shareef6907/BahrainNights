@@ -573,9 +573,39 @@ one that answers the brief's gate**, because the brief's gate is
 about a beatgrid from audio.
 
 **Everything needed for either option is already in place:** the
-annotations are downloaded and verified, gtzan is downloaded and
-verified and unpacked, and `scripts/dj/inspect_npz.py` shows what is
-inside an archive.
+annotations are downloaded and verified, gtzan and candombe are
+downloaded, verified and unpacked, and `scripts/dj/inspect_npz.py`
+shows what is inside an archive.
+
+### AND THERE IS A THIRD OPTION THAT MAY BE THE BEST ONE
+
+**The candombe archive contains PHASE-SHIFTED and TIME-STRETCHED
+copies of every track** (the `ps` and `ts` arrays):
+
+```
+csic.1995_ansina1_01/track          (12631, 128)  float16
+csic.1995_ansina1_01/track_ps-5     (12631, 128)  float16
+csic.1995_ansina1_01/track_ps-4     (12631, 128)  float16
+csic.1995_ansina1_01/track_ps5      (12631, 128)  float16
+csic.1995_ansina1_01/track_ts-20    (15788, 128)  float16
+csic.1995_ansina1_01/track_ts-16    (15036, 128)  float16
+```
+
+**A phase-shifted copy of a track with known downbeat truth is a
+phase measurement with a KNOWN ANSWER.** The annotation for `ps+k`
+is the annotation for the base track, shifted by a known amount — so
+"was the detector right or was the annotation wrong" stops being a
+judgement call and becomes arithmetic.
+
+**This is the most valuable thing in the whole collection for the
+gate**, and it is already downloaded and verified. It turns the
+phase question from "we have two tracks and a hypothesis" into "we
+have 35 tracks times a known phase offset", which is the closest
+thing to a controlled experiment that the free data allows.
+
+**Do this before tuning the detector.** It tells you whether the
+detector is wrong or the annotation is wrong, on 35 tracks rather
+than 2, and it does so without touching the code.
 
 ---
 
