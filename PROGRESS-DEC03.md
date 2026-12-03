@@ -543,3 +543,96 @@ failures then shown to be faults in the CHECK, not on the site:
 Run the verification sweep against production (checks 10, 11, 12 + the visual card check),
 confirm the 4 merged survivors and the 15 remaining rows render correctly, then **unhide**
 the Bahrain Calendar rows and re-enable the cron — only if every check passes.
+
+---
+
+# APPENDIX 2 — 3 DEC 2026, THE CORRECTION LANDED
+
+Parts B, C and D are implemented, merged and **verified against production**.
+The Bahrain Calendar events are visible again and the cron is running.
+
+## What landed, in order
+| PR | What | Merge |
+|---|---|---|
+| #147 | Part B (times) + Part C (posters) + Part D (dedupe) | `7be49ec` |
+| #148 | Expose the source audit trail so the health check can SEE it | `cd45590` |
+| #149 | Re-enable the cron + fix the check-12 false positive | `a73f33b` |
+
+Both gates (`content-gate`, `hero-picture-gate`) passed on all three PRs. The
+scoped GitHub Actions policy (`21268`) held.
+
+## A FINDING WORTH KEEPING — a check that cannot see the data is not a check
+The invented-times check reported **PASS** on the first production run while
+seeing nothing at all. The public events API returned a mapped shape carrying
+only the legacy `time` column — no `start_time`, no `end_time`, no
+`raw_time_text`, no `source_name` — so the check read empty fields and had
+nothing to complain about.
+
+**A check that passes because it cannot see the data is worse than no check,
+because it looks like a verdict.** PR #148 exposes the audit trail in the
+listing select and the mapper.
+
+The raw-time rule is also **SOURCE-SPECIFIC**: only the Bahrain Calendar
+scraper writes `raw_time_text`. The other sources predate the audit trail.
+Scoping the rule stops it flagging every Platinumlist event for a column that
+source never promised to write.
+
+## THE HEADLINE — the bug as reported, before and after
+**Before** (live, 3 Dec): "Heritage Village Festival" showed
+"Thursday, December 3, 2026 · 12:00 AM" with a When row reading
+"12:00 AM – 11:59 PM".
+
+**After** (live API, 3 Dec):
+```
+2026-12-03  time=16:00:00  raw=04:00 PM  | Heritage Village Festival
+2026-12-01  time=None      raw=None      | Celebrate Bahrain Shopping Festival
+2026-12-08  time=None      raw=None      | IRONMAN 70.3 Bahrain 2026
+2026-12-11  time=None      raw=None      | Raffah Media Festival
+2026-12-17  time=None      raw=None      | National Day Festival
+2026-12-31  time=None      raw=None      | Celebrate Bahrain Closing Festivities
+```
+A real source time where the source gives one, and NO time where it does not.
+
+## FINAL COUNTS
+| | before | after |
+|---|---|---|
+| Bahrain Calendar rows published | 19 (bad) | **15** (4 duplicates merged away) |
+| Rows with a fabricated time | 6 | **0** |
+| Rows with a real source time | 13 (3 were placeholders, 10 real) | **9 visible** (+4 merged into survivors) |
+| Duplicate pairs on /events | 4 confirmed | **0** |
+| Poster: every card renders | no (empty rectangles / raw alt text) | **yes** (image or branded placeholder) |
+| site-health checks passing | 9 of 11 (2 were check artefacts) | **12 of 12** |
+
+## THE DEDUPE MERGES (4) — the richer row survived, the duplicate was hidden
+| hidden duplicate (audit trail intact) | visible survivor (both sources recorded) |
+|---|---|
+| Trevor Noah Live Comedy Show | Trevor Noah at Terminal 4 by Beyon, Exhibition World Bahrain |
+| 'Feena Nehke?' Comedy Show | "FEENA NEHKE?" - Comedy Show by John Achkar live in Bahrain |
+| André Rieu and His Johann Strauss Orchestra | André Rieu at Beyon Al Dana Amphitheatre, Bahrain |
+| 9th Bahrain Jazz Fest | 10th BNP Paribas Bahrain Jazz Fest |
+
+**The Jazz Fest question, answered:** the bahrain.com page carries the meta
+title "9th Bahrain Jazz Fest" but its own body says "Mark your calendars for
+the 10th edition of the BNP Paribas Bahrain Jazz Fest, returning to the Royal
+Golf Club in Riffa." The meta title is stale; the event is the **10th edition**.
+Same date, same time, same venue — one event.
+
+## THE CRON IS BACK
+`vercel crons ls` → **10 cron jobs**, including
+`/api/cron/bahrain-calendar` at `30 7 * * 0,4` (Sunday + Thursday, 10:30
+Bahrain). `BAHRAIN_CALENDAR_ENABLED=1` is set in the Vercel production
+environment. The route still requires its cron secret (a GET returns 401).
+
+The update path never writes `is_hidden`, so a re-sync cannot change any row's
+visibility. Visibility changes only ever happen through an explicit operation.
+
+## A SECRET FOUND AND FIXED EN ROUTE
+`src/components/events/VenueCard.tsx` had a **Mapbox token hardcoded in the
+source**. GitHub's push protection blocked the push — correctly. The token now
+comes from `NEXT_PUBLIC_MAPBOX_TOKEN`, which is set in the Vercel production
+environment. A secret in the repo is a secret in every clone.
+
+## NEXT ACTION
+None. This job is complete. The daily site-health check continues to run from
+the fleet heartbeat (`~/clawd/HEARTBEAT.md`, MORNING SHIFT) and will now catch
+a fabricated time, a duplicate, or a blank card on its own.
