@@ -1,6 +1,31 @@
 """
 THE DJ ENGINE - the analysis core.
 
+############################################################################
+#  NON-PRODUCTION MODULE.                                                  #
+#                                                                          #
+#  This module is written against madmom and Essentia, whose pre-trained  #
+#  models are NOT free for commercial use (CC BY-NC-SA 4.0 and            #
+#  CC BY-NC-ND 4.0), and Essentia itself is AGPLv3, which reaches a       #
+#  hosted web service.                                                     #
+#                                                                          #
+#  The brief says: "Do not write production code against either until     #
+#  Shareef has a commercial licence in hand or has chosen a replacement."  #
+#                                                                          #
+#  So this is the MEASUREMENT HARNESS, not shipping code. It is not       #
+#  imported by any application code. It exists so the beatgrid behaviour  #
+#  is measured and the algorithm-level findings are on the record.        #
+#                                                                          #
+#  The ALGORITHM here is ours and is licence-clean: the tempo estimator,  #
+#  the octave correction, the grid fit, the phase resolution, the energy  #
+#  profile, the loudness measurement. Only the two functions that call    #
+#  madmom and Essentia are blocked.                                       #
+#                                                                          #
+#  See docs/dj/LICENSING.md and docs/dj/PHASE-ONE.md.                     #
+############################################################################
+
+THE DJ ENGINE - the analysis core.
+
 This module is the FIRST of the four shared capabilities and it has NO
 knowledge of either mode. Auto DJ and Remix Studio both drive it through
 the same public surface.
@@ -236,9 +261,21 @@ def track_beats_and_downbeats(
 
     Returns (beat_times_s, downbeat_times_s).
 
-    This is the PRIMARY detector, as the brief requires. madmom's
-    RNNDownBeatProcessor gives a joint beat AND downbeat activation
-    function, which librosa does not.
+    ####################################################################
+    #  NON-PRODUCTION.  DO NOT SHIP.                                #
+    #                                                                  #
+    #  madmom's PRE-TRAINED MODELS ARE CC BY-NC-SA 4.0 - NOT FREE FOR #
+    #  COMMERCIAL USE. The source is BSD, but the models are the      #
+    #  useful part.                                                    #
+    #                                                                  #
+    #  This function exists so the MEASUREMENT HARNESS can be run and #
+    #  so the algorithm-level findings (see docs/dj/PHASE-ONE.md) are #
+    #  on the record. It is NOT imported by application code.         #
+    #                                                                  #
+    #  When the replacement detector is chosen, it must implement the #
+    #  same signature and pass the same gate.                         #
+    #  See docs/dj/LICENSING.md.                                      #
+    ####################################################################
     """
     from madmom.features.downbeats import (
         DBNDownBeatTrackingProcessor,
@@ -587,6 +624,18 @@ def to_camelot(key: Optional[str], scale: Optional[str]) -> Optional[str]:
 
 def detect_key(path: str) -> KeyInfo:
     """Detect the key with Essentia's KeyExtractor and the edma profile.
+
+    ####################################################################
+    #  NON-PRODUCTION.  DO NOT SHIP.                                #
+    #                                                                  #
+    #  Essentia is AGPLv3 - it reaches a HOSTED WEB SERVICE, not just #
+    #  distributed software, so using it as-is would oblige us to     #
+    #  publish our source. Its pre-trained key and tempo models are    #
+    #  CC BY-NC-ND 4.0 - non-commercial.                               #
+    #                                                                  #
+    #  A commercial licence is available from UPF.                    #
+    #  See docs/dj/LICENSING.md.                                      #
+    ####################################################################
 
     Brief step 7: "Essentia KeyExtractor with the edma profile, which
     performs better on electronic music than the default."
