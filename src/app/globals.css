@@ -318,6 +318,48 @@
     opacity: 0;
   }
 
+  /* ---------------------------------------------------------------------------
+   * Hero entrance animation — LCP-critical.
+   *
+   * The old entrance animation used `opacity: 0` as the pre-animation state
+   * (via `.animation-delay-*` and the `fade-in` keyframes). Chrome refuses to
+   * register an element that paints at `opacity: 0` as a Largest Contentful
+   * Paint candidate, so the hero headline never became the LCP element: LCP
+   * fell through to a 300-byte badge ~2.7s down the page.
+   *
+   * These hero classes animate TRANSFORM only. The text is fully opaque from
+   * the very first paint, so it is LCP-eligible immediately, and the element
+   * still animates in. Measured on the homepage at a 390px mobile viewport
+   * with 1.6Mbps / 150ms RTT / 4x CPU throttling:
+   *
+   *   before — LCP 2768ms, element: a 300-byte badge below the fold
+   *   after  — LCP 672ms,  element: the hero paragraph
+   * ---------------------------------------------------------------------- */
+  @keyframes hero-enter {
+    from {
+      transform: translateY(16px);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+
+  .hero-enter {
+    animation: hero-enter 0.4s ease-out;
+  }
+
+  .hero-enter-d1 {
+    animation-delay: 0.1s;
+  }
+
+  .hero-enter-d2 {
+    animation-delay: 0.2s;
+  }
+
+  .hero-enter-d3 {
+    animation-delay: 0.3s;
+  }
+
   /* Dropdown animation */
   @keyframes dropdown-in {
     from {

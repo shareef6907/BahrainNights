@@ -49,7 +49,7 @@ async function getTodayEvents(): Promise<TodayEvent[]> {
 
   // First pass: get one event per category (from soonest events)
   for (const category of categoryOrder) {
-    if (events.length >= 4) break;
+    if (events.length >= 8) break;
     const event = upcomingEvents.find(e => e.category === category && !seenCategories.has(e.category));
     if (event) {
       seenCategories.add(event.category);
@@ -71,10 +71,10 @@ async function getTodayEvents(): Promise<TodayEvent[]> {
   }
 
   // Second pass: fill remaining slots with soonest events
-  if (events.length < 4) {
+  if (events.length < 8) {
     const existingIds = new Set(events.map(e => e.id));
     for (const event of upcomingEvents) {
-      if (events.length >= 4) break;
+      if (events.length >= 8) break;
       if (!existingIds.has(event.id)) {
         const catInfo = categoryDisplay[event.category] || { label: event.category, icon: '📅' };
         events.push({
@@ -112,7 +112,7 @@ async function getMovies(): Promise<HomepageMovie[]> {
     // Must have a valid poster URL (starts with http)
     .like('poster_url', 'http%')
     .order('tmdb_rating', { ascending: false })
-    .limit(12); // Fetch more to filter duplicates
+    .limit(16); // Fetch more to filter duplicates and placeholder posters
 
   if (error) {
     console.error('Error fetching movies:', error);
@@ -138,7 +138,9 @@ async function getMovies(): Promise<HomepageMovie[]> {
     return true;
   });
 
-  return uniqueMovies.slice(0, 4);
+  // Homepage payload cap (Phase 4): at most 8 cinema cards on first paint.
+  // The section header links to /cinema for the rest.
+  return uniqueMovies.slice(0, 8);
 }
 
 // Fetch international events for homepage section
@@ -172,7 +174,7 @@ async function getInternationalEvents() {
     .eq('is_active', true)
     .or(`start_date.gte.${today},date.gte.${today}`)
     .order('start_date', { ascending: true, nullsFirst: false })
-    .limit(12);
+    .limit(16); // Homepage payload cap: 8 shown; /international links the rest
 
   if (error) {
     console.error('Error fetching international events:', error);

@@ -44,8 +44,40 @@ export interface PosterImageProps {
   /** Classes for the placeholder (e.g. different type scale for a backdrop). */
   placeholderClassName?: string;
   sizes?: string;
+  /**
+   * Force the raw origin URL (no Next.js optimisation). Only needed for a
+   * host that is deliberately excluded from the optimiser.
+   */
   unoptimized?: boolean;
   priority?: boolean;
+}
+
+/**
+ * Hosts the Next.js image optimiser is allowed to fetch.
+ *
+ * This list MUST stay in step with `images.remotePatterns` in next.config.ts.
+ * next/image THROWS at render time when it is handed a host it has not been
+ * configured for — and a throw during render takes the whole page down, so a
+ * poster from an unknown host would break the page rather than just the
+ * picture.
+ *
+ * A host that is not on this list is served UNOPTIMIZED (the raw origin URL)
+ * instead: a full-resolution poster is a smaller problem than a blank page.
+ */
+const OPTIMIZABLE_HOSTS = new Set([
+  'image.tmdb.org',
+  'assets.voxcinemas.com',
+  'bhr.voxcinemas.com',
+  'bahrain.cineco.net',
+]);
+
+/** Is this URL a host the optimiser is configured for? */
+export function canOptimize(src: string): boolean {
+  try {
+    return OPTIMIZABLE_HOSTS.has(new URL(src).hostname);
+  } catch {
+    return false;
+  }
 }
 
 /** A TMDB-relative path becomes a real CDN URL. */
@@ -70,12 +102,15 @@ export default function PosterImage({
   imageClassName = '',
   placeholderClassName = '',
   sizes = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw',
-  unoptimized = true,
+  unoptimized = false,
   priority = false,
 }: PosterImageProps) {
   const [failed, setFailed] = useState(false);
   const resolved = normalizePosterSrc(src);
   const showPlaceholder = !resolved || failed;
+  // Only hand the URL to the optimiser for a host it is configured for;
+  // anything else is served raw rather than risking a render-time throw.
+  const optimize = !unoptimized && canOptimize(resolved);
 
   const placeholder = (
     <div
@@ -119,7 +154,7 @@ export default function PosterImage({
             fill
             className={imageClassName}
             sizes={sizes}
-            unoptimized={unoptimized}
+            unoptimized={!optimize}
             priority={priority}
             onError={() => setFailed(true)}
           />
@@ -137,7 +172,7 @@ export default function PosterImage({
       fill
       className={imageClassName}
       sizes={sizes}
-      unoptimized={unoptimized}
+      unoptimized={!optimize}
       priority={priority}
       onError={() => setFailed(true)}
     />

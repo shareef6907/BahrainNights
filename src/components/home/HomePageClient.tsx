@@ -42,7 +42,6 @@ const TrailerModal = dynamic(() => import('@/components/cinema/TrailerModal'), {
 
 const InternationalEventsSection = dynamic(() => import('@/components/home/InternationalEventsSection'), {
   loading: () => <div className="h-[400px] bg-slate-800/50 rounded-2xl animate-pulse" />,
-  ssr: false,
 });
 
 // Lazy load event modal - only loaded when user clicks on today's event
@@ -651,7 +650,7 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
         <div className="relative z-10 max-w-7xl mx-auto text-center">
           {/* Hero content - CSS animations instead of framer-motion for faster load */}
           <div
-            className="inline-block mb-6 px-6 py-3 bg-white/5 backdrop-blur-sm rounded-full border border-white/10 hover:border-orange-400/50 transition-colors animate-fade-in-up"
+            className="inline-block mb-6 px-6 py-3 bg-white/5 backdrop-blur-sm rounded-full border border-white/10 hover:border-orange-400/50 transition-colors hero-enter"
           >
             <span className="text-sm text-gray-300 flex items-center gap-2">
               <span className="text-xl">🇧🇭</span>
@@ -660,7 +659,7 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
           </div>
 
           <h1
-            className="text-4xl md:text-6xl lg:text-7xl font-black mb-6 leading-tight drop-shadow-2xl animate-fade-in-up animation-delay-100"
+            className="text-4xl md:text-6xl lg:text-7xl font-black mb-6 leading-tight drop-shadow-2xl hero-enter hero-enter-d1"
           >
             <span
               className="bg-gradient-to-r from-yellow-500 via-amber-400 to-yellow-600 bg-clip-text text-transparent"
@@ -673,7 +672,7 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
           </h1>
 
           <p
-            className="text-xl md:text-2xl text-gray-200 mb-10 max-w-2xl mx-auto drop-shadow-lg animate-fade-in animation-delay-200"
+            className="text-xl md:text-2xl text-gray-200 mb-10 max-w-2xl mx-auto drop-shadow-lg hero-enter hero-enter-d2"
             style={{ textShadow: '0 2px 8px rgba(0, 0, 0, 0.8)' }}
           >
             {t.home.hero.subtitle} •
@@ -683,7 +682,7 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
 
           {/* Intro copy — visible descriptive text for search engines */}
           <p
-            className="text-base md:text-lg text-gray-300 mb-8 max-w-2xl mx-auto drop-shadow-lg animate-fade-in animation-delay-250"
+            className="text-base md:text-lg text-gray-300 mb-8 max-w-2xl mx-auto drop-shadow-lg hero-enter hero-enter-d2"
             style={{ textShadow: '0 2px 8px rgba(0, 0, 0, 0.8)' }}
           >
             Bahrain Nights is your guide to events, dining, cinema and nightlife across the Kingdom of Bahrain. Discover what&apos;s on tonight, this weekend, and beyond.
@@ -691,7 +690,7 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
 
           {/* Search Bar */}
           <div
-            className="max-w-2xl mx-auto animate-fade-in-up animation-delay-300"
+            className="max-w-2xl mx-auto hero-enter hero-enter-d3"
           >
             <GlobalSearch
               variant="hero"

@@ -89,6 +89,12 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
+        hostname: 'bhr.voxcinemas.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
         hostname: 'bahrain.cineco.net',
         port: '',
         pathname: '/**',
