@@ -127,3 +127,70 @@ At end of run: ask Shareef ONCE about admin-merge. No self-authorised bypass.
   Events`, and zero occurrences of "Explore by Category" / "Trending This Week" /
   "Happening Now" / "Tonight Quick View" / "Your Favorites".
 
+
+---
+
+## PHASE 3 — ✅ COMPLETE (commits be1e19d + 70ba9ad, PR #133)
+- **Changed:** three layers — data backfill, render-time `<PosterImage>` fallback, ingest guard.
+- **Files touched:**
+  `scripts/audit/poster-audit.ts` (new) · `scripts/audit/repair-broken-posters.ts` (new) ·
+  `scripts/audit/poster-render-test.ts` (new) · `scripts/sync-cinema.ts` ·
+  `src/components/cinema/PosterImage.tsx` (new) · `src/components/cinema/MovieCard.tsx` ·
+  `src/components/cinema/MovieModal.tsx` · `src/components/home/HomePageClient.tsx`
+- **Branch:** `nova/dec03-homepage-rebuild` · **PR:** #133 · **Commits:** be1e19d, 70ba9ad
+- **Status:** pushed. **CI:** Vercel runs; `content-gate` + `hero-picture-gate` did not start
+  (GitHub-side `startup_failure`, 0s). Not retried, workflow not rewritten — per Section 0 rule 6.
+
+### Layer 1 — poster audit (before → after)
+
+| measure | before | after |
+|---|---|---|
+| movie rows | 953 | 953 |
+| now-showing rows | 47 | 47 |
+| poster URLs HEAD-checked | 887 | 888 |
+| HTTP 200 OK | 871 | 873 |
+| strictly broken (non-200) | 82 | 80 |
+| **brief-definition broken** (null/empty + dead URL) | **49** | **47** |
+| broken rows among now-showing | 0 | 0 |
+| dead URLs remaining in DB | 82 | **0** |
+
+- **Refetched from the cinema source (2 rows repaired):** `Aakasamlo Oka Tara (Telugu)`,
+  `Ramayana: Rise Legend(tamil)`.
+- **Nulled 15 remaining dead poster URLs** (a dead URL is worse than `null` — `PosterImage`
+  handles `null` gracefully): `Biker (2026)` · `Goat (english)(3d)` ·
+  `Mualif Wa Mokhrij Wa Harame` · `Pookie` · `Prakam Banam` · `Prathi Chaya` ·
+  `Saffah El Tagammo3` · `Scene(tamil)` · `Shabab Al Bomb 3` · `Talaani` ·
+  `The Spongebob Movie:(2025)` · `The Super Mario Galaxy(3d)` ·
+  `Three Wishes For Cindrella` · `Tn 2026: Thanga N Atchathiram` ·
+  `Vidyarthi Vidyarthinikale`.
+- **33 `placeholder-url` rows kept**: their URL returns `200 image/webp` (a live VOX
+  placeholder) and is excluded by the existing usability filters.
+- **Artefacts:** `/tmp/poster-audit-before.json` · `/tmp/poster-audit-after.json` ·
+  `/tmp/poster-audit-before.log` · `/tmp/poster-audit-after.log` ·
+  `/tmp/poster-repair.log` · `/tmp/poster-repair2.log`
+
+### Layer 2 — render-time fallback
+- `src/components/cinema/PosterImage.tsx` (new shared component). Null/empty `src` **or**
+  `onError` → a branded dark placeholder with the movie title and a small Bahrain Nights
+  mark, absolutely positioned in the same box (same aspect ratio, no layout shift, never a
+  broken-image icon, never an empty grey box).
+- Wired into `MovieCard.tsx` · `MovieModal.tsx` · `home/HomePageClient.tsx`.
+  (`MovieCard.tsx` / `MovieModal.tsx` are Tier 2 protected — the shared `<PosterImage>` is the
+  explicit Tier 2 exception in `PROTECTED-CODE.md`. Their trailer blocks were not touched.)
+
+### Layer 3 — ingest guard
+- `scripts/sync-cinema.ts`: `validatePosterUrl()` checks HTTP 200 **and** an `image/*`
+  content-type before a poster URL is written. Definite failure → retry once → write
+  `null` and log the title. Network/timeout failure → leave the stored poster untouched
+  (a flaky network must not blank a good poster). Applied to the TMDB-derived and the
+  cinema-derived poster write paths.
+
+### Verification
+- `npx tsc --noEmit` → 0 errors in `src/` + `scripts/` (the `tests/e2e` errors predate this branch).
+- `npm run build` → ✓ Compiled successfully in 35.4s.
+- Runtime (fresh `next start -p 3199` from the latest build, not a stale process):
+  `scripts/audit/poster-render-test.ts` → `fallback: 4 placeholder(s), 0 broken image(s)`,
+  `PASS — poster rendering (real pages + failed-poster fallback)`.
+- The sizing fix (70ba9ad) was verified against a **freshly restarted** server: an earlier
+  attempt used a stale process whose chunk manifest no longer matched the build, which
+  produced a false chunk-404 — the instrument was stale, not the site.
