@@ -56,24 +56,55 @@ built and served on the SAME port on the SAME machine.
 - **NEXT ACTION:** finish Phase 5, attach the daily duty to the EXISTING daily job (do NOT
   create a new cron), save the standing duty to persistent memory.
 
-## PHASE 6 — BAHRAIN CALENDAR SCRAPER — NOT STARTED
-- Source identified: **https://www.bahrain.com/en/bahrain-calendar** (the original scraper
-  `scrapers/events/sources/bahrain-calendar.ts` was deleted in commit 435325f; its URL and
-  selectors were recovered from git history).
-- **robots.txt checked — `https://www.bahrain.com/robots.txt` returns only
-  `User-agent: *` + a Sitemap line. NOTHING IS DISALLOWED. The phase is unblocked.**
-- Prior art to dedupe against: Platinumlist (`cdn.platinumlist.net` images, and the existing
-  `scripts/sync-platinumlist.ts`). Match on normalised title + date + venue.
-- **NEXT ACTION:** build the scraper with explicit +03:00 offsets, raw_date_text /
-  raw_time_text stored verbatim, and the mandatory 10-row date-parity gate.
+## PHASE 6 — BAHRAIN CALENDAR SCRAPER — IN PROGRESS
+- Source: **https://www.bahrain.com/en/bahrain-calendar** (Bahrain Tourism & Exhibitions Board).
+  The original scraper `scrapers/events/sources/bahrain-calendar.ts` was deleted in commit
+  435325f; its URL was recovered from git history.
+- **robots.txt checked — `https://www.bahrain.com/robots.txt` is only
+  `User-agent: *` + a Sitemap line. NOTHING IS DISALLOWED. The phase was unblocked.**
+- **The listing API** (found in the page's own JS):
+  `https://www.bahrain.com/api/dynamicloading/allevents?categoryId=6&languageID=1&page=N&search=`
+  → returns `{items: "<html>", totalPages, currentPage, showingText}`. 3 pages, 19 events.
+- **THE KEY FINDING — the ICS endpoint is the source of truth for dates.**
+  The listing card shows a date in a `date-range-wrapper`, but that card flattens a
+  multi-day event. The detail page offers its own ICS export at
+  `https://www.bahrain.com/en/Category/getICSFile?articleId=<hdnArtId>&langId=1&isGoogle=true`,
+  which returns a Google Calendar TEMPLATE url whose `dates=` parameter is the real
+  start AND end, in UTC, to the second:
+  - "National Day Festival" — card says "Dec 17"; ICS says `20261216T210000Z/20261217T205900Z`
+    = 2026-12-17 00:00 → 2026-12-17 23:59 Bahrain.
+  - "9th Bahrain Jazz Fest" — ICS `20261204T090000Z` = 2026-12-04 12:00 Bahrain, and the
+    detail page says "12:00 PM - 10:00 PM". Exact parity.
+- **11 of the 19 events are multi-day** (a SECOND `date-range-wrapper` on the card).
+  Store start AND end; never flatten.
+- **1 of the 19 is a festival HUB page** (`muharraq-nights-2026`) with NO `hdnArtId`
+  and NO ICS. It is handled from the listing's own two date blocks (Dec 01 → Dec 30).
+- Files touched:
+  `src/lib/scrapers/bahrain-calendar.ts` (new — the shared core) ·
+  `src/app/api/cron/bahrain-calendar/route.ts` (new — the cron route) ·
+  `scripts/sync-bahrain-calendar.ts` (new — the CLI: dry run + gate + publish) ·
+  `scripts/verify-bahrain-calendar.ts` (new — reads the rows back) ·
+  `supabase/migrations/20261203_add_raw_source_date_text.sql` (new — 4 nullable TEXT columns) ·
+  `vercel.json` (the cron entry)
+- **Schedule:** `30 7 * * 0,4` UTC = **10:30 BHR Sunday + Thursday**. Verified clear of
+  all 9 existing Vercel crons and of the 03:00Z cinema sync (which is 06:00 BHR).
+- **Rate limit:** 1 request per 2 seconds, descriptive User-Agent identifying Bahrain
+  Nights with a contact URL. Hard 20-minute ceiling (the route's `maxDuration` is 300 s;
+  the CLI run measured 93–114 s).
+- **Dedupe:** normalised title + date + venue. A match from another source (Platinumlist)
+  is ENRICHED, not duplicated, and `source_name` becomes a comma list.
+- **Audit trail:** `raw_date_text`, `raw_time_text`, `raw_end_date_text`, `raw_end_time_text`
+  — the source's own strings, verbatim, never derived. 4 nullable TEXT columns added
+  (additive only; no existing event or movie row dropped, rewritten or altered).
+- **NEXT ACTION:** finish Phase 6, commit, push.
 
 ## PHASE STATUS
 - Phase 1 (freeze trailer code) — ✅ DONE · PR #133 · CI: startup_failure (GitHub-side)
 - Phase 2 (homepage layout) — ✅ COMPLETE (commit 7dafb64)
 - Phase 3 (poster guarantee) — ✅ COMPLETE (commits be1e19d + 70ba9ad)
 - Phase 4 (homepage speed) — ✅ COMPLETE (commit 04cb246) · LCP 2000 ms → 540 ms
-- Phase 5 (site-health script + daily duty) — 🔄 IN PROGRESS
-- Phase 6 (Bahrain Calendar scraper) — ⬜ PENDING (robots.txt allows it)
+- Phase 5 (site-health script + daily duty) — ✅ COMPLETE (commit 523eef3)
+- Phase 6 (Bahrain Calendar scraper) — 🔄 IN PROGRESS
 
 ## PHASE 1 — ✅ COMPLETE (commit 39a7475, PR #133)
 - **Changed:** added `PROTECTED-CODE.md`; appended the same rule + full path list to `CLAUDE.md`;

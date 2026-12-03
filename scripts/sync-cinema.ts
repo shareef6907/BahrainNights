@@ -859,10 +859,41 @@ async function backfillPoster(
       : null) || cinemaPosterUrl || null;
     if (!posterUrl) return false;
 
+    /*
+     * THE SAME INGEST GUARD as the main sync path.
+     *
+     * This function used to write `poster_url` with NO validation at all. A
+     * cinema that later takes a poster down (or moves it) left a dead URL
+     * sitting in the row forever, because nothing ever re-checked it: the
+     * guard only ever ran on rows the sync was writing fresh. Three Cineco
+     * rows were exactly this - "Jaheem Al3abereen", "Lelah Bazet Khales" and
+     * "Om CH.1 Udhiram:the Blood Wood" - created before the guard existed, and
+     * they still served 404s on the cinema page months later.
+     *
+     * A null poster renders as the branded placeholder (PosterImage), which is
+     * strictly better than a broken image. A network error is NOT a verdict
+     * though: a blink must not blank a good poster, so an inconclusive check
+     * keeps whatever the row already has.
+     */
+    const posterCheck = await validatePosterUrl(posterUrl);
+
     const update: Record<string, unknown> = {
-      poster_url: posterUrl,
       updated_at: new Date().toISOString(),
     };
+
+    if (posterCheck.ok) {
+      update.poster_url = posterCheck.url;
+    } else if (posterCheck.reason === 'network-error') {
+      // Inconclusive — the network blinked, not the poster. Leave `poster_url`
+      // OUT of the update entirely so the stored value is kept untouched.
+      console.warn(`  ⚠️ Poster check inconclusive for "${title}" (${posterCheck.reason}) — keeping the stored poster`);
+    } else {
+      // The poster genuinely does not resolve. A null renders as the branded
+      // placeholder, which is strictly better than a broken image.
+      console.warn(`  ⚠️ Poster rejected for "${title}" (${posterCheck.reason}) — writing null`);
+      update.poster_url = null;
+    }
+
     if (tmdbData?.poster_path) update.poster_path = tmdbData.poster_path;
     if (tmdbData?.vote_average) update.tmdb_rating = tmdbData.vote_average;
 

@@ -1,0 +1,239 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import { generateEventSlug, isUnusableSlug } from '@/lib/slug';
+import { resolveEventTimes } from '@/lib/utils/event-times';
+import {
+  scrapeAll,
+  buildParityGate,
+  dedupeKey,
+  detectCategory,
+  SOURCE_BASE,
+  type ScrapedEvent,
+} from '@/lib/scrapers/bahrain-calendar';
+
+/**
+ * BAHRAIN CALENDAR CRON — Sunday and Thursday, 10:30 BHR (= 07:30 UTC).
+ *
+ * The scraping, date handling, rate limiting and the date-parity gate all live
+ * in `src/lib/scrapers/bahrain-calendar.ts`, so this route and the CLI
+ * (`scripts/sync-bahrain-calendar.ts`) cannot drift apart. The CLI is what runs
+ * the gate locally before anything is published.
+ *
+ * SEE THAT FILE for why the ICS endpoint, not the listing card, is the source
+ * of truth for dates, and for the timezone rules.
+ */
+export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
+
+export async function GET(req: NextRequest) {
+  const startedAt = Date.now();
+  const authHeader = req.headers.get('authorization');
+  const cronSecret = process.env.CRON_SECRET;
+
+  // Same guard the other cron routes use.
+  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const dryRun = req.nextUrl.searchParams.get('dry_run') === '1';
+
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  const stats = { inserted: 0, updated: 0, enriched: 0, errors: 0, skipped: 0 };
+
+  try {
+    const events = await scrapeAll((m) => console.log('[Bahrain Calendar]', m));
+
+    // ── Existing rows, for dedupe ───────────────────────────────────────
+    const { data: existingRows } = await supabase
+      .from('events')
+      .select('id,title,slug,date,start_date,end_date,venue_name,source_name,source_url,source_event_id,description,featured_image,cover_url,booking_url,booking_link')
+      .or('source_name.eq.bahrain_calendar,source_name.eq.platinumlist,source_name.like.%bahrain_calendar%');
+
+    const bySourceKey = new Map<string, any>();
+    const byCrossSourceKey = new Map<string, any>();
+    for (const row of existingRows || []) {
+      const rowDate = String(row.start_date || row.date || '').slice(0, 10);
+      if (row.source_name && row.source_name.includes('bahrain_calendar') && row.source_event_id) {
+        bySourceKey.set(`bc:${row.source_event_id}`, row);
+      }
+      byCrossSourceKey.set(dedupeKey(row.title, rowDate, row.venue_name), row);
+    }
+
+    for (const e of events) {
+      try {
+        const row = buildDbRow(e);
+
+        if (dryRun) continue;
+
+        // ── DEDUPE ───────────────────────────────────────────────────────
+        // First: our own previous rows from this source.
+        const own = bySourceKey.get(`bc:${e.articleId}`);
+        // Second: the same event from ANOTHER source (usually Platinumlist).
+        const cross = byCrossSourceKey.get(dedupeKey(e.title, e.startDate, e.venue));
+
+        if (own) {
+          // Keep the ORIGINAL slug. A slug Google has indexed is never rewritten.
+          const { data: current } = await supabase
+            .from('events')
+            .select('slug')
+            .eq('id', own.id)
+            .single();
+          const existingSlug = current?.slug ?? '';
+          const { error } = await supabase
+            .from('events')
+            .update({
+              ...row,
+              slug: isUnusableSlug(existingSlug) ? row.slug : existingSlug,
+            })
+            .eq('id', own.id);
+          if (error) stats.errors++;
+          else stats.updated++;
+          continue;
+        }
+
+        if (cross) {
+          // SAME EVENT, DIFFERENT SOURCE. Do NOT create a duplicate.
+          // Enrich the existing row and record that it also came from us.
+          const sources = String(cross.source_name || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (!sources.includes('bahrain_calendar')) sources.push('bahrain_calendar');
+
+          const patch: Record<string, any> = {
+            // Keep the richer of the two descriptions.
+            description:
+              (cross.description && cross.description.length > (e.description?.length ?? 0))
+                ? cross.description
+                : e.description,
+            // Fill gaps only — never overwrite Platinumlist's better data.
+            venue_name: cross.venue_name || e.venue,
+            featured_image: cross.featured_image || e.image,
+            cover_url: cross.cover_url || e.image,
+            booking_url: cross.booking_url || cross.booking_link || e.bookingUrl,
+            source_name: sources.join(','),
+            // The audit trail lands on the row too.
+            raw_date_text: row.raw_date_text,
+            raw_time_text: row.raw_time_text,
+            raw_end_date_text: row.raw_end_date_text,
+            raw_end_time_text: row.raw_end_time_text,
+            updated_at: new Date().toISOString(),
+          };
+          const { error } = await supabase.from('events').update(patch).eq('id', cross.id);
+          if (error) stats.errors++;
+          else stats.enriched++;
+          continue;
+        }
+
+        const { error } = await supabase
+          .from('events')
+          .insert({ ...row, created_at: new Date().toISOString() });
+        if (error) stats.errors++;
+        else stats.inserted++;
+      } catch (err) {
+        stats.errors++;
+        console.error('[Bahrain Calendar] event failed', e.title, err);
+      }
+    }
+
+    // ── THE MANDATORY DATE-PARITY GATE ──────────────────────────────────
+    // Runs on EVERY scheduled run, not just the first one. If a single row
+    // fails, the publish is aborted and the mismatch is reported loudly.
+    const gateRows = buildParityGate(events, 10);
+    const gateFailures = gateRows.filter((g) => !g.match);
+    const gatePassed = gateRows.length > 0 && gateFailures.length === 0;
+
+    const payload = {
+      ok: stats.errors === 0 && (dryRun || gatePassed),
+      dry_run: dryRun,
+      stats,
+      gate: { passed: gatePassed, rows: gateRows, failures: gateFailures },
+      listing_vs_ics_mismatches: events
+        .filter((e) => e.dateMismatch)
+        .map((e) => ({ title: e.title, listing_date: e.listingDate, ics_date: e.startDate })),
+      duration_s: Math.round((Date.now() - startedAt) / 1000),
+    };
+
+    if (!gatePassed) {
+      console.error('[Bahrain Calendar] DATE PARITY GATE FAILED — publish aborted');
+      for (const g of gateFailures) console.error('  ', g.title, g.source_ics_range, '!=', g.stored);
+      return NextResponse.json(
+        { ...payload, error: 'DATE PARITY GATE FAILED — publish aborted' },
+        { status: 500 }
+      );
+    }
+
+    console.log(
+      `[Bahrain Calendar] ${stats.inserted} inserted, ${stats.updated} updated, ${stats.enriched} enriched, ${stats.errors} errors, gate PASSED`
+    );
+    return NextResponse.json(payload);
+  } catch (e) {
+    console.error('[Bahrain Calendar] fatal', e);
+    return NextResponse.json({ error: String(e) }, { status: 500 });
+  }
+}
+
+/** Build the DB row for one scraped event. */
+function buildDbRow(e: ScrapedEvent): Record<string, any> {
+  const category = detectCategory(e.title, e.description || '');
+  /*
+   * `starts_at` and `end_at` are NOT NULL columns, and `resolveEventTimes`
+   * is the repo's own answer for them: it builds a Bahrain-local instant as
+   * a UTC ISO string, using a FIXED +03:00 offset (Bahrain has no DST), and
+   * it applies the site's rules for an overnight event, a missing end time
+   * and a category's default duration.
+   *
+   * The raw ICS instants are used directly where they exist, because they
+   * are the source's own truth to the second. The resolver is used for the
+   * festival hub pages, which have no time at all, and as the fallback for
+   * the computed columns.
+   */
+  const resolved = resolveEventTimes({
+    start_date: e.startDate,
+    end_date: e.endDate,
+    start_time: e.startTime,
+    end_time: e.endTime,
+    category,
+  });
+  return {
+    title: e.title,
+    slug: generateEventSlug(e.title, e.slug),
+    description: e.description,
+    category,
+    venue_name: e.venue,
+    date: e.startDate,
+    time: e.startTime,
+    start_date: e.startDate,
+    end_date: e.endDate,
+    start_time: e.startTime,
+    end_time: e.endTime,
+    // NOT NULL columns.
+    starts_at: resolved.starts_at ?? e.startDate,
+    end_at: resolved.end_at ?? e.endDate,
+    country: 'Bahrain',
+    city: e.venue,
+    featured_image: e.image,
+    cover_url: e.image,
+    booking_url: e.bookingUrl,
+    source: 'bahrain_calendar',
+    source_name: 'bahrain_calendar',
+    source_event_id: e.articleId,
+    source_url: e.ics ? e.ics.sourceUrl : `${SOURCE_BASE}/en/${e.slug}`,
+    // THE AUDIT TRAIL. Never derived, never reformatted.
+    raw_date_text: e.ics ? e.ics.rawStart : `${e.listingDateText}${e.listingEndDateText ? ' - ' + e.listingEndDateText : ''}`,
+    raw_time_text: e.listingTimeText ?? (e.ics ? e.ics.rawStart : null),
+    raw_end_date_text: e.ics ? e.ics.rawEnd : (e.listingEndDateText ?? null),
+    raw_end_time_text: e.endTime,
+    status: 'published',
+    is_active: true,
+    is_hidden: false,
+    is_featured: false,
+    updated_at: new Date().toISOString(),
+    last_scraped_at: new Date().toISOString(),
+    is_overnight: resolved.is_overnight,
+  };
+}

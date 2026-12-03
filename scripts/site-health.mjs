@@ -226,7 +226,8 @@ async function checkHomepageSections(browser) {
   let order = [];
   let bodyText = '';
   try {
-    await page.goto(BASE + '/', { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+    await sleep(2500);
     const headings = await page.evaluate(() =>
       Array.from(document.querySelectorAll('h1, h2')).map((h) => ({
         tag: h.tagName,
@@ -281,7 +282,8 @@ async function checkConsoleErrors(browser) {
     });
     page.on('pageerror', (err) => errors.push(`${path}: ${err.message.slice(0, 180)}`));
     try {
-      await page.goto(BASE + path, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
+      await page.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+      await sleep(2500);
       await sleep(1200);
     } catch (e) {
       errors.push(`${path}: ${e.message}`);
@@ -308,7 +310,8 @@ async function checkEventLinks(browser) {
   const page = await browser.newPage();
   const broken = [];
   try {
-    await page.goto(BASE + '/events', { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
+    await page.goto(BASE + '/events', { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+    await sleep(2500);
     const links = await page.evaluate(() =>
       Array.from(document.querySelectorAll('a[href^="/events/"]'))
         .map((a) => a.getAttribute('href'))
@@ -346,7 +349,8 @@ async function checkMobileLayout(browser) {
     });
     const page = await ctx.newPage();
     try {
-      await page.goto(BASE + path, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
+      await page.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+      await sleep(2500);
       await sleep(800);
       const r = await page.evaluate(() => {
         const doc = document.documentElement;
@@ -409,7 +413,11 @@ async function checkLcp(browser) {
   let lcp = null;
   let el = null;
   try {
-    await page.goto(BASE + '/', { waitUntil: 'load', timeout: 90000 }).catch(() => {});
+    // `waitUntil: 'networkidle'` can hang for the full timeout on a site that
+    // keeps a connection open (analytics, ads). The LCP entry we want is
+    // recorded well before that, so wait for 'load' and then observe for a
+    // fixed window instead.
+    await page.goto(BASE + '/', { waitUntil: 'load', timeout: 60000 }).catch(() => {});
     const r = await page.evaluate(async () => {
       const entries = [];
       const po = new PerformanceObserver((list) => {
@@ -417,7 +425,7 @@ async function checkLcp(browser) {
           entries.push({ t: e.startTime, url: e.url || '', tag: e.element?.tagName || '' });
       });
       try { po.observe({ type: 'largest-contentful-paint', buffered: true }); } catch {}
-      await new Promise((r) => setTimeout(r, 5000));
+      await new Promise((r) => setTimeout(r, 6000));
       po.disconnect();
       const last = entries.length ? entries[entries.length - 1] : null;
       return { lcp: last?.t ?? null, el: last ? `${last.tag} ${last.url.slice(0, 80)}` : null };
