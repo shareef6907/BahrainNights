@@ -1,4 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabase';
+import { getLiveEventCounts } from '@/lib/events/counts';
 import HomePageClient, { HomepageMovie, TodayEvent } from '@/components/home/HomePageClient';
 import { getInternationalCountrySummaries } from '@/lib/international-events';
 import { getBookingUrlsByMovie } from '@/lib/cinema/booking-urls';
@@ -143,138 +144,7 @@ async function getMovies(): Promise<HomepageMovie[]> {
   return uniqueMovies.slice(0, 8);
 }
 
-// Fetch international events for homepage section
-async function getInternationalEvents() {
-  const today = new Date().toISOString().split('T')[0];
-
-  // Fetch events including ongoing ones (end_date in future)
-  // Filter: start_date >= today OR date >= today OR end_date >= today
-  const { data, error } = await supabaseAdmin
-    .from('events')
-    .select(`
-      id,
-      title,
-      slug,
-      description,
-      category,
-      venue_name,
-      date,
-      time,
-      start_date,
-      start_time,
-      end_date,
-      featured_image,
-      cover_url,
-      affiliate_url,
-      country,
-      city
-    `)
-    .neq('country', 'Bahrain')
-    .eq('status', 'published')
-    .eq('is_active', true)
-    .or(`start_date.gte.${today},date.gte.${today}`)
-    .order('start_date', { ascending: true, nullsFirst: false })
-    .limit(16); // Homepage payload cap: 8 shown; /international links the rest
-
-  if (error) {
-    console.error('Error fetching international events:', error);
-    return [];
-  }
-
-  // Post-process: filter out events with start_date more than 6 months in the past
-  const sixMonthsAgo = new Date();
-  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-  const sixMonthsAgoStr = sixMonthsAgo.toISOString().split('T')[0];
-
-  const filteredEvents = (data || [])
-    .filter(event => {
-      const startDate = event.start_date || event.date;
-      return startDate >= sixMonthsAgoStr;
-    })
-    // Descriptions come from scraped feeds — cap the length before they are
-    // serialised into the server-rendered HTML.
-    .map(event => ({
-      ...event,
-      description: event.description ? event.description.slice(0, 400) : event.description,
-    }))
-    .sort((a, b) => {
-      const getDisplayDate = (e: typeof a) => {
-        const start = e.start_date || e.date;
-        const end = e.end_date;
-        if (start >= today) return start;
-        if (end && end >= today) return end;
-        return start;
-      };
-      return getDisplayDate(a).localeCompare(getDisplayDate(b));
-    });
-
-  // Diversify by country: ensure we show events from different countries
-  // Take one event from each country first, then fill remaining slots
-  const countryPriority = ['UAE', 'Saudi Arabia', 'Qatar', 'UK', 'Egypt', 'Türkiye'];
-  const seenCountries = new Set<string>();
-  const diverseEvents: typeof filteredEvents = [];
-
-  // First pass: get one event per country (in priority order)
-  for (const country of countryPriority) {
-    const event = filteredEvents.find(e => e.country === country && !seenCountries.has(e.country));
-    if (event) {
-      seenCountries.add(event.country);
-      diverseEvents.push(event);
-    }
-  }
-
-  // Second pass: add any remaining countries not in priority list
-  for (const event of filteredEvents) {
-    if (!seenCountries.has(event.country)) {
-      seenCountries.add(event.country);
-      diverseEvents.push(event);
-    }
-  }
-
-  // Third pass: fill remaining slots with events from any country
-  const diverseEventIds = new Set(diverseEvents.map(e => e.id));
-  for (const event of filteredEvents) {
-    if (!diverseEventIds.has(event.id)) {
-      diverseEvents.push(event);
-    }
-  }
-
-  return diverseEvents;
-}
-
 // Fetch live event counts matching /events and /international sources
-async function getLiveEventCounts() {
-  const today = new Date().toISOString().split('T')[0];
-  
-  try {
-    // Local count: same filter as /events page (current/upcoming Bahrain events)
-    const localResult = await supabaseAdmin
-      .from('events')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'published')
-      .eq('is_hidden', false)
-      .eq('country', 'Bahrain')
-      .or(`start_date.gte.${today},date.gte.${today}`);
-
-    // International count: same filter as /international page (non-Bahrain, active, current)
-    const internationalResult = await supabaseAdmin
-      .from('events')
-      .select('id', { count: 'exact', head: true })
-      .neq('country', 'Bahrain')
-      .eq('status', 'published')
-      .eq('is_active', true)
-      .or(`start_date.gte.${today},date.gte.${today}`);
-
-    return {
-      local: localResult.count || 0,
-      international: internationalResult.count || 0,
-    };
-  } catch (error) {
-    console.error('Error fetching live event counts:', error);
-    return { local: 0, international: 0 };
-  }
-}
-
 // Fetch stats for the homepage
 // Fetch surprise me data (random events, places, attractions)
 async function getSurpriseData() {
@@ -341,10 +211,9 @@ async function getSurpriseData() {
 // Server Component - data is fetched BEFORE the page renders
 export default async function BahrainNightsHomepage() {
   // Fetch all data on the server - NO loading state needed!
-  const [movies, todayEvents, internationalEvents, surpriseData, liveEventCounts, internationalCountries] = await Promise.all([
+  const [movies, todayEvents, surpriseData, liveEventCounts, internationalCountries] = await Promise.all([
     getMovies(),
     getTodayEvents(),
-    getInternationalEvents(),
     getSurpriseData(),
     getLiveEventCounts(),
     getInternationalCountrySummaries(),
@@ -363,7 +232,7 @@ export default async function BahrainNightsHomepage() {
     <HomePageClient
       initialMovies={moviesWithUrls}
       initialTodayEvents={todayEvents}
-      initialInternationalEvents={internationalEvents}
+      initialInternationalEvents={liveEventCounts.internationalEvents}
       initialInternationalCountries={internationalCountries}
       initialSurpriseData={surpriseData}
       initialLiveEventCounts={liveEventCounts}

@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useRef, useCallback } from 'react';
-import Image from 'next/image';
 import { Play, Plus, Clock } from 'lucide-react';
+import SafeImage from '@/components/common/SafeImage';
 
 interface BlogArticle {
   id: string;
@@ -110,12 +110,13 @@ export function BlogCard({ article, onSelect, index = 0 }: BlogCardProps) {
         {/* Image */}
         <div className="relative aspect-video">
           {article.featured_image ? (
-            <Image
+            <SafeImage
               src={article.featured_image}
               alt={article.title}
+                title={article.title}
               fill
               sizes="(max-width: 768px) 50vw, 280px"
-              className="object-cover"
+              imageClassName="object-cover"
               loading="lazy"
               /*
                * These cards are 250px wide on mobile and 280px on desktop, so

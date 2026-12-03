@@ -102,7 +102,8 @@ const SELECT_FULL = `
   cover_url,
   affiliate_url,
   country,
-  city
+  city,
+  is_featured
 ` as const;
 
 // ─── Shared smart display-date sort ──────────────────────────────────────────

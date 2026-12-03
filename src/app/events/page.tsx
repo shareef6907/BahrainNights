@@ -1,6 +1,7 @@
 import { OG_IMAGES } from '@/lib/og';
 import { Suspense } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import { applyLocalEventFilter } from '@/lib/events/counts';
 import EventsPageClient, { Event, Attraction } from '@/components/events/EventsPageClient';
 import InternationalEventsSection from '@/components/events/InternationalEventsSection';
 import EventListSchema from '@/components/SEO/EventListSchema';
@@ -121,13 +122,17 @@ async function getEvents(): Promise<Event[]> {
    * there is no fallback chain to get wrong. A row with a null end_at
    * would be EXPIRED - fail closed, never open.
    */
-  const { data, error } = await supabase
-    .from('events')
+  /*
+   * THE SHARED LOCAL EVENT FILTER.
+   *
+   * The counter and this listing must never disagree, so neither of them
+   * writes its own filter: both call `applyLocalEventFilter()`.
+   */
+  const { data, error } = await applyLocalEventFilter(
+    supabase
+      .from('events')
       .select(PUBLIC_EVENT_LISTING_SELECT)
-    .eq('status', 'published')
-    .eq('is_hidden', false)
-    .eq('country', 'Bahrain')
-    .gt('end_at', new Date().toISOString())
+  )
       .order('end_at', { ascending: true, nullsFirst: false })
       .order('id', { ascending: true });
 
