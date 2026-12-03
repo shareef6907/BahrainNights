@@ -11,17 +11,16 @@ dotenv.config({ path: resolve(__dirname, '../../.env.local') });
 dotenv.config({ path: resolve(__dirname, '../../.env') });
 
 import { createClient } from '@supabase/supabase-js';
-import type { PlatinumlistEvent, DbAttraction, ApiResponse } from './types.js';
+import type { PlatinumlistEvent, DbAttraction } from './types.js';
 import {
-  fetchFromPlatinumlist,
   generateAffiliateUrl,
   generateSlug,
   mapAttractionCategory,
   cleanDescription,
   log,
-  sleep,
   isBahrainEvent,
 } from './utils.js';
+import { fetchPlatinumlistFeed } from './feed.js';
 import { resolveSlugForUpsert } from '../../src/lib/slug.js';
 
 // Initialize Supabase client
@@ -110,57 +109,26 @@ function transformAttraction(event: PlatinumlistEvent): DbAttraction {
  * Attractions are events with is_attraction = true
  */
 async function fetchAllAttractions(): Promise<PlatinumlistEvent[]> {
-  const allAttractions: PlatinumlistEvent[] = [];
-  let page = 1;
-  const perPage = 50;
-  // Runaway guard only. The real end of the feed is decided by the API's own
-  // pagination metadata below -- NEVER by a hardcoded page count. A fixed cap
-  // silently truncates the feed the moment it grows, and because the feed is
-  // ordered oldest-first, the events that get dropped are the newest ones.
-  const maxPages = 2000; // runaway guard, not a page count
-  let hasMore = true;
+  // The feed is shared across all three sync phases -- it is fetched once per
+  // run and filtered per phase, instead of being walked three times over.
+  const feed = await fetchPlatinumlistFeed();
 
-  while (hasMore && page <= maxPages) {
-    log(`Fetching attractions page ${page}...`);
+  // Filter for Bahrain attractions that are available
+  const bahrainAttractions = feed.filter(e => {
+    // Must be from Bahrain
+    if (!isBahrainEvent(e)) return false;
 
-    const response = await fetchFromPlatinumlist<ApiResponse<PlatinumlistEvent>>(
-      `/events?page=${page}&per_page=${perPage}`
-    );
+    // Must be an attraction
+    if (!e.is_attraction) return false;
 
-    if (!response || !response.data || response.data.length === 0) {
-      hasMore = false;
-      break;
-    }
+    // Must be on sale (not sold out)
+    if (e.status === 'sold out') return false;
 
-    // Filter for Bahrain attractions that are available
-    const bahrainAttractions = response.data.filter(e => {
-      // Must be from Bahrain
-      if (!isBahrainEvent(e)) return false;
+    return true;
+  });
 
-      // Must be an attraction
-      if (!e.is_attraction) return false;
-
-      // Must be on sale (not sold out)
-      if (e.status === 'sold out') return false;
-
-      return true;
-    });
-
-    log(`Found ${bahrainAttractions.length} Bahrain attractions on page ${page} (filtered from ${response.data.length})`);
-    allAttractions.push(...bahrainAttractions);
-
-    // Check pagination
-    if (response.meta?.pagination) {
-      hasMore = page < response.meta.pagination.total_pages;
-    } else {
-      hasMore = response.data.length === perPage;
-    }
-
-    page++;
-    await sleep(300); // Rate limiting
-  }
-
-  return allAttractions;
+  log(`Found ${bahrainAttractions.length} Bahrain attractions (filtered from ${feed.length})`);
+  return bahrainAttractions;
 }
 
 /**
