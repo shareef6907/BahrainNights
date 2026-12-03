@@ -893,3 +893,120 @@ errors. **Desktop 1440 and phone 390 both re-checked.**
 - **site-health additions for Bugs 2 and 3** — not yet added to
   `site-health.mjs`; the coverage lives in `scripts/audit/surprise-me-audit.mjs`
   for now. That wiring is the next step.
+
+---
+---
+
+# 4 Dec 2026 (later) — THE FOOTER SOCIAL ICONS AND THE SITE-HEALTH GUARDS
+
+Merged: **PR #156** → `1164100` (footer) · **PR #157** → `46c9830` (site-health).
+
+## BUG 4 — THE FOOTER SOCIAL ICONS
+
+### THE DIAGNOSIS — it was NOT an icon library that failed
+
+The footer rendered:
+
+```jsx
+<span className="text-xl">📸</span>   // Instagram
+<span className="text-xl">👤</span>   // Facebook
+```
+
+These were **hand-written emoji in the JSX**. They were never real icons
+that broke — they were emoji standing in for a mark that was never drawn.
+The icon library is fine: lucide-react renders correctly everywhere else,
+and the header matrix passes with real SVG icons. So this was a placeholder
+that was never replaced, not a rendering failure.
+
+The same pattern was swept for and one more instance was found and fixed:
+the **newsletter template** (generated email HTML) also used the 📸 emoji
+for its Instagram link.
+
+### WHAT CHANGED
+
+| | |
+|---|---|
+| Facebook icon and link | **DELETED** — not hidden, not commented out |
+| Instagram glyph | **The real Instagram mark**, inline SVG committed to the repo — no emoji, no CDN hotlink, no icon font |
+| Link | `https://www.instagram.com/bh.nights/` — **verified http=200** |
+| Attributes | `target="_blank" rel="noopener noreferrer" aria-label="Bahrain Nights on Instagram"` |
+| JSON-LD `sameAs` | the `facebook.com/BahrainNights` entry **removed**; the Instagram entry is the real bh.nights account |
+| Last Facebook link | the share target on the regional article page — removed; Twitter and WhatsApp share targets untouched |
+| `og:` / `twitter:` | checked — neither carried a Facebook link |
+
+**Not touched, deliberately:** the `venues.facebook` column and the admin
+venue form. Those are a *venue's own* Facebook page — real per-venue data,
+not a Bahrain Nights account.
+
+**VERIFIED in production** at desktop 1440, tablet 768, tablet 1024 and
+phone 390: exactly **one** social icon, `svgs: 1`, `emoji: false`, the
+correct href, target, rel and aria-label. **No Facebook link** in the
+emitted HTML of the homepage or the regional pages. The only remaining
+mentions of the word are FAQ prose about ticket sales — not links.
+
+## THE SITE-HEALTH GUARDS — checks 14 and 15
+
+- **Check 14** — re-runs `scripts/audit/header-nav-matrix.mjs`: at 768,
+  834 and 1024 every top-level nav item is present in the DOM and visible,
+  no header element clips its children, every dropdown opens on tap and
+  every child item is inside the viewport.
+- **Check 15** — re-runs `scripts/audit/surprise-me-audit.mjs`: Surprise Me
+  returns a valid, resolvable URL on Events, Places and Attractions, it
+  returns Bahrain items only when no country is selected, and the Places
+  country parameter round-trips through the URL.
+
+Both run the audit scripts that were already built and proven, so there is
+**one** implementation of each assertion rather than two that can drift
+apart. The run fails on any of them.
+
+### TWO LATENT BUGS FOUND WHILE WIRING THIS IN
+
+1. **`--report <path>` was being parsed as the BASE URL.** The base-URL
+   picker took the first argument not starting with `--`, which was the
+   report *path*. The run then checked the site against
+   `reports/site-health-2026-12-04.md` and failed every check in a way
+   that looks like a broken site.
+2. **The audit sub-process ran from the wrong directory**, so it reported
+   `MODULE_NOT_FOUND` and the checks failed with no useful reason. Now the
+   cwd is the repo root, and a failing audit reports *why*.
+
+## THE LATEST PRODUCTION RUN
+
+```
+1.  sitemap routes return 200 .............. PASS  974 routes, 0 non-200
+2.  zero 404 images site-wide .............. FAIL  3 broken  (see below)
+3.  cinema + regional trailers mount ........ PASS
+4.  homepage renders the 4 sections ......... PASS
+5.  no JS console errors .................... PASS
+6.  event card links resolve ............... PASS
+7.  mobile 390px: no horizontal scroll ..... PASS
+8.  homepage mobile LCP .................... PASS  2168 ms (≤ 2500)
+9.  sitemap + robots valid ................. PASS
+10. no invented times ...................... PASS  45 events, 0 problems
+11. no duplicate published events .......... PASS  45 events, 0 pairs
+12. no blank images, no raw alt text ....... PASS  69 images, 0 problems
+13. the counters agree ..................... PASS  hero 45/434 · /events 45
+                                                  · /international 434
+                                                  · /regional 434
+14. header navigation at tablet widths ..... PASS  68/68
+15. Surprise Me on every surface .......... PASS  27/27
+```
+
+## FOUND — NOT FIXED
+
+- **Check 2 failed on 3 `image.tmdb.org` posters on /cinema** — a
+  **transient upstream fetch failure**, not a broken image. All three
+  return **http=200** when fetched immediately afterwards:
+  `xBw8gSPWZLYP9T58f1S9uLnjE6o.jpg`,
+  `3yG1gcbTUFueYZh5NE0ReLRAe6U.jpg`,
+  `5JykVg5yWm5QiFyeEBq3diDmI5.jpg`.
+  A single retry on the image fetch would stop a network blip from failing
+  the daily run. Not changed — it is outside this brief.
+- **UAE and Saudi Arabia have no Places data.** The chips ship disabled.
+- **The homepage international row offers UAE, Qatar, Saudi Arabia and UK**,
+  while Places is Bahrain, UAE, Saudi Arabia. Built exactly the three
+  specified; flagged for alignment.
+- **Attractions has no country data**, so it stays Bahrain-only.
+- **The `venues.facebook` column** is kept — a venue's own page.
+- **FAQ prose on the homepage** mentions Facebook among "our social media
+  platforms" for ticket sales. It is prose, not a link, and was left alone.
