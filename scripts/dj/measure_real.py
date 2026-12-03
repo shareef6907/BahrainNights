@@ -73,17 +73,51 @@ def normalise_note(text: str) -> Optional[str]:
 
 
 def parse_key(text: str) -> Optional[tuple]:
-    """(note, mode) from an annotation like "A♯ min" or "F maj"."""
+    """(note, mode) from an annotation.
+
+    The GiantSteps annotations are not just "major" and "minor". They
+    include:
+
+        "G minor"                 a plain minor key
+        "E minor aeolian"         the mode is named
+        "G minor aeolian | Bb major"   TWO keys, separated by a pipe
+        "F other"                 a key with no mode at all
+
+    So the parser has to cope with the mode word, the pipe-separated
+    alternative, and the "other" case.
+
+    The pipe-separated alternative is the RELATIVE major of a minor
+    key, so both sides name the same tonic. Either side is acceptable,
+    and the first usable one is taken.
+    """
     if not text:
         return None
-    lowered = text.lower().replace('major', 'maj').replace('minor', 'min')
+
+    # The alternatives, most preferred first.
+    for alternative in text.split('|'):
+        parsed = _parse_one_key(alternative.strip())
+        if parsed is not None:
+            return parsed
+    return None
+
+
+def _parse_one_key(text: str) -> Optional[tuple]:
+    """(note, mode) from one key annotation."""
+    if not text:
+        return None
+    lowered = text.lower()
+
     note = normalise_note(text)
     if note is None:
         return None
-    if 'min' in lowered:
+
+    # "minor" and its mode names: aeolian, phrygian, dorian, locrian.
+    if 'minor' in lowered or 'aeolian' in lowered or 'phrygian' in lowered \
+            or 'dorian' in lowered or 'locrian' in lowered:
         return (note, 'min')
-    if 'maj' in lowered:
+    if 'major' in lowered or 'ionian' in lowered:
         return (note, 'maj')
+    # "F other" - a key with no mode. It is not comparable.
     return None
 
 

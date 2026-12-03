@@ -917,17 +917,44 @@ def detect_key(path: str) -> KeyInfo:
         extractor = ess.KeyExtractor(
             profileType='edma', frameSize=4096, hopSize=2048
         )
-        # Essentia's key extractor wants a stereo signal.
-        import librosa
-
-        stereo, sr = librosa.load(path, sr=44100, mono=False, dtype=np.float32)
-        if stereo.ndim == 1:
-            stereo = np.stack([stereo, stereo], axis=0)
-        key, scale, strength = extractor(stereo)
+        # Essentia's key extractor wants a MONO VECTOR, not a stereo
+        # matrix.
+        #
+        # Passing a stereo matrix raises:
+        #
+        #   TypeError: Error cannot convert argument MATRIX_REAL to
+        #   VECTOR_REAL
+        #
+        # and the detector caught it and returned an empty result, so
+        # every track read as "no key detected". That is the same
+        # shape as a detection failure and it is not one - it is the
+        # key criterion scoring zero on every track because of an
+        # argument type.
+        #
+        # The analysis is mono throughout (brief step 1), so the
+        # mono decode is used here too.
+        mono = decode_to_mono(path)
+        key, scale, strength = extractor(mono.astype(np.float32))
     except Exception:
         return KeyInfo()
 
-    key_name, scale_name = _normalise_key_name(str(key))
+    # THE SCALE IS ESSENTIA'S OWN SECOND ARGUMENT.
+    #
+    # The edma profile returns (key, scale, strength) where the key is
+    # a bare note like 'G' and the scale is 'major' or 'minor'. The
+    # scale is NOT encoded in the key string.
+    #
+    # A version parsed the scale out of the key string, which put
+    # every minor key on the major wheel: 'G minor' was detected as
+    # 'G' major, and the Camelot number came out 9B instead of 6A.
+    key_name = str(key).strip() or None
+    scale_name = str(scale).strip().lower() or None
+    if scale_name not in ('major', 'minor'):
+        # Fall back to parsing it out of the key, for the default
+        # profile where Essentia returns 'Gm'.
+        key_name, parsed_scale = _normalise_key_name(str(key))
+        scale_name = parsed_scale
+
     return KeyInfo(
         key=key_name,
         scale=scale_name,
