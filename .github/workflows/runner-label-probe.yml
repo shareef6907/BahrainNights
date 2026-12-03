@@ -1,13 +1,15 @@
 name: runner-label-probe
-# A DIAGNOSTIC, not a gate. Two jobs, identical except for runs-on, so the
-# runner label is isolated. Delete this file once the answer is known.
+# A DIAGNOSTIC, not a gate. Isolate the trigger.
 on:
   push:
     branches: ["ci/runner-label-probe"]
+  pull_request_target:
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   probe-latest:
