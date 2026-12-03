@@ -412,6 +412,8 @@ def main() -> None:
                         help='measure only the first N tracks')
     parser.add_argument('--dataset', default='',
                         help='measure only this dataset')
+    parser.add_argument('--slice', default='',
+                        help='a JSON file holding the indices to measure')
     args = parser.parse_args()
 
     tracks = read_table(args.table)
@@ -419,6 +421,11 @@ def main() -> None:
         tracks = [t for t in tracks if t.source_dataset == args.dataset]
     if args.limit:
         tracks = tracks[:args.limit]
+    if args.slice:
+        # A worker's share of the table, by index.
+        with open(args.slice, encoding='utf-8') as handle:
+            indices = json.load(handle)
+        tracks = [tracks[i] for i in indices if i < len(tracks)]
 
     print('=== MEASURING %d TRACKS AGAINST THEIR ANNOTATIONS ===' % len(tracks))
     print('')
