@@ -31,9 +31,20 @@ import { writeFileSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
 
 const args = process.argv.slice(2);
-const BASE = (args.find((a) => !a.startsWith('--')) || 'https://www.bahrainnights.com').replace(/\/$/, '');
 const REPORT_IDX = args.indexOf('--report');
 const REPORT_PATH = REPORT_IDX > -1 ? args[REPORT_IDX + 1] : null;
+/*
+ * THE BASE URL.
+ *
+ * The value that follows `--report` is a FILE PATH, not a URL. Taking the
+ * first argument that does not start with `--` used to pick that path up
+ * and check the site against "reports/site-health-2026-12-04.md" — which
+ * fails every check in a way that looks like a broken site. The report
+ * value is excluded explicitly.
+ */
+const BASE = (
+  args.find((a) => !a.startsWith('--') && a !== REPORT_PATH) || 'https://www.bahrainnights.com'
+).replace(/\/$/, '');
 
 /** The four homepage sections, in the order the brief demands. */
 const HOMEPAGE_SECTIONS = [
@@ -94,7 +105,9 @@ async function launchBrowser() {
 function runAudit(scriptPath) {
   const res = spawnSync('node', [scriptPath, BASE], {
     encoding: 'utf8',
-    cwd: __dirname,
+    // The REPO ROOT, not this file's directory: the audit scripts are
+    // addressed as scripts/audit/<name>.mjs from the root.
+    cwd: new URL('..', import.meta.url).pathname,
     timeout: 10 * 60 * 1000,
   });
   const out = `${res.stdout || ''}${res.stderr || ''}`;
@@ -107,13 +120,21 @@ function runAudit(scriptPath) {
     .map((l) => l.trim())
     .filter((l) => !l.includes('checks passed'))
     .slice(0, 25);
-  return { passed, total, failures, output: out, timedOut: res.status === null };
+  /*
+   * If the audit did not produce a result, the reason it failed is the
+   * useful part — say it, rather than reporting a bare "no result".
+   */
+  if (!total) {
+    const tail = out.split('\n').filter((l) => l.trim()).slice(-6).map((l) => l.trim());
+    failures.push(...tail);
+  }
+  return { passed, total, failures, output: out, timedOut: res.status === null, code: res.status };
 }
 
 async function checkHeaderNavigation() {
   const r = runAudit('scripts/audit/header-nav-matrix.mjs');
   if (!r.total) {
-    record('14. header navigation at tablet widths', false, 'the audit did not report a result');
+    record('14. header navigation at tablet widths', false, 'the audit did not report a result', r.failures);
     return;
   }
   record(
@@ -127,7 +148,7 @@ async function checkHeaderNavigation() {
 async function checkSurpriseMe() {
   const r = runAudit('scripts/audit/surprise-me-audit.mjs');
   if (!r.total) {
-    record('15. Surprise Me resolves on every surface', false, 'the audit did not report a result');
+    record('15. Surprise Me resolves on every surface', false, 'the audit did not report a result', r.failures);
     return;
   }
   record(
@@ -790,7 +811,7 @@ async function checkNoBlankImages() {
        * The original bug on /events was a card that rendered NO image
        * element at all when src was empty — an empty dark rectangle, with
        * not even alt text. So for every event title on the page, walk up
-       * to its card and require EITHER a loaded image OR a branded
+       * to its card and needs EITHER a loaded image OR a branded
        * placeholder. Neither = the card renders nothing.
        */
       const PLACEHOLDER =
