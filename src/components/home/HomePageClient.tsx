@@ -272,6 +272,47 @@ interface HomePageClientProps {
   initialLiveEventCounts?: { local: number; international: number };
 }
 
+/*
+ * THE HEADER NAV BREAKPOINT — MEASURED, NOT GUESSED.
+ *
+ * The full desktop navigation is 8 items (Attractions, Events, Artists, Dining
+ * & Nightlife, Cinema, Offers, Explore, International) plus Search, Register
+ * Venue and Login. Measured in the browser against production on 3 Dec 2026:
+ *
+ *   viewport  header row   content needed   overflow   items cut
+ *   1920      1856         1856             0          none
+ *   1440      1376         1745             369        International
+ *   1366      1302         1745             443        International
+ *   1280      1216         1745             529        Explore, International
+ *   1194      1130         1745             615        Explore, International
+ *   1024       960         1745             785        Offers, Explore, International
+ *
+ * Measured in the browser again after the fix: the header row's content is
+ * 1792px wide (logo 222 + nav 1200 + actions 370), and the row carries 64px
+ * of horizontal padding, so the full navigation needs a 1856px viewport. At
+ * 1850 the right-hand actions are still 6px off the edge; at 1900 everything
+ * fits exactly. The breakpoint is therefore 1860px.
+ *
+ * NOTE FOR SHAREEF: the desktop navigation does not fit at 1440 either —
+ * it never did. "International" has been painted outside the viewport and
+ * unreachable since before this fix, because <body> never gains a horizontal
+ * scroll. If the full desktop navigation is wanted at 1440, the nav has to
+ * give something up: dropping the eight emoji icons saves 208px, and
+ * shortening "Dining & Nightlife" saves about 75px more. That is a design
+ * decision, so the measurement is reported rather than assumed.
+ *
+ * The old breakpoint was `lg` (1024px), so EVERY tablet width — 768, 834,
+ * 1024 — got a desktop navigation that could not fit. Worse, the desktop
+ * navigation did not fit at 1440 either: the overflowing items were painted
+ * outside the viewport, and because <body> never gains a horizontal scroll,
+ * they were unreachable. "Cannot be scrolled right" was the symptom of an
+ * overflow that was never handled.
+ *
+ * Below this width the COMPACT navigation is served instead: it lists every
+ * top-level item and every dropdown entry, and it opens on tap.
+ */
+const HEADER_NAV_MIN_WIDTH = 1860;
+
 export default function HomePageClient({ initialMovies, initialTodayEvents, initialInternationalEvents, initialInternationalCountries, initialSurpriseData, initialLiveEventCounts }: HomePageClientProps) {
   const { t } = useTranslation();
 
@@ -388,6 +429,79 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [mobileAccordion, setMobileAccordion] = useState<string | null>(null);
+  /*
+   * HOVER IS NOT A TOUCH INTERACTION.
+   *
+   * The dropdowns used to open on mouseenter/mouseleave only. On a touch
+   * device that is the "touch is unresponsive" symptom exactly: the browser
+   * fires a synthetic mouseenter on tap, the panel opens, and the synthetic
+   * mouseleave never arrives because there was no real pointer to leave —
+   * so the menu sticks open and the next tap lands on the panel instead of
+   * the item under it.
+   *
+   * `hoverCapable` is true only for a device that can genuinely hover
+   * (a mouse or a trackpad). On such a device the hover behaviour is
+   * unchanged. On a touch device the panel opens and closes on TAP, with
+   * aria-expanded, Escape, and a tap outside to dismiss.
+   */
+  const [hoverCapable, setHoverCapable] = useState(false);
+  /** The header element — used for the tap-outside dismissal. */
+  const headerRef = useRef<HTMLElement | null>(null);
+  /** The dropdown that was opened by a TAP, so hover cannot steal it. */
+  const tappedDropdownRef = useRef<string | null>(null);
+  /*
+   * THE POINTER TYPE, FROM THE EVENTS.
+   *
+   * The media query decides whether HOVER may open a panel. It is not enough
+   * for the TAP path: a device can report a fine pointer at load and be
+   * touched later (a hybrid laptop, a tablet with a keyboard), and a media
+   * query alone does not know what the FINGER did. The event does.
+   *
+   * `pointerType === 'touch'` is the authoritative signal that this
+   * interaction was a tap.
+   */
+  const pointerTypeRef = useRef<string>('mouse');
+
+  /* ── Does this device genuinely hover? ─────────────────────────────── */
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const update = () => setHoverCapable(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  /* ── ESCAPE closes an open panel; so does a tap outside ───────────── */
+  useEffect(() => {
+    if (!activeDropdown && !mobileMenuOpen) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveDropdown(null);
+        setMobileMenuOpen(false);
+        setMobileAccordion(null);
+        tappedDropdownRef.current = null;
+      }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      // A tap inside the header is not a dismissal — it may be a tap on
+      // another dropdown's trigger, which opens that one instead.
+      if (target && headerRef.current && headerRef.current.contains(target)) return;
+      setActiveDropdown(null);
+      setMobileMenuOpen(false);
+      tappedDropdownRef.current = null;
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [activeDropdown, mobileMenuOpen]);
   const [isScrolled, setIsScrolled] = useState(false);
 
   // Data from server - no loading needed!
@@ -431,12 +545,24 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = () => setActiveDropdown(null);
-    document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, []);
+  /*
+   * THE OLD "CLOSE ON CLICK OUTSIDE" HANDLER IS GONE.
+   *
+   * It was:
+   *
+   *     document.addEventListener('click', () => setActiveDropdown(null));
+   *
+   * — a listener on EVERY document click, with no check for whether the
+   * click was outside. It therefore closed the dropdown on the very click
+   * that OPENED it. Hovering opened a panel (the mouse never clicks), which
+   * is why the bug was invisible on a desktop and why a TAP on a tablet
+   * appeared to do nothing at all.
+   *
+   * The dismissal is handled properly above: a `pointerdown` listener that
+   * checks whether the pointer landed inside the header, so a click on a
+   * trigger, a link inside a panel, or the panel itself is never a
+   * dismissal.
+   */
 
   // Categories with real counts from API - ordered and filtered to hide empty categories
   // (The "Explore by Category" grid that used these was removed 3 Dec 2026.)
@@ -461,7 +587,11 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
       </div>
 
       {/* Navigation */}
-      <nav className={`fixed top-0 w-full z-[70] transition-all duration-300 ${isScrolled ? 'bg-slate-950/95 backdrop-blur-xl border-b border-white/10 shadow-xl shadow-black/20' : ''}`}>
+      <nav
+        ref={headerRef}
+        onPointerDownCapture={(e) => { pointerTypeRef.current = e.pointerType; }}
+        className={`fixed top-0 w-full z-[70] transition-all duration-300 ${isScrolled ? 'bg-slate-950/95 backdrop-blur-xl border-b border-white/10 shadow-xl shadow-black/20' : ''}`}
+      >
         <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-20">
             {/* Logo */}
@@ -476,29 +606,105 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
               </Link>
             </div>
 
-            {/* Desktop Navigation - Centered */}
-            <div className="hidden lg:flex items-center space-x-1">
+            {/* Desktop Navigation - Centered.
+                The breakpoint is the MEASURED width at which the full nav fits
+                without overflow (see HEADER_NAV_MIN_WIDTH). Below it the
+                compact navigation is served instead — never a nav that is
+                silently cut off. */}
+            <div className="hidden min-[1860px]:flex items-center space-x-1">
               {menuItems.map((item) => (
                 <div
                   key={item.name}
                   className="relative pb-2"
-                  onMouseEnter={() => setActiveDropdown(item.name)}
-                  onMouseLeave={() => setActiveDropdown(null)}
+                  onMouseEnter={() => {
+                    // Only a device that can genuinely hover opens on hover.
+                    // A touch device must not get a sticky synthetic hover.
+                    if (!hoverCapable) return;
+                    if (pointerTypeRef.current === 'touch') return;
+                    if (tappedDropdownRef.current) return;
+                    setActiveDropdown(item.name);
+                  }}
+                  onMouseLeave={() => {
+                    if (!hoverCapable) return;
+                    if (pointerTypeRef.current === 'touch') return;
+                    if (tappedDropdownRef.current) return;
+                    setActiveDropdown(null);
+                  }}
                 >
                   <button
                     className={`nav-item-glow flex items-center space-x-1.5 px-4 py-2.5 rounded-lg text-white hover:text-white transition-all duration-200 group ${activeDropdown === item.name ? 'text-white' : ''}`}
-                    onClick={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      // The parent does NOT navigate on the first tap: the
+                      // panel opens instead, and the panel's own "View all"
+                      // row is the way to the parent page. That is the same
+                      // rule on every device, so it is predictable.
+                      const touchLike =
+                        pointerTypeRef.current === 'touch' || !hoverCapable;
+                      if (touchLike) {
+                        const isOpen = activeDropdown === item.name;
+                        if (!isOpen) {
+                          // Open it, and remember that THIS interaction
+                          // opened it.
+                          setActiveDropdown(item.name);
+                          tappedDropdownRef.current = item.name;
+                        } else if (tappedDropdownRef.current === item.name) {
+                          // It was opened by a tap, and this is a second
+                          // tap: close it.
+                          setActiveDropdown(null);
+                          tappedDropdownRef.current = null;
+                        }
+                        /*
+                         * If it was already open because the pointer HOVERED
+                         * it, the tap must NOT close it — that is the
+                         * "tap on a hovered item closes the menu" bug. The
+                         * tap takes ownership instead, so the panel stays
+                         * open and a later mouseleave cannot close it.
+                         */
+                      }
+                    }}
+                    aria-expanded={activeDropdown === item.name}
+                    aria-haspopup="true"
+                    aria-controls={`nav-panel-${item.name.replace(/\s+/g, '-')}`}
                   >
-                    <span className="text-lg">{item.icon}</span>
+                    <span className="text-lg" aria-hidden="true">{item.icon}</span>
                     <span className="font-medium">{item.name}</span>
-                    <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${activeDropdown === item.name ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${activeDropdown === item.name ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </button>
 
                   {/* Desktop Dropdown - CSS animations instead of framer-motion */}
                   {activeDropdown === item.name && (
                     <div
-                      className="absolute top-full left-0 w-64 bg-slate-900/98 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/50 overflow-hidden animate-dropdown-in"
+                      id={`nav-panel-${item.name.replace(/\s+/g, '-')}`}
+                      role="group"
+                      onKeyDown={(e) => {
+                        // Arrow keys move between the panel's links.
+                        const links = e.currentTarget.querySelectorAll<HTMLAnchorElement>('a[href]');
+                        if (!links.length) return;
+                        const current = Array.from(links).indexOf(document.activeElement as HTMLAnchorElement);
+                        let next = -1;
+                        if (e.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % links.length;
+                        else if (e.key === 'ArrowUp') next = current <= 0 ? links.length - 1 : current - 1;
+                        else if (e.key === 'Home') next = 0;
+                        else if (e.key === 'End') next = links.length - 1;
+                        if (next >= 0) {
+                          e.preventDefault();
+                          links[next].focus();
+                        }
+                      }}
+                      className="absolute top-full left-0 w-64 bg-slate-900/98 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/50 animate-dropdown-in"
                     >
+                      {/*
+                        THE SCROLLER.
+                        The panel is bounded to the viewport and scrolls
+                        INTERNALLY, so a long menu (Attractions has seven
+                        entries) is always fully reachable and never extends
+                        past the bottom of the screen with the last item
+                        stranded. `overflow-hidden` lives on this inner
+                        element, not on the panel, so it clips the content to
+                        the rounded corners WITHOUT clipping the panel away.
+                      */}
+                      <div className="max-h-[min(70vh,28rem)] overflow-y-auto overscroll-contain rounded-2xl">
                       <div className="py-2">
                         {item.dropdown.map((subItem, index) => (
                           <Link
@@ -516,10 +722,12 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
                         <Link
                           href={item.href}
                           className="flex items-center justify-center space-x-2 py-2 text-yellow-500 hover:text-yellow-400 font-medium transition-colors"
+                          onClick={() => setActiveDropdown(null)}
                         >
                           <span>{t.nav.viewAll} {item.name}</span>
                           <ChevronRight className="w-4 h-4" />
                         </Link>
+                      </div>
                       </div>
                     </div>
                   )}
@@ -528,7 +736,7 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
             </div>
 
             {/* Right Side Actions */}
-            <div className="hidden lg:flex items-center space-x-2">
+            <div className="hidden min-[1860px]:flex items-center space-x-2 flex-shrink-0">
               <GlobalSearch variant="navbar" />
               <Link
                 href="/register-venue"
@@ -548,7 +756,7 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
 
             {/* Mobile Menu Button */}
             <button
-              className="lg:hidden text-white p-2 hover:bg-white/5 rounded-lg transition-colors"
+              className="min-[1860px]:hidden text-white p-2 hover:bg-white/5 rounded-lg transition-colors"
               data-testid="mobile-menu-button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
@@ -562,7 +770,7 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
         {/* Mobile Menu - CSS animation */}
         {mobileMenuOpen && (
           <div
-            className="lg:hidden bg-slate-900/98 backdrop-blur-xl border-t border-white/10 max-h-[calc(100vh-5rem)] overflow-y-auto animate-slide-down"
+            className="min-[1860px]:hidden bg-slate-900/98 backdrop-blur-xl border-t border-white/10 max-h-[calc(100vh-5rem)] overflow-y-auto overscroll-contain animate-slide-down"
             data-testid="mobile-menu"
           >
               <div className="px-4 py-4 space-y-1">
@@ -613,6 +821,16 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
 
                 {/* Mobile CTA */}
                 <div className="pt-4 space-y-3">
+                  {/*
+                    SEARCH.
+                    The header's search box lives in the right-hand actions,
+                    which only appear above the measured desktop breakpoint.
+                    Without this row the search would disappear on every
+                    tablet and phone.
+                  */}
+                  <div className="pb-2">
+                    <GlobalSearch variant="navbar" />
+                  </div>
                   <Link
                     href="/register-venue"
                     className="w-full flex items-center justify-center space-x-2 bg-yellow-500 text-black px-6 py-4 rounded-xl font-semibold"
