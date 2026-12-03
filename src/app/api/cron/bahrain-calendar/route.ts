@@ -37,6 +37,39 @@ export async function GET(req: NextRequest) {
 
   const dryRun = req.nextUrl.searchParams.get('dry_run') === '1';
 
+  /*
+   * THE KILL SWITCH — 3 Dec 2026.
+   *
+   * The Bahrain Calendar rows went live with invented times, no posters and
+   * duplicates of Platinumlist events. Shareef's order: hide the rows AND
+   * stop the job, because hiding rows does not stop Sunday's run from
+   * scraping and publishing a fresh batch of the same bad data.
+   *
+   * Vercel's public API has no per-cron disable, so the schedule is still
+   * registered — but this handler refuses to scrape or publish anything
+   * until the switch is turned back on. The route stays, the schedule
+   * stays, and the gate is the thing that stops the data.
+   *
+   * TO RE-ENABLE: set BAHRAIN_CALENDAR_ENABLED=1 in the Vercel project
+   * environment, and remove the `if (!enabled) return ...` block below.
+   */
+  const enabled = process.env.BAHRAIN_CALENDAR_ENABLED === '1';
+  if (!enabled) {
+    console.log(
+      '[Bahrain Calendar] DISABLED — BAHRAIN_CALENDAR_ENABLED is not "1". No scrape, no publish.'
+    );
+    return NextResponse.json(
+      {
+        ok: true,
+        disabled: true,
+        reason:
+          'Bahrain Calendar scraper is paused. Set BAHRAIN_CALENDAR_ENABLED=1 to re-enable.',
+        published: 0,
+      },
+      { status: 200 }
+    );
+  }
+
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!
