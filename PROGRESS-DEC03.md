@@ -636,3 +636,148 @@ environment. A secret in the repo is a secret in every clone.
 None. This job is complete. The daily site-health check continues to run from
 the fleet heartbeat (`~/clawd/HEARTBEAT.md`, MORNING SHIFT) and will now catch
 a fabricated time, a duplicate, or a blank card on its own.
+
+---
+
+# APPENDIX 3 — 3 DEC 2026, COUNTS, LABELS, AND TWO UNBLOCKED PRs
+
+## The counters — one shared module, one definition, one number
+
+**The bug:** the homepage hero said "26 local events" while `/events` said "45
+events found". Both were true of a DIFFERENT filter.
+
+| surface | rule (before) | count |
+|---|---|---|
+| homepage hero | published, not hidden, Bahrain, **starts today or later** | 26 |
+| /events | published, not hidden, Bahrain, **end_at > now** | 45 |
+| regional page | the hero's rule + its own GCC+UK rule | 26 / 459 |
+| /international | published, active, non-Bahrain, end_at > now + 6-month window (in JS) | 443 |
+| category page | published, not hidden, Bahrain, end_at > now (inline) | — |
+| this-weekend | published, not hidden, **NO country filter**, weekend window | — |
+| regional list | published, active, starts today or later, end_at > now | — |
+
+**SEVEN inline definitions.** The 19-event gap was every multi-day event
+still running — including seven Bahrain Calendar rows — which is exactly what
+a visitor looking for tonight is looking for.
+
+**Shareef's decision, applied:** a local event is **published, not hidden, in
+Bahrain, and has not already ended**.
+
+### AFTER — every counter on the site
+| surface | before | after |
+|---|---|---|
+| homepage hero — local | 26 | **45** |
+| homepage hero — international | 445 "Events in GCC and UK" | **443 "International Events"** |
+| /events — "N events found" | 45 | **45** |
+| /international — "All Countries (N)" | 443 | **443** |
+| /regional — Local Events | 26 | **45** |
+| /regional — GCC + UK Events | 459 | **443 "International Events"** |
+
+`src/lib/events/counts.ts` is the single source:
+- `applyLocalEventFilter()` — used by the counter AND by every local listing
+  (/events, the category page, the this-weekend page).
+- `getInternationalEventsWithCount()` — the list AND its count from ONE call,
+  so they are the same array.
+- `getLiveEventCounts()` — returns `{local, international, internationalEvents}`
+  so the homepage renders the international section AND shows its count from
+  the same array.
+
+### THE SIX-MONTH WINDOW — and why it is not in SQL
+An earlier attempt re-expressed the window in SQL and produced **640 against a
+parent set of 535** — a subset larger than its superset, which is impossible,
+and was the proof the SQL was wrong. The window now lives in exactly ONE
+place: the JavaScript `applyPostFilter` inside `getInternationalEvents()`.
+A second implementation of a window is a second thing that can drift, and a
+count that disagrees with the page it describes is worse than no count.
+
+### THE LABELS
+"445 Events in GCC and UK" was false — the number counted every non-Bahrain
+event: Germany, Jordan, Lebanon, Oman, Qatar, Saudi Arabia, Türkiye, UAE, UK,
+USA. Both that label and the regional page's "GCC + UK Events" are now
+**"International Events"**, and both show the same number as /international.
+
+### ALSO FIXED
+- The **this-weekend** page was titled *"Events in Bahrain This Weekend"* and
+  declared `numberOfItems` in its JSON-LD, but its query had **no country
+  filter** — it listed Dubai and London events and counted them in a Bahrain
+  page.
+- The homepage carried its own **fourth** inline `getInternationalEvents()`.
+
+## site-health check 13 — the counters agree
+Reads the numbers out of the **rendered pages**, not the database:
+- the hero's local count equals the count `/events` returns;
+- the hero's international count equals the count `/international` returns;
+- the homepage and `/regional` show the SAME international number;
+- no count exceeds the number of rows it is drawn from.
+
+**Production, 3 Dec 2026: `hero 45/443 · /events 45 · /international 443 ·
+/regional 443` — ALL 13 CHECKS PASS.**
+
+## /regional — the image was a COMPONENT GAP, not one broken image
+The broken `cdn.platinumlist.net` poster resolved fine at the origin
+(`200`, `image/png`) — it was a transient optimizer fetch failure. But the
+`/regional` surfaces had **never gone through `<SafeImage>`**: seven `<Image>`
+sites across six files (the regional listing, the location page, the country
+page, the event modal, the blog card, the blog modal). A failed fetch there
+rendered a broken image.
+
+All seven now render through `<SafeImage>`, so a failed fetch renders the
+branded placeholder. The Tier 1 frozen `RegionalTrailerHero.tsx` is the ONE
+regional file that still uses a raw `<Image>`, and it must stay that way.
+
+**Lesson: when you sweep image components, sweep EVERY surface family.** The
+first sweep covered `components/events/`, `components/home/` and `app/events/`
+and missed `app/regional/` and `components/regional/` entirely.
+
+## The two PRs, re-triggered
+Both had died at `startup_failure` before the policy fix and had never re-run.
+
+| PR | content-gate | hero-picture-gate |
+|---|---|---|
+| #131 `feature/ai-dj-engine` (68 files) | **success** (run 187) | **success** (run 70) |
+| #137 `fix/pr101-cinema-run-history` | **failure** (run 193) | **success** (run 76) |
+
+`gh run rerun` refused #137's runs — *"This workflow run cannot be retried"* —
+because the workflow file had been deleted from main by PR #146. The
+`gh pr close` + `gh pr reopen` fallback fired the gate with zero commits and
+zero diff, because the gate triggers on `types: [opened, synchronize,
+reopened]`.
+
+**#137's content-gate failure is a REAL verdict, not a startup failure:**
+```
+FAIL: Google Indexing API reference found (permanently banned).
+  71:+echo "  the added lines mentioning indexing[.]googleapis[.]com : $COUNT"
+RESULT: FAILED. This PR must not be merged.
+```
+That is the repo's own content rule firing on the PR's added line 71. Not
+merged, not reviewed, no line changed — Shareef's instruction was to make CI
+run and report, and that is what happened.
+
+## premieralive — the policy was never exercised
+Its content-gate had failed `startup_failure` 4× on 3 Dec after succeeding
+every day Nov 25 – Dec 2. The scoped policy (21282) had been created at
+18:04 — *after* the last failure — and had never been run. A benign probe PR
+(one markdown file) proved it:
+```
+content-gate  pull_request_target  completed  success
+  ✓ Check out main (trusted copy of the check script)
+  ✓ Fetch the PR file list and diff
+  ✓ Run content rules
+```
+**First success since 2 Dec.** Probe closed, branch deleted.
+
+## THE STANDING RULE ADDED
+> A CI failure is not attributed to the provider until the provider's status
+> page is checked AND the attribution is tested. The test is cheap: one
+> benign probe PR. Run the probe before writing off a blocker as someone
+> else's.
+
+Three days were lost to "GitHub-side infra" when the cause was a scoped
+policy that existed but had never been exercised.
+
+## AN OPERATIONAL TRAP, RECORDED
+`gh pr merge --delete-branch` deletes the LOCAL branch and checks out the
+LOCAL `main` — which in this worktree was stale. Twice it left the worktree
+on an old tree, so a merged fix appeared to be missing and a health check ran
+a stale script. The fix is `git checkout -B main origin/main` after a merge,
+and to verify with `git log --oneline -1` before trusting a local file.
