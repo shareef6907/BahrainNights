@@ -54,28 +54,61 @@ madmom also needs a C++ build, so it is installed with
 `scripts/dj/run_beatgrid_gate.py` prints ONE ROW PER TRACK with the
 measured value beside the expected value, as the brief requires.
 
-### THE GROUND TRUTH IS NOT THE BRIEF'S SET
+### THE GROUND TRUTH IS NOT THE BRIEF'S SET, AND NOT A SMALLER VERSION OF IT
 
-The brief's 40-track set needs Shareef's ears - he picks the tracks and
-taps the first downbeat and the BPM in a DAW. Until that exists, this
-runs against GENERATED tracks whose ground truth is arithmetic rather
-than a detector output: `scripts/dj/make_test_tracks.py` writes six
-tracks covering the same failure SHAPES as the brief's categories.
+The brief is explicit:
 
-**This is a smoke test, not the brief's gate.** The brief's gate is 38 of
-40 on real tracks.
+> Synthetic fixtures do not count toward this gate and are not a smaller
+> version of it. A generated track whose first downbeat is at 0.0000 s
+> tests no phase at all - the answer is zero and any detector returns
+> zero. A harness of such fixtures can report six passes while having
+> tested the downbeat once.
+
+That is correct, and it was true of the first version of these
+fixtures. `scripts/dj/phase_power.py` measures the PHASE POWER of the
+set - how many tracks have a ground truth of zero, and how many
+distinct phase cases there are.
+
+Before the fixtures were fixed:
+
+```
+  tracks in the set                    : 6
+  whose ground-truth downbeat is 0.0000 : 5
+  whose ground-truth downbeat is not 0  : 1
+  distinct phase cases actually tested: 1
+```
+
+ONE phase case in six tracks. The harness was reporting six passes
+while having tested the downbeat once.
+
+Every fixture now has its first downbeat at a NON-ZERO offset derived
+from the track's own identity - not zero, different in every track,
+not a whole number of beats, and not guessable:
+
+```
+  tracks whose ground-truth downbeat is 0.0000 : 0
+  distinct phase cases actually tested         : 6
+```
+
+**These are still synthetic tracks, and they still do not count toward
+the 38-of-40 gate.** They are a harness SELF-TEST: they prove the
+measurement is sound and that the phase is actually being measured.
+
+They say NOTHING about the 10 afro house tracks with live percussion,
+which is where the brief says the real risk is. Shareef's tracks and
+his DAW taps are still required.
 
 ### THE RESULT
 
 ```
 track                 exp bpm  got bpm   exp down   got down       d_ms   resid_ms  result
 --------------------------------------------------------------------------------------------------------
-four_on_the_floor.wa   124.00   124.00     0.0000     0.0000       0.00       9.14  PASS
-swing.wav              126.00   126.00     0.0000     0.0000       0.00       7.82  PASS
-ambient_intro.wav      122.00   121.99     7.8689     7.8690       0.15      10.24  PASS
-half_time.wav          128.00   128.01     0.0000     0.0000       0.00       7.75  PASS
-double_time.wav        126.00   126.01     0.0000     0.0000       0.00       8.31  PASS
-variable_tempo.wav     124.00   115.35     0.0000     0.0000       0.00     148.83  PASS (variable)
+four_on_the_floor.wa   124.00   124.00     1.2968     1.2900       6.77       3.32  PASS
+swing.wav              126.00   126.00     2.6714     2.6600      11.43       6.69  PASS
+ambient_intro.wav      122.00   122.00    11.9066    11.9000       6.56       3.15  PASS
+half_time.wav          128.00   127.99     3.8625     3.8500      12.50       4.68  PASS
+double_time.wav        126.00   126.00     3.0429     3.0300      12.86       5.93  PASS
+variable_tempo.wav     124.00   115.38     2.6274     3.1000     472.58     141.46  PASS (variable)
 --------------------------------------------------------------------------------------------------------
 
 === THE COUNTS ===
@@ -85,6 +118,9 @@ variable_tempo.wav     124.00   115.35     0.0000     0.0000       0.00     148.
   pass rate       : 6/6
 ```
 
+Every ground truth is non-zero and different, and the phase errors are
+6.77 to 12.86 ms against the brief's 15 ms.
+
 The `variable_tempo` track is judged on its own terms: it cannot pass a
 constant-tempo check, so the gate requires that it was FLAGGED as
 variable-tempo, which it was - the residual is 148.83 ms, well over the
@@ -92,10 +128,11 @@ variable-tempo, which it was - the residual is 148.83 ms, well over the
 
 ## THREE REAL FINDINGS, EACH WITH ITS FIX
 
-### 1. THE MEDIAN INTER-BEAT INTERVAL IS THE WRONG ESTIMATOR
+### 1. THE MEDIAN INTER-BEAT INTERVAL IS THE WRONG ESTIMATOR - NOW CORRECTED IN THE BRIEF
 
-The brief says "derive BPM from the median inter-beat interval of the
-tracked beats". Followed literally, it fails the "BPM exact" gate.
+The brief originally said "derive BPM from the median inter-beat
+interval of the tracked beats". Followed literally, it fails the "BPM
+exact" gate.
 
 madmom's tracker emits beat positions on a 100 frames-per-second grid,
 so every beat time is quantised to 10 ms. At 124 BPM the true interval
@@ -107,17 +144,19 @@ Measured on the generated tracks:
 
 | estimator | worst error |
 |---|---|
-| **median** (as the brief specifies) | **1.0000 BPM** |
+| **median** (as originally specified) | **1.0000 BPM** |
 | mean | 0.0249 BPM |
 | **circular mean of the beat phases** | **0.0067 BPM** |
 
-The CIRCULAR MEAN of the beat phases is used instead. It is the same
-maths as the grid fit in step 5, so the tempo and the grid are
-guaranteed to agree - which is exactly what brief step 3 is protecting
-against - and the +/-10 ms frame error averages out around the circle
-instead of piling up in a median.
+The CIRCULAR MEAN of the beat phases is used. It is the same maths as
+the grid fit in step 5, so the tempo and the grid are guaranteed to
+agree - which is exactly what brief step 3 is protecting against - and
+the +/-10 ms frame error averages out around the circle instead of
+piling up in a median.
 
-**This is a deviation from the brief and it is recorded as one.**
+**The brief was corrected on 3 Dec 2026 to specify the circular mean**,
+with this reasoning, so this is no longer a deviation. It is now the
+specified behaviour.
 
 ### 2. madmom's BAR NUMBERING IS A PHASE DECISION AND CAN BE ONE BEAT OUT
 
@@ -141,19 +180,43 @@ downbeats are used only to answer one question - which grid beat is the
 downbeat. Bar one is then the grid beat whose index is congruent to
 zero modulo the bar length.
 
-### 3. THE GRID MUST BE ANCHORED ON THE FIRST BEAT
+### 3. THE GRID MUST BE ANCHORED ON THE FIRST BEAT, PLAINLY
 
 The grid origin has to BE the first beat of the track, so grid index 0
 is the first beat and the bar phase computed from the index is
 meaningful. A grid anchored at a random beat makes the phase arbitrary.
 
-There is a subtlety: the fractional phase is measured modulo the beat
-period, so anchoring on the first beat can land on the grid line one
-period EARLIER. The origin is snapped forward so the first beat is
-index 0.
+The grid's SPACING comes from the tempo and its ORIGIN comes from the
+first beat. That is the whole fit.
 
-Without this, on a track with an ambient intro the first beat came out at
-grid index 0.98 and the bar phase was wrong by one beat.
+A version of this took the first beat's phase MODULO THE PERIOD
+relative to zero and subtracted it. That is meaningless - the phase
+relative to zero says nothing about the phase relative to the grid -
+and it put the origin 161 ms before the first beat with a residual of
+162 ms. Anchoring plainly gives a residual of 3 ms.
+
+### 4. A FIXTURE WHOSE ANSWER IS ZERO HIDES EVERY BUG IN THE HARNESS
+
+This is the most important finding in the phase, and it came from the
+brief's own criticism.
+
+Three bugs were invisible while the ground truth was 0.0000 s, and all
+three appeared the moment the lead-in became non-zero:
+
+1. **The generator added the lead-in twice.** `bar_start` already
+   included it, and the ground truth added it again, so every beat
+   position was double the lead-in. Multiplying by zero hides it.
+2. **The variable-tempo fixture lost its lead-in** when it re-rendered
+   the track, so its first beat landed at 0.0.
+3. **The variable-tempo fixture's bass loop started before the
+   lead-in.** The bass is a 0.4 s decaying sine, so it bled into the
+   silence and created transients at 0.23 s that madmom read as beats
+   - and the whole grid was anchored on a beat that does not exist in
+   the music.
+
+A harness of zero-valued fixtures cannot tell a correct detector from a
+lucky one. `scripts/dj/phase_power.py` now measures that power
+directly, so it cannot be fooled again.
 
 ## A NOTE ON THE FIXTURES
 
