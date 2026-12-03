@@ -781,3 +781,115 @@ LOCAL `main` — which in this worktree was stale. Twice it left the worktree
 on an old tree, so a merged fix appeared to be missing and a health check ran
 a stale script. The fix is `git checkout -B main origin/main` after a merge,
 and to verify with `git log --oneline -1` before trusting a local file.
+
+---
+---
+
+# 4 Dec 2026 — SURPRISE ME AND THE PLACES COUNTRY FILTER
+
+Merged: **PR #154** → `4f18211`. Both gates passed (`content-gate`,
+`hero-picture-gate`).
+
+## BUG 2 — "SURPRISE ME DOES NOTHING ON PLACES AND ATTRACTIONS"
+
+### The diagnosis (measured, not guessed)
+
+| Cause | Evidence |
+|---|---|
+| **a) Place links 404** | The options linked to `/venues/<slug>`. There is NO `[slug]` route under `src/app/venues/` — the Places detail route is `/places/<slug]`. Every place "surprise" was a 404. |
+| **b) Inactive attractions 404** | `getSurpriseData` fetched **116** attractions; **37** active, **79** inactive. `getAttractionBySlug` looks the row up with `is_active = true`, so 79 of them linked to a 404. |
+| **c) Not mounted at all** | `SurpriseMe` was mounted **only** on the homepage. `/places` and `/attractions` had no control. |
+| **d) Unfiltered venues** | The venue query had no `status`/`is_hidden` filter, so the picker could offer a venue the Places page does not list. |
+
+Cause **c** was the headline symptom; **a** and **b** were what made the
+picker broken even after mounting it.
+
+### The fix
+
+- `<SurfaceSurpriseMe>` — a new client component that mounts the picker on a
+  surface and draws **only** from that surface's *currently filtered set*, so
+  it respects every filter the visitor has applied (search, category, area,
+  date, country).
+- Mounted on **Events**, **Places** and **Attractions**.
+- Place hrefs → `/places/<slug>`; attractions → active only; venues →
+  approved + visible only.
+- **Country scope:** Bahrain is the default on **every** surface, including
+  Events. A country chosen in the Places filter is honoured instead.
+- **Never the same item twice in a row.**
+- **Never fails silently:** an empty filtered set shows a message telling the
+  visitor to widen their filters.
+
+### The audit — `scripts/audit/surprise-me-audit.mjs` — **27/27 PASS**
+
+```
+PASS  events        button present · opens · result resolves 200 · right
+                    surface · no repeat in a row
+PASS  places        button present · opens · result resolves 200 · right
+                    surface · no repeat in a row
+PASS  attractions   button present · opens · result resolves 200 · right
+                    surface · no repeat in a row
+PASS  country       API defaults to Bahrain only · ?country=Bahrain = the
+                    same set · an empty country returns no rows · UAE and
+                    Saudi chips disabled · Bahrain chip enabled ·
+                    ?country=bahrain applied on load · round-trips through
+                    the URL · survives a refresh
+```
+
+### Two real traps found while testing this
+
+1. **`useSearchParams()` outside a Suspense boundary makes the App Router
+   skip that subtree.** The picker was silently absent on `/places` because
+   it read the country from the URL itself. Fixed by taking the country as a
+   **prop** from the parent, which already has the search params.
+2. **The existing URL-sync effect on `/places` rebuilt the query string from
+   scratch and wiped `?country=`.** That is why the selection did not survive
+   a refresh. Fixed by keeping the country in that effect, and tracking
+   whether it was *explicitly* chosen so a plain `/places` visit is not
+   rewritten.
+
+## BUG 3 — THE PLACES COUNTRY SELECTOR
+
+### THE DATA WAS CHECKED BEFORE THE CONTROL WAS SHIPPED
+
+`venues` had **no country column at all**. Added — nullable, backfilled to
+`Bahrain`, nothing dropped or rewritten:
+
+| Country | Approved + visible venues |
+|---|---|
+| **Bahrain** | **13** |
+| UAE | **0** |
+| Saudi Arabia | **0** |
+
+`attractions` has **no country column and no country data either**, so
+**Attractions is left Bahrain-only** rather than given a dead control.
+
+### Because UAE and Saudi Arabia have no rows, their chips are rendered
+### DISABLED with their count of zero — so the control never leads to an
+### empty page. The moment that data exists the chips work with no further
+### code change.
+
+The chips match the visual pattern of the homepage's international country
+row. The selection lives in `?country=`, so the view is shareable, survives a
+refresh and a back-button press, and Surprise Me reads it.
+
+**Nothing was inferred.** The country comes from a real column with real
+values; the free-text `area` field was never used to guess one.
+
+## REGRESSION — desktop 1440, tablet 1024 and phone 390
+
+Re-checked on `/`, `/places`, `/events` and `/attractions`:
+no header clipping, no nav clipping, no document-level overflow, no page
+errors. **Desktop 1440 and phone 390 both re-checked.**
+
+## NOT DONE — FOUND, NOT FIXED
+
+- **UAE and Saudi Arabia have no Places data.** The chips ship disabled.
+  Populating them is a data task, not a UI task. Shareef's call.
+- **The homepage international row offers UAE, Qatar, Saudi Arabia and UK**,
+  while Places is specified as Bahrain, UAE, Saudi Arabia. Built exactly the
+  three specified. Flagged for alignment.
+- **Attractions has no country data**, so it stays Bahrain-only.
+- **Bug 4 (footer social icons)** — not started. It is step 6.
+- **site-health additions for Bugs 2 and 3** — not yet added to
+  `site-health.mjs`; the coverage lives in `scripts/audit/surprise-me-audit.mjs`
+  for now. That wiring is the next step.
