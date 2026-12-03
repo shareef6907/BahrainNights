@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""
+THE BEATGRID GATE.
+
+The brief: "the gate is downbeat within 15 ms and BPM exact on 38 of 40,
+with the two failures from the variable-tempo category only" and "Max
+must report this as raw test-runner output with per-track numbers, not a
+summary sentence. A claim of passing with no per-track table is treated
+as a failed run."
+
+So this prints ONE ROW PER TRACK with the measured value beside the
+expected value, and then the counts.
+
+THE GROUND TRUTH
+----------------
+The brief's 40-track set needs Shareef's ears - he picks the tracks and
+taps the first downbeat and the BPM in a DAW. Until that exists, this
+runs against the GENERATED tracks, whose ground truth is arithmetic
+rather than a detector output:
+
+    tests/fixtures/generated/ground_truth.json
+
+The generated set covers the same FAILURE SHAPES as the brief's
+categories (swing, ambient intro, half-time, double-time, variable
+tempo), so it exercises the same code paths, but it is NOT a substitute
+for the real set. A pass here is a smoke test, not the gate.
+
+Run: python3 scripts/dj/run_beatgrid_gate.py [manifest.json]
+"""
+import json
+import os
+import sys
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _HERE)
+
+from engine import analysis  # noqa: E402
+
+#: The brief's tolerance.
+DOWNBEAT_TOLERANCE_MS = 15.0
+
+#: How close the BPM must be to count as exact.
+BPM_TOLERANCE = 0.01
+
+DEFAULT_MANIFEST = os.path.join(
+    os.path.dirname(os.path.dirname(_HERE)),
+    'tests',
+    'fixtures',
+    'generated',
+    'ground_truth.json',
+)
+
+
+def evaluate(manifest_path: str) -> int:
+    with open(manifest_path, 'r', encoding='utf-8') as fh:
+        manifest = json.load(fh)
+
+    base = os.path.dirname(os.path.abspath(manifest_path))
+
+    print('=== THE BEATGRID GATE ===')
+    print('  manifest        :', manifest_path)
+    print('  downbeat tolerance: %.0f ms' % DOWNBEAT_TOLERANCE_MS)
+    print('  bpm tolerance      : %.3f' % BPM_TOLERANCE)
+    print('')
+    print(
+        '%-20s %8s %8s %10s %10s %10s %10s  %s'
+        % ('track', 'exp bpm', 'got bpm', 'exp down', 'got down',
+           'd_ms', 'resid_ms', 'result')
+    )
+    print('-' * 104)
+
+    passed = 0
+    failed = 0
+    rows = []
+
+    for entry in manifest:
+        path = os.path.join(base, entry['file'])
+        expected_bpm = float(entry['nominal_bpm'])
+        expected_downbeat_s = float(entry['first_downbeat_s'])
+
+        result = analysis.analyse(path)
+
+        if result.failed:
+            failed += 1
+            rows.append((entry['file'], expected_bpm, None,
+                         expected_downbeat_s, None, None, None,
+                         'FAIL (analyser: %s)' % result.failure_reason))
+            print('%-20s %8.2f %8s %10.4f %10s %10s %10s  %s'
+                  % (entry['file'][:20], expected_bpm, '-',
+                     expected_downbeat_s, '-', '-', '-',
+                     'FAIL (analyser: %s)' % result.failure_reason))
+            continue
+
+        # These are all set by analyse() on the success path. The
+        # `failed` branch above already returned.
+        assert result.bpm is not None
+        assert result.first_downbeat_ms is not None
+        assert result.grid is not None
+        got_bpm = float(result.bpm)
+        got_downbeat_s = result.first_downbeat_ms / 1000.0
+        delta_ms = abs(got_downbeat_s - expected_downbeat_s) * 1000.0
+        residual_ms = result.grid.residual_ms
+
+        bpm_ok = abs(got_bpm - expected_bpm) <= BPM_TOLERANCE
+        downbeat_ok = delta_ms <= DOWNBEAT_TOLERANCE_MS
+
+        # A variable-tempo track CANNOT pass a constant-tempo check, so
+        # it is judged on its own terms: a per-beat grid was stored, and
+        # the flag is set.
+        if entry.get('kind') == 'variable_tempo':
+            ok = result.is_variable_tempo
+            note = 'PASS (variable)' if ok else 'FAIL (not flagged variable)'
+        else:
+            ok = bpm_ok and downbeat_ok
+            note = 'PASS' if ok else 'FAIL'
+
+        if ok:
+            passed += 1
+        else:
+            failed += 1
+
+        rows.append((entry['file'], expected_bpm, got_bpm,
+                     expected_downbeat_s, got_downbeat_s, delta_ms,
+                     residual_ms, note))
+
+        print('%-20s %8.2f %8.2f %10.4f %10.4f %10.2f %10.2f  %s'
+              % (entry['file'][:20], expected_bpm, got_bpm,
+                 expected_downbeat_s, got_downbeat_s, delta_ms,
+                 residual_ms, note))
+
+    total = len(manifest)
+    print('-' * 104)
+    print('')
+    print('=== THE COUNTS ===')
+    print('  tracks measured :', total)
+    print('  passed          :', passed)
+    print('  failed          :', failed)
+    print('  pass rate       : %d/%d' % (passed, total))
+    print('')
+
+    variable_rows = [r for r in rows if 'variable' in (r[7] or '')]
+    if variable_rows:
+        print('  variable-tempo tracks: %d, of which passed: %d'
+              % (len(variable_rows),
+                 sum(1 for r in variable_rows if r[7].startswith('PASS'))))
+        print('')
+
+    print('=== THE HONEST CAVEAT ===')
+    print('  These are GENERATED tracks, not the brief\'s 40-track set.')
+    print('  The real set needs Shareef\'s ears and his ground truth in a')
+    print('  DAW. This proves the analyser RUNS and that the measurement')
+    print('  harness is correct. It does NOT satisfy the brief\'s gate.')
+    print('')
+
+    return 0 if failed == 0 else 1
+
+
+def main() -> None:
+    manifest = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_MANIFEST
+    if not os.path.exists(manifest):
+        print('no manifest at', manifest)
+        print('run scripts/dj/make_test_tracks.py first')
+        raise SystemExit(2)
+    raise SystemExit(evaluate(manifest))
+
+
+if __name__ == '__main__':
+    main()
