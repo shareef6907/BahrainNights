@@ -232,10 +232,24 @@ def build_track(
             if pos + click.size < n:
                 audio[pos : pos + click.size] += click
                 audio[pos : pos + kick.size] += kick
-        for i in range(0, n, int(sr * bar_seconds)):
-            pos = int(i * (1.0 + drift * (i / max(1, n))))
+        # The bass, on the SAME drifted grid as the beats.
+        #
+        # A first version started the bass loop at i=0, which is BEFORE
+        # the lead-in. The bass is a 0.4 s decaying sine, so it bled
+        # into the silence and created transients at 0.23 s, which
+        # madmom read as beats - and the whole grid was then anchored
+        # on a beat that does not exist in the music.
+        #
+        # The bass must start with the MUSIC, at the first downbeat.
+        first_music = positions[0] if positions else lead_in
+        bar_index = 0
+        t = first_music
+        while t < n / sr:
+            pos = int(t * sr)
             if pos + bass.size < n:
                 audio[pos : pos + bass.size] += bass * 0.45
+            bar_index += 1
+            t = first_music + bar_index * bar_seconds * (1.0 + drift)
         beat_times = positions
 
     # A touch of noise so it is not perfectly synthetic.

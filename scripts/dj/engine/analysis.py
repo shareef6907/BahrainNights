@@ -148,6 +148,44 @@ class GridFit:
     is_variable_tempo: bool
     #: The beat offset of the fitted grid, in seconds.
     phase_offset_s: float
+    #: THE PER-BEAT GRID.
+    #:
+    #: Brief step 5: "If the residual exceeds 12 ms RMS, the track is
+    #: variable-tempo - store a per-beat grid instead of a single BPM,
+    #: and flag it so the transition engine knows not to assume a
+    #: constant tempo."
+    #:
+    #: For a variable-tempo track this holds the ACTUAL beat positions,
+    #: so a cue point or a transition can be counted on the real grid
+    #: rather than on a constant-tempo approximation that does not
+    #: exist.
+    beat_times_s: List[float] = field(default_factory=list)
+    #: The downbeat positions, when the detector found any.
+    downbeat_times_s: List[float] = field(default_factory=list)
+
+    def beat_time_at(self, beat_index: int) -> Optional[float]:
+        """The time of a beat on THIS grid.
+
+        For a constant-tempo track that is the arithmetic progression.
+        For a variable-tempo track it is the actual tracked position,
+        and an index past the end is extrapolated from the last
+        interval.
+        """
+        if self.beat_times_s:
+            if 0 <= beat_index < len(self.beat_times_s):
+                return self.beat_times_s[beat_index]
+            if beat_index > len(self.beat_times_s):
+                # Extrapolate from the last interval.
+                if len(self.beat_times_s) >= 2:
+                    last = self.beat_times_s[-1]
+                    prev = self.beat_times_s[-2]
+                    period = last - prev
+                    return last + period * (beat_index - (len(self.beat_times_s) - 1))
+                return None
+        # The constant-tempo case.
+        if self.bpm <= 0:
+            return None
+        return self.phase_offset_s + beat_index * (60.0 / self.bpm)
 
 
 @dataclass
@@ -478,6 +516,14 @@ def fit_constant_tempo_grid(
         residual_ms=residual_ms,
         is_variable_tempo=residual_ms > VARIABLE_TEMPO_RESIDUAL_MS,
         phase_offset_s=offset,
+        # THE PER-BEAT GRID.
+        #
+        # Brief step 5: a variable-tempo track stores a per-beat grid
+        # instead of a single BPM. The actual tracked positions are the
+        # per-beat grid - they ARE the truth, and a constant-tempo
+        # approximation of a drifting track is wrong by more and more
+        # as the track goes on.
+        beat_times_s=[float(b) for b in beats],
     )
 
 
@@ -575,6 +621,41 @@ def first_downbeat_ms(
     # from madmom's downbeat directly, and the PER-BEAT grid carries the
     # timing from there.
     if grid.is_variable_tempo:
+        # ON THE PER-BEAT GRID.
+        #
+        # The constant-tempo arithmetic is exactly what a variable
+        # track cannot use, so the phase is resolved on the ACTUAL beat
+        # positions: the first madmom downbeat is found, its index in
+        # the tracked beats is its position in the bar, and the bar
+        # start is the tracked beat that many beats earlier.
+        if len(downbeat_times_s) > 0 and len(beat_times_s) > 0:
+            first_downbeat = float(downbeat_times_s[0])
+            # The index of the beat nearest the first downbeat.
+            nearest = min(
+                range(len(beat_times_s)),
+                key=lambda i: abs(float(beat_times_s[i]) - first_downbeat),
+            )
+            # How far that beat is from the downbeat, in beats. It is
+            # the downbeat's position in the bar.
+            if nearest > 0:
+                local_period = (
+                    float(beat_times_s[nearest]) - float(beat_times_s[nearest - 1])
+                )
+            else:
+                local_period = 60.0 / grid.bpm if grid.bpm > 0 else 0.5
+            if local_period > 0:
+                beat_in_bar = int(
+                    round((first_downbeat - float(beat_times_s[nearest])) / local_period)
+                ) % beats_per_bar
+            else:
+                beat_in_bar = 0
+
+            # Walk back to the bar start ON THE REAL GRID.
+            bar_start_index = nearest - beat_in_bar
+            if bar_start_index >= 0:
+                return int(round(float(beat_times_s[bar_start_index]) * 1000.0))
+            # The bar started before the first tracked beat.
+            return int(round(float(beat_times_s[0]) * 1000.0))
         if len(downbeat_times_s) > 0:
             return int(round(float(downbeat_times_s[0]) * 1000.0))
         if len(beat_times_s) > 0:
@@ -855,6 +936,8 @@ def analyse(file: str) -> Analysis:
     # --- 5. grid fitting ---
     grid = fit_constant_tempo_grid(result.beats_s, bpm)
     result.grid = grid
+    # The downbeats, on the grid that was just fitted.
+    grid.downbeat_times_s = [float(d) for d in result.downbeats_s]
 
     # --- 6. downbeat phase ---
     result.first_downbeat_ms = first_downbeat_ms(
