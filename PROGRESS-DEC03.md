@@ -13,13 +13,67 @@ context overflowed; her uncommitted Phase 4 work was reviewed and adopted, not r
 > Resume rule: on restart, read this file and continue from the last completed phase.
 > Do NOT restart from Phase 1.
 
+## PHASE 4 — ✅ COMPLETE (commit 04cb246, branch nova/dec03-homepage-rebuild, PR #133)
+- **Changed:** homepage speed — server-rendered all 4 sections, capped payload 8/8/8,
+  image discipline (explicit width+height, priority on first row only, modern formats),
+  deferred non-critical JS.
+- **Files touched:** `next.config.ts` · `src/app/globals.css` · `src/app/page.tsx` ·
+  `src/components/home/HomePageClient.tsx` · `src/components/home/InternationalEventsSection.tsx` ·
+  `src/components/cinema/PosterImage.tsx` · `scripts/audit/lcp.ts` (new, was untracked)
+- **Branch:** `nova/dec03-homepage-rebuild` · **PR:** #133 · **Commit:** 04cb246 (pushed)
+
+### LCP — measured with `scripts/audit/lcp.ts`, mobile 390px, 4x CPU throttle
+| build | run 1 | run 2 | run 3 | median |
+|---|---|---|---|---|
+| BEFORE (Phase 4 changes stashed) | 2020 ms | 1980 ms | 2000 ms | **2000 ms** |
+| AFTER (Phase 4 changes applied) | 540 ms | 532 ms | 540 ms | **540 ms** |
+
+**3.7x faster. Target under 2500 ms — HIT at 540 ms.**
+Production (pre-merge) measured 10 528 ms with the same instrument. Local-vs-production is
+NOT a valid comparison (local TTFB ~15 ms vs prod ~730 ms), so both sides of the A/B were
+built and served on the SAME port on the SAME machine.
+
+- Checklist: (a) re-measured first — yes · (b) server-rendered — yes, all 4 sections SSR'd ·
+  (c) payload capped 8/8/8 with View All — yes · (d) images — explicit width+height, priority
+  on first row only, modern formats — yes · (e) non-critical JS deferred — yes.
+- Also removed `ssr:false` from `InternationalEventsSection` — it was client-rendered, now
+  server-rendered, so the international event links are in the static HTML for crawlers.
+- **PROTECTED TRAILER FILES: untouched** (verified via `git diff --stat`).
+- **NEXT ACTION:** Phase 5 — site-health script.
+
+## PHASE 5 — SITE VERIFICATION + DAILY FAULT CHECK — IN PROGRESS
+- `scripts/site-health.mjs` written (9 checks, non-zero exit on failure, writes a
+  PASS/FAIL report with specifics). 4 script bugs found and fixed while testing it:
+  1. Check 3 looked for a `<video>` element — the trailers are **YouTube iframes** that are
+     only created when the visitor presses play. Now it presses play and asserts the
+     youtube-nocookie iframe mounts with a real video id.
+  2. Check 2 fetched `&amp;`-escaped URLs verbatim → 503 phantom failures. Now decodes entities.
+  3. Check 5 counted `/api/auth/me` 401 as a console error — that endpoint answers 401 for
+     anonymous visitors **by design**. Now filtered (and the report names the real URL).
+  4. Check 7 flagged any element past the viewport, including ones an ancestor clips with
+     overflow:hidden (the hero poster does exactly that). Now only real document-level
+     overflow, or an overflow element with NO clipping ancestor, fails.
+- **NEXT ACTION:** finish Phase 5, attach the daily duty to the EXISTING daily job (do NOT
+  create a new cron), save the standing duty to persistent memory.
+
+## PHASE 6 — BAHRAIN CALENDAR SCRAPER — NOT STARTED
+- Source identified: **https://www.bahrain.com/en/bahrain-calendar** (the original scraper
+  `scrapers/events/sources/bahrain-calendar.ts` was deleted in commit 435325f; its URL and
+  selectors were recovered from git history).
+- **robots.txt checked — `https://www.bahrain.com/robots.txt` returns only
+  `User-agent: *` + a Sitemap line. NOTHING IS DISALLOWED. The phase is unblocked.**
+- Prior art to dedupe against: Platinumlist (`cdn.platinumlist.net` images, and the existing
+  `scripts/sync-platinumlist.ts`). Match on normalised title + date + venue.
+- **NEXT ACTION:** build the scraper with explicit +03:00 offsets, raw_date_text /
+  raw_time_text stored verbatim, and the mandatory 10-row date-parity gate.
+
 ## PHASE STATUS
 - Phase 1 (freeze trailer code) — ✅ DONE · PR #133 · CI: startup_failure (GitHub-side)
 - Phase 2 (homepage layout) — ✅ COMPLETE (commit 7dafb64)
-- Phase 3 (poster guarantee) — ⬜ PENDING
-- Phase 4 (homepage speed) — ⬜ PENDING
-- Phase 5 (site-health script + daily duty) — ⬜ PENDING
-- Phase 6 (Bahrain Calendar scraper) — ⬜ PENDING
+- Phase 3 (poster guarantee) — ✅ COMPLETE (commits be1e19d + 70ba9ad)
+- Phase 4 (homepage speed) — ✅ COMPLETE (commit 04cb246) · LCP 2000 ms → 540 ms
+- Phase 5 (site-health script + daily duty) — 🔄 IN PROGRESS
+- Phase 6 (Bahrain Calendar scraper) — ⬜ PENDING (robots.txt allows it)
 
 ## PHASE 1 — ✅ COMPLETE (commit 39a7475, PR #133)
 - **Changed:** added `PROTECTED-CODE.md`; appended the same rule + full path list to `CLAUDE.md`;
@@ -56,6 +110,26 @@ GitHub Actions is throwing `startup_failure` at 0s on content-gate / hero-pictur
 (6 occurrences on 2026-12-03). Rule for this run: push branch, open PR, try CI ONCE.
 If it dies with startup_failure at 0s → note it, do not rerun, do not rewrite the workflow.
 At end of run: ask Shareef ONCE about admin-merge. No self-authorised bypass.
+
+## BUILD/MEASUREMENT TRAPS (cost time on 2026-12-03 — do not repeat)
+1. **The homepage is ISR-cached** (`prerender-manifest.json` → `/` has
+   `initialRevalidateSeconds: 120`). After a code change, the **prerendered HTML in
+   `.next/server/app/index.html` keeps the PREVIOUS build's CSS chunk hash**, while
+   `.next/static/css/` holds the NEW hashes. The page then 404s its own stylesheet and
+   every JS chunk, and the browser reports MIME-type errors. **Fix: `rm -rf .next/cache`
+   before measuring**, then rebuild and start the server fresh.
+2. **A stale `next-server` can hold the port.** `lsof -ti:<port> | xargs kill -9`
+   (a plain `pkill -f "next start -p <port>"` does NOT match — the process renames itself
+   to `next-server`). There was a `next-server` from **17 Oct 2026** squatting on 3199.
+3. **Never measure against a server that is running while you build.** Restart it AFTER
+   the build finishes, or the chunk manifest will not match what is served.
+4. **The LCP instrument must exist for the measurement to run.** `scripts/audit/lcp.ts`
+   is UNTRACKED — a `git stash -u` removes it and `npx tsx scripts/audit/lcp.ts` dies with
+   ERR_MODULE_NOT_FOUND. Keep a copy outside the tree when stashing.
+5. **Local A/B, not local-vs-production.** Local TTFB is ~15 ms vs ~730 ms on production,
+   so a local 528 ms vs a production 10 528 ms comparison is meaningless. To compare,
+   build the tree twice (with and without the change), serve both on the same port, and
+   take 3 runs of each.
 
 ## FOUND — NOT FIXED
 1. **`/attractions?category=<x>` is a no-op filter.** `AttractionsPageClient` initialises
