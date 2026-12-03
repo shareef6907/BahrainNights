@@ -121,14 +121,43 @@ def _parse_one_key(text: str) -> Optional[tuple]:
     return None
 
 
+#: The ENHARMONIC equivalents.
+#:
+#: The annotation says "A# major" and the detector says "Bb", and
+#: those are THE SAME KEY. The Camelot tables are keyed on the sharp
+#: spelling, so without this the comparison returns None for a pair
+#: that agrees perfectly - and a None is scored as a FAILURE.
+ENHARMONIC = {
+    'C#': 'Db', 'Db': 'C#',
+    'D#': 'Eb', 'Eb': 'D#',
+    'F#': 'Gb', 'Gb': 'F#',
+    'G#': 'Ab', 'Ab': 'G#',
+    'A#': 'Bb', 'Bb': 'A#',
+}
+
+
+def camelot_for(note: str, mode: str) -> Optional[str]:
+    """The Camelot wheel position for a note and a mode.
+
+    The enharmonic spelling is tried as well, because the annotation
+    and the detector do not always agree on which spelling to use.
+    """
+    table = CAMELOT_MAJOR if mode == 'maj' else CAMELOT_MINOR
+    if note in table:
+        return table[note]
+    alternative = ENHARMONIC.get(note)
+    if alternative and alternative in table:
+        return table[alternative]
+    return None
+
+
 def key_to_camelot(text: str) -> Optional[str]:
     """The Camelot wheel position for an annotation."""
     parsed = parse_key(text)
     if parsed is None:
         return None
     note, mode = parsed
-    table = CAMELOT_MAJOR if mode == 'maj' else CAMELOT_MINOR
-    return table.get(note)
+    return camelot_for(note, mode)
 
 
 def key_matches(
@@ -150,6 +179,18 @@ def key_matches(
         return None
     if detected_camelot == truth_camelot:
         return True
+
+    # THE DETECTED KEY IS A RAW ESSENTIA STRING, SO IT IS PUT ONTO
+    # THE WHEEL HERE, WITH THE ENHARMONIC SPELLING TRIED.
+    #
+    # Essentia says "Bb" and the table is keyed on "A#", so without
+    # this a pair that agrees perfectly scores as a failure.
+    detected_parsed = parse_key(detected_camelot)
+    if detected_parsed is not None:
+        on_the_wheel = camelot_for(detected_parsed[0], detected_parsed[1])
+        if on_the_wheel == truth_camelot:
+            return True
+        detected_camelot = on_the_wheel
 
     # The relative major/minor partner.
     relative = {
