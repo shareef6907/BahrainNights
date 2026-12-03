@@ -1,68 +1,33 @@
 # BahrainNights site health — 2026-12-03
 
-**Target:** reports/site-health-2026-12-04.md
-**Result:** ❌ FAIL (8 check(s) failed)
+**Target:** https://www.bahrainnights.com
+**Result:** ❌ FAIL (1 check(s) failed)
 
 | # | check | result | detail |
 |---|---|---|---|
-| 1 | sitemap routes return 200 | ❌ FAIL | no sitemap found |
-| 2 | zero 404 images site-wide | ✅ PASS | 0 broken image(s) |
-| 3 | cinema + regional trailers mount | ❌ FAIL | 2 problem(s) |
-| 4 | homepage renders the 4 sections in order | ❌ FAIL | 2 problem(s) |
+| 1 | sitemap routes return 200 | ✅ PASS | 974 routes checked, 0 non-200 |
+| 2 | zero 404 images site-wide | ❌ FAIL | 3 broken image(s) |
+| 3 | cinema + regional trailers mount | ✅ PASS | 0 problem(s) |
+| 4 | homepage renders the 4 sections in order | ✅ PASS | 0 problem(s) |
 | 5 | no JS console errors | ✅ PASS | 0 error(s) |
-| 6 | event card links resolve | ❌ FAIL | 1 broken |
+| 6 | event card links resolve | ✅ PASS | 0 broken |
 | 7 | mobile 390px: no horizontal scroll | ✅ PASS | 0 problem(s) |
-| 8 | homepage mobile LCP | ❌ FAIL | not measured |
-| 9 | sitemap + robots valid and current | ❌ FAIL | 0 urls · lastmod n/a |
-| 10 | no invented times | ✅ PASS | 0 events checked, 0 problem(s) |
-| 11 | no duplicate published events | ✅ PASS | 0 events checked, 0 duplicate pair(s) |
-| 12 | no blank images, no raw alt text | ✅ PASS | 0 image(s), 0 placeholder(s), 0 card(s) with nothing |
-| 13 | the counters agree | ✅ PASS | hero ?/? · /events ? · /international ? · /regional ? |
-| 14 | header navigation at tablet widths | ❌ FAIL | the audit did not report a result |
-| 15 | Surprise Me resolves on every surface | ❌ FAIL | the audit did not report a result |
+| 8 | homepage mobile LCP | ✅ PASS | 2168 ms (target ≤ 2500 ms) · element: P  |
+| 9 | sitemap + robots valid and current | ✅ PASS | 974 urls · lastmod 2026-12-03T15:59:14.577Z |
+| 10 | no invented times | ✅ PASS | 45 events checked, 0 problem(s) |
+| 11 | no duplicate published events | ✅ PASS | 45 events checked, 0 duplicate pair(s) |
+| 12 | no blank images, no raw alt text | ✅ PASS | 69 image(s), 0 placeholder(s), 0 card(s) with nothing |
+| 13 | the counters agree | ✅ PASS | hero 45/434 · /events 45 · /international 434 · /regional 434 |
+| 14 | header navigation at tablet widths | ✅ PASS | 68/68 checks — every nav item present and visible, no header clipping, every dropdown opens on tap and scrolls internally |
+| 15 | Surprise Me resolves on every surface | ✅ PASS | 27/27 checks — a resolvable URL on Events, Places and Attractions; Bahrain-only by default; the country parameter round-trips |
 
 ## Failures
 
-### 1. sitemap routes return 200
+### 2. zero 404 images site-wide
 
-no sitemap found
+3 broken image(s)
 
-### 3. cinema + regional trailers mount
-
-2 problem(s)
-
-- /cinema (cinema page trailer): no YouTube iframe after pressing play (iframes seen: 0)
-- /regional (regional page trailer): no YouTube iframe after pressing play (iframes seen: 0)
-
-### 4. homepage renders the 4 sections in order
-
-2 problem(s)
-
-- missing section(s): Cinema, Upcoming Local Events, International / GCC Events
-- "Upcoming Local Events" heading not found
-
-### 6. event card links resolve
-
-1 broken
-
-- no event links found on /events
-
-### 8. homepage mobile LCP
-
-not measured
-
-### 9. sitemap + robots valid and current
-
-0 urls · lastmod n/a
-
-- sitemap fetch failed: Failed to parse URL from reports/site-health-2026-12-04.md/sitemap.xml
-- robots fetch failed: Failed to parse URL from reports/site-health-2026-12-04.md/robots.txt
-
-### 14. header navigation at tablet widths
-
-the audit did not report a result
-
-### 15. Surprise Me resolves on every surface
-
-the audit did not report a result
+- /cinema → ERR https://image.tmdb.org/t/p/w500/xBw8gSPWZLYP9T58f1S9uLnjE6o.jpg (fetch failed)
+- /cinema → ERR https://image.tmdb.org/t/p/w500/3yG1gcbTUFueYZh5NE0ReLRAe6U.jpg (fetch failed)
+- /cinema → ERR https://image.tmdb.org/t/p/w500/5JykVg5yWm5QiFyeEBq3diDmI5.jpg (fetch failed)
 

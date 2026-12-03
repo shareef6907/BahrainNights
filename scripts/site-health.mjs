@@ -105,7 +105,9 @@ async function launchBrowser() {
 function runAudit(scriptPath) {
   const res = spawnSync('node', [scriptPath, BASE], {
     encoding: 'utf8',
-    cwd: new URL('.', import.meta.url).pathname,
+    // The REPO ROOT, not this file's directory: the audit scripts are
+    // addressed as scripts/audit/<name>.mjs from the root.
+    cwd: new URL('..', import.meta.url).pathname,
     timeout: 10 * 60 * 1000,
   });
   const out = `${res.stdout || ''}${res.stderr || ''}`;
@@ -132,7 +134,7 @@ function runAudit(scriptPath) {
 async function checkHeaderNavigation() {
   const r = runAudit('scripts/audit/header-nav-matrix.mjs');
   if (!r.total) {
-    record('14. header navigation at tablet widths', false, 'the audit did not report a result');
+    record('14. header navigation at tablet widths', false, 'the audit did not report a result', r.failures);
     return;
   }
   record(
@@ -146,7 +148,7 @@ async function checkHeaderNavigation() {
 async function checkSurpriseMe() {
   const r = runAudit('scripts/audit/surprise-me-audit.mjs');
   if (!r.total) {
-    record('15. Surprise Me resolves on every surface', false, 'the audit did not report a result');
+    record('15. Surprise Me resolves on every surface', false, 'the audit did not report a result', r.failures);
     return;
   }
   record(
