@@ -10,6 +10,12 @@
  *   6. every event card link resolves to a real page
  *   7. mobile 390px: no horizontal scroll, no overlapping text, no broken grid
  *   8. homepage mobile LCP, reported as a number
+ *  14. the header navigation at every tablet width: every nav item present
+ *      and visible, no header clipping, every dropdown opens on tap and
+ *      scrolls internally  (runs scripts/audit/header-nav-matrix.mjs)
+ *  15. Surprise Me resolves on Events, Places and Attractions, is
+ *      Bahrain-only by default, and the Places country parameter
+ *      round-trips through the URL  (runs scripts/audit/surprise-me-audit.mjs)
  *   9. sitemap + robots.txt valid and current
  *
  * Run:  node scripts/site-health.mjs [baseUrl] [--report path]
@@ -20,6 +26,7 @@
  * useful; the daily duty uses production.
  */
 import { chromium } from 'playwright';
+import { spawnSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
 
@@ -75,6 +82,62 @@ async function launchBrowser() {
 }
 
 // ── 1. sitemap routes ──────────────────────────────────────────────────────
+/**
+ * RUN AN AUDIT SCRIPT AS A CHECK.
+ *
+ * The audit scripts are the instruments that were built and proven for
+ * these behaviours — header-nav-matrix.mjs for the header, and
+ * surprise-me-audit.mjs for the picker and the country filter. Re-running
+ * them here keeps ONE implementation of each assertion instead of two
+ * that can drift apart.
+ */
+function runAudit(scriptPath) {
+  const res = spawnSync('node', [scriptPath, BASE], {
+    encoding: 'utf8',
+    cwd: __dirname,
+    timeout: 10 * 60 * 1000,
+  });
+  const out = `${res.stdout || ''}${res.stderr || ''}`;
+  const m = out.match(/(\d+)\/(\d+) checks passed/);
+  const passed = m ? Number(m[1]) : 0;
+  const total = m ? Number(m[2]) : 0;
+  const failures = out
+    .split('\n')
+    .filter((l) => l.trim().startsWith('FAIL') || /\bFAIL\b/.test(l))
+    .map((l) => l.trim())
+    .filter((l) => !l.includes('checks passed'))
+    .slice(0, 25);
+  return { passed, total, failures, output: out, timedOut: res.status === null };
+}
+
+async function checkHeaderNavigation() {
+  const r = runAudit('scripts/audit/header-nav-matrix.mjs');
+  if (!r.total) {
+    record('14. header navigation at tablet widths', false, 'the audit did not report a result');
+    return;
+  }
+  record(
+    '14. header navigation at tablet widths',
+    r.passed === r.total,
+    `${r.passed}/${r.total} checks — every nav item present and visible, no header clipping, every dropdown opens on tap and scrolls internally`,
+    r.failures
+  );
+}
+
+async function checkSurpriseMe() {
+  const r = runAudit('scripts/audit/surprise-me-audit.mjs');
+  if (!r.total) {
+    record('15. Surprise Me resolves on every surface', false, 'the audit did not report a result');
+    return;
+  }
+  record(
+    '15. Surprise Me resolves on every surface',
+    r.passed === r.total,
+    `${r.passed}/${r.total} checks — a resolvable URL on Events, Places and Attractions; Bahrain-only by default; the country parameter round-trips`,
+    r.failures
+  );
+}
+
 async function checkSitemapRoutes() {
   const nonOk = [];
   let urls = [];
@@ -874,6 +937,8 @@ try {
   await checkNoDuplicates();
   await checkNoBlankImages();
   await checkCountersAgree();
+  await checkHeaderNavigation();
+  await checkSurpriseMe();
 } finally {
   await browser.close().catch(() => {});
 }
