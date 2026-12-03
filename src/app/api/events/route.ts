@@ -153,6 +153,16 @@ export async function GET(request: NextRequest) {
         date: formatDate(eventDateRaw),
         rawDate: normalizeToISODate(eventDateRaw), // ISO format for filtering
         time: (event.time || event.start_time || '').toLowerCase().includes('tba') ? '' : (event.time || event.start_time || ''),
+        // The audit trail: the source's OWN time text, verbatim, plus the
+        // parsed values beside it. A stored time with an empty
+        // `raw_time_text` is a fabricated time — and the site-health check
+        // asserts exactly that.
+        raw_time_text: event.raw_time_text ?? null,
+        raw_date_text: event.raw_date_text ?? null,
+        start_time: event.start_time ?? null,
+        end_time: event.end_time ?? null,
+        source_name: event.source_name ?? null,
+        start_date: event.start_date ?? null,
         price: formatPrice(event.price, event.booking_method),
         isFree: !event.price || event.price === 'Free' || event.price.toLowerCase() === 'free',
         isFeatured: event.is_featured || false,

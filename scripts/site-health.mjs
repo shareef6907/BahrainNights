@@ -554,8 +554,21 @@ async function checkNoInventedTimes() {
     const end = (r.end_time ?? '').trim();
     const title = r.title || '';
     const date = r.start_date || r.date || '';
+    /*
+     * THE RAW-TIME AUDIT TRAIL IS SOURCE-SPECIFIC.
+     *
+     * `raw_time_text` is the source's OWN time string, verbatim. Only the
+     * Bahrain Calendar scraper writes it — the other sources (Platinumlist
+     * and friends) predate the audit trail and do not maintain it. So the
+     * "no source text means no time" rule applies only where the audit
+     * trail exists, and the other rules apply everywhere.
+     *
+     * Without this scoping the check would flag every Platinumlist event
+     * for a missing audit column that source never promised to write.
+     */
+    const hasAuditTrail = r.source_name === 'bahrain_calendar';
 
-    if (!raw && (start || end)) {
+    if (hasAuditTrail && !raw && (start || end)) {
       problems.push(
         `${title} (${date}): no source time (raw_time_text empty) but a time is stored (${start || 'null'}/${end || 'null'})`
       );
@@ -641,7 +654,7 @@ async function checkNoDuplicates() {
   for (const r of rows) {
     const date = (r.start_date || r.date || '').slice(0, 10);
     if (!date) continue;
-    const key = `${date}|${normaliseTitleLoose(r.venue_name || '')}`;
+    const key = `${date}|${normaliseTitleLoose(r.venue || r.venue_name || '')}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(r);
   }
@@ -654,7 +667,7 @@ async function checkNoDuplicates() {
         if (sim >= 0.7) {
           pairs++;
           problems.push(
-            `"${group[i].title}" and "${group[j].title}" share ${group[i].start_date || group[i].date} (title similarity ${sim.toFixed(2)}, venue "${group[i].venue_name || '—'}")`
+            `"${group[i].title}" and "${group[j].title}" share ${group[i].start_date || group[i].date} (title similarity ${sim.toFixed(2)}, venue "${group[i].venue || group[i].venue_name || '—'}")`
           );
         }
       }
