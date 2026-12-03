@@ -1,9 +1,14 @@
 # PROGRESS — Dec 3 Job (Homepage Rebuild / Poster Fix / Protected Code / Site Health / Bahrain Calendar)
 
+**OWNER: Premiera agent, from 3 Dec 2026. Nova stands down on BahrainNights homepage,
+cinema poster, site-health and Bahrain Calendar work until this file says COMPLETE.**
+
 **Worktree:** `/Users/shareefali/bn-dec03`
-**Branch:** `nova/dec03-homepage-rebuild`
+**Branch:** `nova/dec03-homepage-rebuild` (ADOPTED from Nova — same branch, same PR #133. No parallel branch created.)
 **Base:** `origin/main` @ `cb5f1e4`
 **Started:** 2026-12-03 08:33 BHR
+**Premiera takeover:** 2026-12-03, resuming at Phase 4 (Phases 1-3 were complete when Nova's
+context overflowed; her uncommitted Phase 4 work was reviewed and adopted, not rewritten).
 
 > Resume rule: on restart, read this file and continue from the last completed phase.
 > Do NOT restart from Phase 1.
