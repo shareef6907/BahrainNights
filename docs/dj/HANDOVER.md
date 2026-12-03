@@ -377,10 +377,12 @@ is the dataset that matters most for the gate.** It is unpacked at
 `/Users/cheypunova/dj-datasets/beat_this_candombe/candombe.npz`.
 
 **The ballroom archive was still downloading when the project was
-paused.** Check with:
+paused** (it reached 3.75 GB of 4.78 GB). The download job was left
+running, so it may well have finished since. Check with:
 
 ```
 ls -la ~/dj-datasets/beat_this_*.part
+cat ~/dj-datasets/beat_this_CHECKSUMS.txt
 ```
 
 and then:
@@ -405,7 +407,7 @@ growing). That is a PERMANENT location** — it is under the home
 directory, not a temp directory, so nothing will clean it up.
 
 ```
-/Users/cheypunova/dj-datasets/
+/Users/cheypunova/dj-datasets/            15 GB and growing
   giantsteps_audio/audio/            822 MB   600 two-minute excerpts
                                       md5 8ec9ade888d5a88ce435d7fda031929b
   beatport_edm_audio/audio/          2.0 GB   1486 two-minute excerpts
@@ -416,9 +418,15 @@ directory, not a temp directory, so nothing will clean it up.
                                      77 MB   2 tracks, audio + annotations
   beat_this_annotations/             31 MB   the downbeat truth for 16 datasets
                                       md5 a11e22e5f9aec7b14d8dd92b6251117c
+  beat_this_gtzan.zip               293 MB   999 tracks, mel spectrograms
+                                      md5 39a7dfe6a6b0a5279a94d770506db879
+  beat_this_candombe.zip           2.0 GB   35 tracks, mel spectrograms
+                                      md5 6c30e2114f358e543a7decf955b28c0c
+  beat_this_annotations/            31 MB   the downbeat truth for 16 datasets
+                                      md5 a11e22e5f9aec7b14d8dd92b6251117c
   track_table.json                           the normalised table
   measure_results_final.json                  the 1,982 per-track records
-  CHECKSUMS.txt                               what was verified
+  beat_this_CHECKSUMS.txt                    what was verified
 ```
 
 **The worktree was moved out of `/tmp`** — it used to be at
