@@ -1,0 +1,15 @@
+name: trigger-probe
+on:
+  pull_request_target:
+    types: [opened]
+  pull_request:
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Say hello
+        run: echo "the probe ran"
