@@ -513,7 +513,7 @@ lines.push('');
 lines.push('| # | check | result | detail |');
 lines.push('|---|---|---|---|');
 results.forEach((r, i) => {
-  lines.push(`| ${i + 1} | ${r.name} | ${r.ok ? '✅ PASS' : '❌ FAIL'} | ${(r.detail || '').replace(/\|/g, '\\|')} |`);
+  lines.push(`| ${i + 1} | ${r.name.replace(/^\d+\.\s*/, '')} | ${r.ok ? '✅ PASS' : '❌ FAIL'} | ${(r.detail || '').replace(/\|/g, '\\|')} |`);
 });
 lines.push('');
 const failed = results.filter((r) => !r.ok);

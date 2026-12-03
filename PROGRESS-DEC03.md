@@ -184,6 +184,33 @@ At end of run: ask Shareef ONCE about admin-merge. No self-authorised bypass.
    typing (14 errors). Unrelated to this work; they predate the branch.
 5. **`PROTECTED-CODE.md` claimed `scripts/site-health.mjs` already existed.** It did not —
    the Phase 1 text was a forward reference to Phase 5. Corrected when Phase 5 lands.
+6. **The Phase 3 poster ingest guard had a hole, and the site-health check found it.**
+   `scripts/sync-cinema.ts` → `backfillPoster()` wrote `poster_url` with **no validation
+   at all**; the guard only existed on the main sync path. It also only ever checked rows
+   the sync was writing FRESH, so a poster that was live when it was stored and died later
+   stayed dead forever. Three rows were exactly this — "Jaheem Al3abereen", "Lelah Bazet
+   Khales" and "Om CH.1 Udhiram:the Blood Wood" (Cineco, created 19–30 Nov, before the
+   guard existed). Their posters now 404 on the cinema page.
+   **Fixed:** the guard now runs in `backfillPoster()` too, with the same three-way
+   behaviour (ok → write, network-error → keep the stored poster, rejected → write null);
+   and the three dead URLs were nulled, so they render as the branded placeholder.
+   `src/app/api/cron/sync-cinema/route.ts` (the TMDB route) also writes `poster_url`
+   unvalidated — it only ever writes TMDB's own CDN, so it is lower risk, but it is the
+   same shape of hole.
+7. **CI: `content-gate` and `hero-picture-gate` still die with `startup_failure` at 0s.**
+   Confirmed again on this push (runs 47099448610 / 47099446323). `Vercel` and
+   `Vercel Preview Comments` PASS. Per Section 0 rule 6 the workflows were not rewritten
+   and the gates were not rerun in a loop. **Shareef's call: admin-merge past branch
+   protection, or fix the GitHub-side runner.**
+8. **The homepage "International / GCC Events" section renders only when there are
+   international events.** `InternationalEventsSection` returns `null` when
+   `events.length === 0`, so the section disappears from the DOM entirely rather than
+   showing an empty state. Expected behaviour, but worth knowing: the homepage's fourth
+   section is conditional on data, not a fixed part of the layout.
+9. **The homepage check-4 failure on production is expected until PR #133 merges.**
+   Production still serves the pre-Phase-2 homepage, so "Explore by Category" is still
+   there and "Upcoming Local Events" is not yet. The check is correct; the site is just
+   not deployed yet.
 
 ---
 
