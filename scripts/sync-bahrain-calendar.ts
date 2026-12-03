@@ -52,6 +52,28 @@ const supabase = createClient(supabaseUrl, supabaseKey, {
 
 const dryRun = process.argv.includes('--dry-run');
 
+/*
+ * THE KILL SWITCH — 3 Dec 2026.
+ *
+ * The Bahrain Calendar rows went live with invented times, no posters and
+ * duplicates of Platinumlist events. They are hidden, and this switch stops
+ * the scraper from publishing anything more until the data is right.
+ *
+ * A manual run must not be able to publish either, so the CLI honours the
+ * same environment flag as the cron route. `--force` overrides it, and it is
+ * deliberately loud.
+ */
+const force = process.argv.includes('--force');
+const enabled = process.env.BAHRAIN_CALENDAR_ENABLED === '1';
+if (!enabled && !force) {
+  console.log(
+    'Bahrain Calendar scraper is PAUSED (BAHRAIN_CALENDAR_ENABLED is not "1").\n' +
+      'Nothing was scraped and nothing was published.\n' +
+      'To re-enable: BAHRAIN_CALENDAR_ENABLED=1, or pass --force for a one-off manual run.'
+  );
+  process.exit(0);
+}
+
 function buildDbRow(e: ScrapedEvent): Record<string, any> {
   const category = detectCategory(e.title, e.description || '');
   // `starts_at` and `end_at` are NOT NULL. `resolveEventTimes` is the repo's
