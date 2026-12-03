@@ -122,9 +122,14 @@ function buildDbRow(e: ScrapedEvent): Record<string, any> {
     raw_end_time_text: e.endTime,
     status: 'published',
     is_active: true,
-    // New rows are HIDDEN by default: they do not appear on the site until
-    // they have been reviewed and explicitly unhidden.
-    is_hidden: true,
+    // A NEW row is published visible. While the scraper was paused this
+    // was `true`, so nothing new could reach the site; it is `false` again
+    // now that Parts B, C and D pass and the scraper is being re-enabled.
+    //
+    // An EXISTING row's visibility is never written by a re-sync — the
+    // update path deliberately preserves `is_hidden`, so visibility changes
+    // only ever happen through an explicit hide/unhide operation.
+    is_hidden: false,
     is_featured: false,
     updated_at: new Date().toISOString(),
     last_scraped_at: new Date().toISOString(),

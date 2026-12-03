@@ -58,6 +58,10 @@
     {
       "path": "/api/cron/update-trailers",
       "schedule": "0 0 * * 0"
+    },
+    {
+      "path": "/api/cron/bahrain-calendar",
+      "schedule": "30 7 * * 0,4"
     }
   ]
 }
