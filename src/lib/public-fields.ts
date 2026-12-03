@@ -343,6 +343,20 @@ export const PUBLIC_EVENT_LISTING_FIELDS = [
   'booking_url',
   'affiliate_url',
   'source_url',
+  'source_name',
+  /*
+   * THE AUDIT TRAIL. These are what prove a stored value was EXTRACTED
+   * rather than invented: `raw_time_text` is the source's own time string,
+   * verbatim. A stored time with an empty `raw_time_text` is a fabrication.
+   *
+   * They are not personal data — a source's literal time text and a source
+   * name — and the site-health check needs them to assert that no event
+   * carries a time the source did not show.
+   */
+  'raw_time_text',
+  'raw_date_text',
+  'start_time',
+  'end_time',
 ] as const;
 
 export const PUBLIC_EVENT_LISTING_SELECT = PUBLIC_EVENT_LISTING_FIELDS.join(',');
