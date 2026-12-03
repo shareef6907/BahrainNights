@@ -96,7 +96,7 @@ export const en = {
     },
     sections: {
       featuredEvents: 'Featured Events',
-      upcomingEvents: 'Upcoming Events',
+      upcomingEvents: 'Upcoming Local Events',
       popularVenues: 'Popular Venues',
       nowShowing: 'New Movies & Trailers',
       topAttractions: 'Top Attractions',

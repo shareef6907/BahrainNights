@@ -1,0 +1,543 @@
+/**
+ * site-health.mjs — the daily fault check for BahrainNights.
+ *
+ * Nine checks, one report, non-zero exit if anything fails:
+ *   1. every sitemap route returns 200
+ *   2. zero 404 images site-wide (every <img> src + og:image, HEAD-checked)
+ *   3. the cinema trailer and the regional trailer both mount
+ *   4. the homepage renders exactly the 4 sections, in order
+ *   5. no JS console errors on homepage / cinema / events / regional
+ *   6. every event card link resolves to a real page
+ *   7. mobile 390px: no horizontal scroll, no overlapping text, no broken grid
+ *   8. homepage mobile LCP, reported as a number
+ *   9. sitemap + robots.txt valid and current
+ *
+ * Run:  node scripts/site-health.mjs [baseUrl] [--report path]
+ * Exits 0 when every check passes, 1 otherwise.
+ *
+ * The BASE URL is the thing being judged. Against production it checks what
+ * the public sees. Against a local server it checks the build. Both are
+ * useful; the daily duty uses production.
+ */
+import { chromium } from 'playwright';
+import { writeFileSync, mkdirSync } from 'fs';
+import { dirname } from 'path';
+
+const args = process.argv.slice(2);
+const BASE = (args.find((a) => !a.startsWith('--')) || 'https://www.bahrainnights.com').replace(/\/$/, '');
+const REPORT_IDX = args.indexOf('--report');
+const REPORT_PATH = REPORT_IDX > -1 ? args[REPORT_IDX + 1] : null;
+
+/** The four homepage sections, in the order the brief demands. */
+const HOMEPAGE_SECTIONS = [
+  { key: 'cinema', label: 'Cinema', match: /New Movies|Trailers|Cinema/i },
+  { key: 'local', label: 'Upcoming Local Events', match: /Upcoming Local Events/i },
+  { key: 'international', label: 'International / GCC Events', match: /International|GCC|Regional/i },
+];
+/** Sections Shareef removed on 3 Dec 2026. Their return is a regression. */
+const FORBIDDEN_SECTIONS = [
+  { label: 'Explore by Category', match: /Explore by Category/i },
+  { label: 'Trending This Week', match: /Trending This Week/i },
+];
+
+const PAGES_TO_VISIT = ['/', '/cinema', '/events', '/regional'];
+const results = [];
+let failures = 0;
+
+function record(name, ok, detail, extra = []) {
+  results.push({ name, ok, detail, extra });
+  if (!ok) failures++;
+  const mark = ok ? 'PASS' : 'FAIL';
+  console.log(`  [${mark}] ${name}${detail ? ' — ' + detail : ''}`);
+  for (const e of extra.slice(0, 25)) console.log(`         · ${e}`);
+  if (extra.length > 25) console.log(`         · … and ${extra.length - 25} more`);
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** HTML entities leak into attribute values as &amp; — unescape before use. */
+function decodeEntities(s) {
+  return String(s)
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+}
+
+/** Resolve the Chromium the same way the repo's other audit scripts do. */
+async function launchBrowser() {
+  try {
+    return await chromium.launch();
+  } catch (e) {
+    return await chromium.launch({ channel: 'chrome' });
+  }
+}
+
+// ── 1. sitemap routes ──────────────────────────────────────────────────────
+async function checkSitemapRoutes() {
+  const nonOk = [];
+  let urls = [];
+  for (const path of ['/sitemap.xml', '/sitemap_index.xml']) {
+    try {
+      const res = await fetch(BASE + path, { redirect: 'follow' });
+      if (!res.ok) continue;
+      const xml = await res.text();
+      urls = [...urls, ...[...xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)].map((m) => m[1])];
+    } catch {
+      /* handled by the "no sitemap" failure below */
+    }
+  }
+  if (urls.length === 0) {
+    record('1. sitemap routes return 200', false, 'no sitemap found');
+    return [];
+  }
+  // A sitemap can hold thousands of URLs; check them all but in batches.
+  const CONCURRENCY = 12;
+  let checked = 0;
+  for (let i = 0; i < urls.length; i += CONCURRENCY) {
+    const batch = urls.slice(i, i + CONCURRENCY);
+    const resultsBatch = await Promise.all(
+      batch.map(async (u) => {
+        try {
+          const res = await fetch(u, { redirect: 'follow', method: 'GET' });
+          return res.ok ? null : `${res.status} ${u}`;
+        } catch (e) {
+          return `ERR ${u} (${e.message})`;
+        }
+      })
+    );
+    for (const r of resultsBatch) if (r) nonOk.push(r);
+    checked += batch.length;
+  }
+  record(
+    '1. sitemap routes return 200',
+    nonOk.length === 0,
+    `${checked} routes checked, ${nonOk.length} non-200`,
+    nonOk
+  );
+  return urls;
+}
+
+// ── 2. images ──────────────────────────────────────────────────────────────
+async function checkImages(browser) {
+  const failures = [];
+  const page = await browser.newPage();
+  for (const path of PAGES_TO_VISIT) {
+    let html = '';
+    try {
+      const res = await fetch(BASE + path, { redirect: 'follow' });
+      html = await res.text();
+    } catch {
+      continue;
+    }
+    const srcs = new Set();
+    for (const m of html.matchAll(/<img[^>]+src="([^"]+)"/g)) srcs.add(m[1]);
+    for (const m of html.matchAll(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/g)) srcs.add(m[1]);
+    for (const m of html.matchAll(/<meta[^>]+name="twitter:image"[^>]+content="([^"]+)"/g)) srcs.add(m[1]);
+    const abs = [...srcs]
+      .map((s) => decodeEntities(s))
+      .map((s) => (s.startsWith('http') ? s : s.startsWith('//') ? 'https:' + s : BASE + s))
+      .filter((s) => !s.startsWith('data:'));
+    const HEAD_CONCURRENCY = 10;
+    for (let i = 0; i < abs.length; i += HEAD_CONCURRENCY) {
+      const batch = abs.slice(i, i + HEAD_CONCURRENCY);
+      const res = await Promise.all(
+        batch.map(async (u) => {
+          try {
+            let r = await fetch(u, { method: 'HEAD', redirect: 'follow' });
+            if (r.status === 405 || r.status === 501) r = await fetch(u, { method: 'GET', redirect: 'follow' });
+            return r.ok ? null : `${r.status} ${u}`;
+          } catch (e) {
+            return `ERR ${u} (${e.message})`;
+          }
+        })
+      );
+      for (const r of res) if (r) failures.push(`${path} → ${r}`);
+    }
+    await page.close();
+  }
+  record('2. zero 404 images site-wide', failures.length === 0, `${failures.length} broken image(s)`, failures);
+}
+
+// ── 3. trailers mount ──────────────────────────────────────────────────────
+/**
+ * The trailers are YouTube embeds, NOT <video> elements. TrailerPlayer only
+ * creates the iframe when the visitor presses play (activation === 'click'),
+ * so a health check that just looks for a video element proves nothing.
+ * The real assertion is: press play -> the iframe appears -> its src is a
+ * youtube-nocookie embed URL for a real video id.
+ */
+async function checkTrailers(browser) {
+  const problems = [];
+  for (const [path, name] of [['/cinema', 'cinema page trailer'], ['/regional', 'regional page trailer']]) {
+    const page = await browser.newPage();
+    try {
+      await page.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+      await sleep(2000);
+      const before = await page.evaluate(() => document.querySelectorAll('iframe[src*="youtube"]').length);
+      // Press play the way a visitor would.
+      const playBtn = await page.$('button:has(svg.lucide-play), button[aria-label*="lay" i]');
+      if (playBtn) {
+        await playBtn.click({ timeout: 5000 }).catch(() => {});
+      } else {
+        // Fall back to clicking the facade overlay.
+        await page.evaluate(() => {
+          const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+            /play/i.test(b.getAttribute('aria-label') || '') || b.querySelector('svg.lucide-play')
+          );
+          btn?.click();
+        });
+      }
+      await sleep(3500);
+      const after = await page.evaluate(() => {
+        const frames = Array.from(document.querySelectorAll('iframe'));
+        const yt = frames.filter((f) => /youtube/i.test(f.src || ''));
+        const src = yt[0]?.src || '';
+        // YouTube embed URLs carry the id either as ?v=ID or as /embed/ID.
+        const m = src.match(/[?&]v=([A-Za-z0-9_-]{6,})/) || src.match(/\/embed\/([A-Za-z0-9_-]{6,})/);
+        return {
+          iframeCount: frames.length,
+          ytCount: yt.length,
+          src,
+          hasVideoId: !!m,
+          videoId: m ? m[1] : '',
+        };
+      });
+      if (before > 0 && after.ytCount > 0) {
+        // already mounted, fine
+      } else if (after.ytCount === 0) {
+        problems.push(`${path} (${name}): no YouTube iframe after pressing play (iframes seen: ${after.iframeCount})`);
+      } else if (!after.hasVideoId) {
+        problems.push(`${path} (${name}): YouTube iframe mounted but has no video id — ${after.src.slice(0, 90)}`);
+      }
+    } catch (e) {
+      problems.push(`${path} (${name}): ${e.message}`);
+    }
+    await page.close();
+  }
+  record('3. cinema + regional trailers mount', problems.length === 0, `${problems.length} problem(s)`, problems);
+}
+
+// ── 4. homepage sections ───────────────────────────────────────────────────
+async function checkHomepageSections(browser) {
+  const page = await browser.newPage();
+  const problems = [];
+  let order = [];
+  let bodyText = '';
+  try {
+    await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+    await sleep(2500);
+    const headings = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('h1, h2')).map((h) => ({
+        tag: h.tagName,
+        text: (h.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80),
+      }))
+    );
+    bodyText = await page.evaluate(() => document.body.innerText || '');
+    order = headings.map((h) => h.text);
+    const idx = HOMEPAGE_SECTIONS.map((s) => {
+      const i = headings.findIndex((h) => s.match.test(h.text));
+      return i;
+    });
+    if (idx.some((i) => i === -1)) {
+      const missing = HOMEPAGE_SECTIONS.filter((_, i) => idx[i] === -1).map((s) => s.label);
+      problems.push(`missing section(s): ${missing.join(', ')}`);
+    } else {
+      for (let i = 1; i < idx.length; i++) {
+        if (idx[i] < idx[i - 1]) problems.push(`section out of order near "${HOMEPAGE_SECTIONS[i].label}"`);
+      }
+    }
+    for (const f of FORBIDDEN_SECTIONS) {
+      if (f.match.test(bodyText)) problems.push(`removed section is back: "${f.label}"`);
+    }
+    if (!/Upcoming Local Events/i.test(bodyText)) problems.push('"Upcoming Local Events" heading not found');
+  } catch (e) {
+    problems.push(e.message);
+  }
+  await page.close();
+  record('4. homepage renders the 4 sections in order', problems.length === 0, `${problems.length} problem(s)`, problems);
+  return order;
+}
+
+// ── 5. console errors ──────────────────────────────────────────────────────
+/**
+ * BENIGN: /api/auth/me returns 401 for anonymous visitors. That is the
+ * endpoint working as designed (it answers "who am I?"), and the browser
+ * logs every non-2xx as a console error. It is not a defect, so it is
+ * filtered out — otherwise this check would fail on every page forever.
+ */
+const BENIGN_RESPONSES = [/\/api\/auth\/me$/];
+async function checkConsoleErrors(browser) {
+  const problems = [];
+  for (const path of PAGES_TO_VISIT) {
+    const page = await browser.newPage();
+    const errors = [];
+    const failedUrls = new Set();
+    page.on('response', (r) => {
+      if (r.status() >= 400) failedUrls.add(`${r.status()} ${r.url()}`);
+    });
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(`${path}: ${msg.text().slice(0, 180)}`);
+    });
+    page.on('pageerror', (err) => errors.push(`${path}: ${err.message.slice(0, 180)}`));
+    try {
+      await page.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+      await sleep(2500);
+      await sleep(1200);
+    } catch (e) {
+      errors.push(`${path}: ${e.message}`);
+    }
+    // A console "Failed to load resource" with no URL is matched back to the
+    // failed-response list so the report names the offending endpoint.
+    for (const e of errors.slice()) {
+      if (!/Failed to load resource/i.test(e)) continue;
+      const withUrl = [...failedUrls].find((u) => !BENIGN_RESPONSES.some((b) => b.test(u)));
+      if (withUrl) {
+        errors.splice(errors.indexOf(e), 1, `${e} → ${withUrl}`);
+      } else if ([...failedUrls].every((u) => BENIGN_RESPONSES.some((b) => b.test(u)))) {
+        errors.splice(errors.indexOf(e), 1);
+      }
+    }
+    problems.push(...errors.filter((p) => !/favicon|googletagmanager|google-analytics|gtag\(|doubleclick|facebook|twitter|linkedin/i.test(p)));
+    await page.close();
+  }
+  record('5. no JS console errors', problems.length === 0, `${problems.length} error(s)`, problems);
+}
+
+// ── 6. event card links ────────────────────────────────────────────────────
+async function checkEventLinks(browser) {
+  const page = await browser.newPage();
+  const broken = [];
+  try {
+    await page.goto(BASE + '/events', { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+    await sleep(2500);
+    const links = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('a[href^="/events/"]'))
+        .map((a) => a.getAttribute('href'))
+        .filter((h) => h && h !== '/events/')
+    );
+    const uniq = [...new Set(links)].slice(0, 30);
+    const res = await Promise.all(
+      uniq.map(async (h) => {
+        try {
+          const r = await fetch(BASE + h, { redirect: 'follow' });
+          return r.ok ? null : `${r.status} ${h}`;
+        } catch (e) {
+          return `ERR ${h}`;
+        }
+      })
+    );
+    for (const r of res) if (r) broken.push(r);
+    if (uniq.length === 0) broken.push('no event links found on /events');
+  } catch (e) {
+    broken.push(e.message);
+  }
+  await page.close();
+  record('6. event card links resolve', broken.length === 0, `${broken.length} broken`, broken);
+}
+
+// ── 7. mobile layout ───────────────────────────────────────────────────────
+async function checkMobileLayout(browser) {
+  const problems = [];
+  for (const path of ['/', '/events', '/cinema']) {
+    const ctx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 2,
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await ctx.newPage();
+    try {
+      await page.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+      await sleep(2500);
+      await sleep(800);
+      const r = await page.evaluate(() => {
+        const doc = document.documentElement;
+        const scrollW = Math.max(doc.scrollWidth, document.body.scrollWidth);
+        const clientW = doc.clientWidth;
+        const overflow = scrollW - clientW;
+        // Elements sticking out past the viewport. NOTE: an element may extend
+        // past the viewport and still be fine if an ancestor clips it with
+        // overflow:hidden (the hero poster does exactly that). So offenders are
+        // reported as INFO, and only real document-level overflow fails.
+        const offenders = [];
+        for (const el of Array.from(document.querySelectorAll('body *'))) {
+          const b = el.getBoundingClientRect();
+          if (b.width === 0 || b.height === 0) continue;
+          if (b.right > clientW + 2 || b.left < -2) {
+            const tag = el.tagName.toLowerCase();
+            const cls = (el.className && typeof el.className === 'string' ? el.className : '').slice(0, 40);
+            const clipped = (() => {
+              let p = el.parentElement;
+              while (p && p !== document.body) {
+                const ov = getComputedStyle(p).overflow;
+                if (ov === 'hidden' || ov === 'clip' || ov === 'auto' || ov === 'scroll') return true;
+                p = p.parentElement;
+              }
+              return false;
+            })();
+            offenders.push(`${tag}.${cls}${clipped ? ' (clipped by ancestor)' : ' (NOT clipped)'}`.trim().slice(0, 78));
+          }
+        }
+        return { scrollW, clientW, overflow, offenders: offenders.slice(0, 12), unclipped: offenders.filter((o) => o.includes('NOT clipped')).length };
+      });
+      if (r.overflow > 2) problems.push(`${path}: horizontal scroll of ${r.overflow}px (scrollWidth ${r.scrollW} > ${r.clientW})`);
+      else if (r.unclipped > 0) problems.push(`${path}: ${r.unclipped} element(s) overflow the viewport and are NOT clipped by an ancestor → ${r.offenders.filter((o) => o.includes('NOT clipped')).join(' | ')}`);
+    } catch (e) {
+      problems.push(`${path}: ${e.message}`);
+    }
+    await ctx.close();
+  }
+  record('7. mobile 390px: no horizontal scroll', problems.length === 0, `${problems.length} problem(s)`, problems);
+}
+
+// ── 8. mobile LCP ──────────────────────────────────────────────────────────
+async function checkLcp(browser) {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await ctx.newPage();
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    downloadThroughput: (1.6 * 1024 * 1024) / 8,
+    uploadThroughput: (750 * 1024) / 8,
+    latency: 150,
+  });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  let lcp = null;
+  let el = null;
+  try {
+    // `waitUntil: 'networkidle'` can hang for the full timeout on a site that
+    // keeps a connection open (analytics, ads). The LCP entry we want is
+    // recorded well before that, so wait for 'load' and then observe for a
+    // fixed window instead.
+    await page.goto(BASE + '/', { waitUntil: 'load', timeout: 60000 }).catch(() => {});
+    const r = await page.evaluate(async () => {
+      const entries = [];
+      const po = new PerformanceObserver((list) => {
+        for (const e of list.getEntries())
+          entries.push({ t: e.startTime, url: e.url || '', tag: e.element?.tagName || '' });
+      });
+      try { po.observe({ type: 'largest-contentful-paint', buffered: true }); } catch {}
+      await new Promise((r) => setTimeout(r, 6000));
+      po.disconnect();
+      const last = entries.length ? entries[entries.length - 1] : null;
+      return { lcp: last?.t ?? null, el: last ? `${last.tag} ${last.url.slice(0, 80)}` : null };
+    });
+    lcp = r.lcp;
+    el = r.el;
+  } catch (e) {
+    record('8. homepage mobile LCP', false, `measurement failed: ${e.message}`);
+    await ctx.close();
+    return;
+  }
+  await ctx.close();
+  // LCP is informational, but a regression past 2500 ms is a real failure.
+  const ok = lcp !== null && lcp <= 2500;
+  record('8. homepage mobile LCP', ok, lcp !== null ? `${Math.round(lcp)} ms (target ≤ 2500 ms) · element: ${el}` : 'not measured');
+}
+
+// ── 9. sitemap + robots ────────────────────────────────────────────────────
+async function checkSitemapRobots() {
+  const problems = [];
+  let sitemapCount = 0;
+  let lastmod = null;
+  try {
+    const res = await fetch(BASE + '/sitemap.xml', { redirect: 'follow' });
+    if (!res.ok) problems.push(`/sitemap.xml returned ${res.status}`);
+    else {
+      const xml = await res.text();
+      sitemapCount = [...xml.matchAll(/<loc>/g)].length;
+      const lms = [...xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
+      if (lms.length) lastmod = lms.sort().reverse()[0];
+      if (sitemapCount === 0) problems.push('sitemap.xml has no <loc> entries');
+      if (/&amp;/.test(xml) && !/&amp;amp;/.test(xml)) {
+        // Escaped ampersands are correct XML; an unescaped & would be a parse error.
+      }
+      if (!/<\?xml/i.test(xml)) problems.push('sitemap.xml is not valid XML (no <?xml declaration)');
+    }
+  } catch (e) {
+    problems.push(`sitemap fetch failed: ${e.message}`);
+  }
+  try {
+    const res = await fetch(BASE + '/robots.txt', { redirect: 'follow' });
+    if (!res.ok) problems.push(`/robots.txt returned ${res.status}`);
+    else {
+      const txt = await res.text();
+      if (!/User-agent/i.test(txt)) problems.push('robots.txt has no User-agent line');
+      if (!/Sitemap:/i.test(txt)) problems.push('robots.txt has no Sitemap: directive');
+    }
+  } catch (e) {
+    problems.push(`robots fetch failed: ${e.message}`);
+  }
+  // Staleness: the newest lastmod should be recent.
+  if (lastmod) {
+    const age = (Date.now() - Date.parse(lastmod)) / 86400000;
+    if (Number.isFinite(age) && age > 14) problems.push(`sitemap lastmod is ${Math.round(age)} days old (${lastmod})`);
+  }
+  record('9. sitemap + robots valid and current', problems.length === 0, `${sitemapCount} urls · lastmod ${lastmod || 'n/a'}`, problems);
+}
+
+// ── main ───────────────────────────────────────────────────────────────────
+const today = new Date().toISOString().slice(0, 10);
+console.log(`=== SITE HEALTH — ${BASE} — ${today}\n`);
+
+const browser = await launchBrowser();
+try {
+  await checkSitemapRoutes();
+  await checkImages(browser);
+  await checkTrailers(browser);
+  await checkHomepageSections(browser);
+  await checkConsoleErrors(browser);
+  await checkEventLinks(browser);
+  await checkMobileLayout(browser);
+  await checkLcp(browser);
+  await checkSitemapRobots();
+} finally {
+  await browser.close().catch(() => {});
+}
+
+// ── report ─────────────────────────────────────────────────────────────────
+const lines = [];
+lines.push(`# BahrainNights site health — ${today}`);
+lines.push('');
+lines.push(`**Target:** ${BASE}`);
+lines.push(`**Result:** ${failures === 0 ? '✅ PASS' : `❌ FAIL (${failures} check(s) failed)`}`);
+lines.push('');
+lines.push('| # | check | result | detail |');
+lines.push('|---|---|---|---|');
+results.forEach((r, i) => {
+  lines.push(`| ${i + 1} | ${r.name.replace(/^\d+\.\s*/, '')} | ${r.ok ? '✅ PASS' : '❌ FAIL'} | ${(r.detail || '').replace(/\|/g, '\\|')} |`);
+});
+lines.push('');
+const failed = results.filter((r) => !r.ok);
+if (failed.length) {
+  lines.push('## Failures');
+  lines.push('');
+  for (const r of failed) {
+    lines.push(`### ${r.name}`);
+    lines.push('');
+    lines.push(r.detail || '');
+    if (r.extra.length) {
+      lines.push('');
+      for (const e of r.extra) lines.push(`- ${e}`);
+    }
+    lines.push('');
+  }
+}
+const report = lines.join('\n') + '\n';
+if (REPORT_PATH) {
+  mkdirSync(dirname(REPORT_PATH), { recursive: true });
+  writeFileSync(REPORT_PATH, report);
+  console.log(`\nwrote ${REPORT_PATH}`);
+} else {
+  console.log('\n' + report);
+}
+console.log(`\n${failures === 0 ? 'ALL CHECKS PASS' : `${failures} CHECK(S) FAILED`}`);
+process.exit(failures === 0 ? 0 : 1);

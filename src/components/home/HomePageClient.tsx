@@ -9,6 +9,7 @@ import Image from 'next/image';
 import { MapPin, Clock, Star, ChevronRight, ChevronDown, Menu, X, Play, Building2, LogIn } from 'lucide-react';
 import { hasPlayableTrailer } from '@/lib/cinema/trailer';
 import { displayTitleFor, isUsableImage } from '@/lib/cinema/film-identity';
+import PosterImage from '@/components/cinema/PosterImage';
 import GlobalSearch from '@/components/search/GlobalSearch';
 import { useTranslation } from '@/lib/i18n/TranslationContext';
 import type { InternationalCountrySummary } from '@/lib/international-events';
@@ -18,11 +19,6 @@ import HeroVideo from '@/components/home/HeroVideo';
 import Deferred from '@/components/common/Deferred';
 
 // Lazy load below-fold components for faster initial load
-const AdBanner = dynamic(() => import('@/components/ads/AdBanner'), {
-  loading: () => <div className="h-[280px] md:h-[500px] bg-slate-800/50 rounded-2xl animate-pulse" />,
-  ssr: false,
-});
-
 const SponsorsSection = dynamic(
   () => import('@/components/sponsors').then(mod => ({ default: mod.SponsorsSection })),
   { loading: () => null, ssr: false }
@@ -46,7 +42,6 @@ const TrailerModal = dynamic(() => import('@/components/cinema/TrailerModal'), {
 
 const InternationalEventsSection = dynamic(() => import('@/components/home/InternationalEventsSection'), {
   loading: () => <div className="h-[400px] bg-slate-800/50 rounded-2xl animate-pulse" />,
-  ssr: false,
 });
 
 // Lazy load event modal - only loaded when user clicks on today's event
@@ -55,22 +50,9 @@ const EventModal = dynamic(() => import('@/components/events/EventModal'), {
   ssr: false,
 });
 
-// Ad Banner - lazy loaded
-
-// NEW UNIQUE FEATURES - Lazy load for performance
-const HappeningNow = dynamic(() => import('@/components/home/HappeningNow'), {
-  loading: () => null,
-  ssr: false,
-});
-
+// SurpriseMe - lazy loaded
 const SurpriseMe = dynamic(() => import('@/components/home/SurpriseMe'), {
   loading: () => null,
-  ssr: false,
-});
-
-// Trending Section - lazy loaded
-const TrendingSection = dynamic(() => import('@/components/home/TrendingSection'), {
-  loading: () => <div className="h-[400px] bg-slate-800/50 rounded-2xl animate-pulse" />,
   ssr: false,
 });
 
@@ -82,26 +64,14 @@ const NewsletterPopup = dynamic(
 
 // NEW FEATURE COMPONENTS - Feb 2025
 // WeatherWidget removed for performance - nobody comes to BahrainNights for weather
-
-// Tonight Quick View - Shows what's happening tonight with filters
-const TonightQuickView = dynamic(() => import('@/components/home/TonightQuickView'), {
-  loading: () => <div className="h-[300px] bg-slate-800/50 rounded-2xl animate-pulse" />,
-  ssr: false,
-});
-
-// Category Showcase - Beautiful animated category cards
-const CategoryShowcase = dynamic(() => import('@/components/home/CategoryShowcase'), {
-  loading: () => <div className="h-[400px] bg-slate-800/50 rounded-2xl animate-pulse" />,
-  ssr: false,
-});
-
-const FavoritesBar = dynamic(() => import('@/components/home/FavoritesBar'), {
-  loading: () => null,
-  ssr: false,
-});
+//
+// Removed 3 Dec 2026 by Shareef's decision (see PROTECTED-CODE.md):
+//   "Explore by Category" (CategoryShowcase), "Trending This Week" (TrendingSection),
+//   "Happening Now" (HappeningNow), "Tonight Quick View" (TonightQuickView),
+//   "Your Favorites" bar (FavoritesBar) and the homepage ad slider.
+//   Do not reinstate them during SEO or engagement work.
 
 // Import types for new features
-import type { HappeningNowEvent } from '@/components/home/HappeningNow';
 import type { SurpriseOption } from '@/components/home/SurpriseMe';
 
 // Animation variants removed - using CSS animations for performance
@@ -176,28 +146,6 @@ function convertTodayEventToEventData(event: TodayEvent): EventData {
     category: event.category,
     start_date: event.date,
     start_time: event.time?.includes(':') ? event.time : null,
-    affiliate_url: affiliateUrl,
-  };
-}
-
-// Helper to convert HappeningNowEvent to EventData format for modal
-function convertHappeningNowEventToEventData(event: HappeningNowEvent): EventData {
-  // Use affiliate_url if available, fallback to booking_url, then source_url, then event page
-  const affiliateUrl = event.affiliate_url || event.booking_url || event.source_url || `/events/${event.slug}`;
-  return {
-    id: event.id,
-    title: event.title,
-    description: null,
-    price: null,
-    price_currency: '',
-    image_url: event.cover_url,
-    cover_url: event.cover_url,
-    venue_name: event.venue_name,
-    location: event.venue_name,
-    category: event.category,
-    start_date: event.date,
-    start_time: event.time?.includes(':') ? event.time : null,
-    end_time: event.end_time?.includes(':') ? event.end_time : null,
     affiliate_url: affiliateUrl,
   };
 }
@@ -315,41 +263,16 @@ function convertToMovieFormat(movie: HomepageMovie): Movie {
   };
 }
 
-// Trending data types
-interface TrendingVenue {
-  id: string;
-  name: string;
-  slug: string;
-  category: string;
-  area: string;
-  rating: number;
-  image_url: string | null;
-  view_count: number;
-}
-
-interface TrendingEvent {
-  id: string;
-  title: string;
-  slug: string;
-  venue_name: string;
-  date: string;
-  cover_url: string | null;
-  view_count: number;
-}
-
 interface HomePageClientProps {
   initialMovies: HomepageMovie[];
-  initialStats: { events: number; venues: number; cinema: number; offers: number; explore: number; attractions: number; blog: number };
   initialTodayEvents: TodayEvent[];
   initialInternationalEvents: HomepageInternationalEvent[];
   initialInternationalCountries?: InternationalCountrySummary[];
-  initialHappeningNowEvents: HappeningNowEvent[];
   initialSurpriseData: { events: SurpriseOption[], places: SurpriseOption[], attractions: SurpriseOption[] };
-  initialTrendingData?: { venues: TrendingVenue[], events: TrendingEvent[] };
   initialLiveEventCounts?: { local: number; international: number };
 }
 
-export default function HomePageClient({ initialMovies, initialStats, initialTodayEvents, initialInternationalEvents, initialInternationalCountries, initialHappeningNowEvents, initialSurpriseData, initialTrendingData, initialLiveEventCounts }: HomePageClientProps) {
+export default function HomePageClient({ initialMovies, initialTodayEvents, initialInternationalEvents, initialInternationalCountries, initialSurpriseData, initialLiveEventCounts }: HomePageClientProps) {
   const { t } = useTranslation();
 
   // International dropdown — built dynamically from real data, sorted by event count (desc)
@@ -466,11 +389,9 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [mobileAccordion, setMobileAccordion] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [showAds, setShowAds] = useState(false); // Defer ads for performance
 
   // Data from server - no loading needed!
   const [movies] = useState<HomepageMovie[]>(initialMovies);
-  const [stats] = useState(initialStats);
   const [todayEvents] = useState<TodayEvent[]>(initialTodayEvents);
 
   // Movie modal states
@@ -479,17 +400,9 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
   const [trailerMovie, setTrailerMovie] = useState<Movie | null>(null);
   const [isTrailerModalOpen, setIsTrailerModalOpen] = useState(false);
 
-  // Event modal states (for Happening Today and Happening Now)
+  // Event modal states (for Happening Today)
   const [selectedEvent, setSelectedEvent] = useState<TodayEvent | null>(null);
-  const [selectedHappeningNowEvent, setSelectedHappeningNowEvent] = useState<HappeningNowEvent | null>(null);
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
-
-  // Handler for Happening Now event clicks
-  const handleHappeningNowEventClick = (event: HappeningNowEvent) => {
-    setSelectedHappeningNowEvent(event);
-    setSelectedEvent(null); // Clear other event type
-    setIsEventModalOpen(true);
-  };
 
   const handleMovieClick = (movie: HomepageMovie) => {
     const convertedMovie = convertToMovieFormat(movie);
@@ -525,31 +438,8 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 
-  // Defer ads loading for better initial page performance
-  useEffect(() => {
-    const timer = setTimeout(() => setShowAds(true), 1500);
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Data - ads are now fetched via AdBanner component
-
   // Categories with real counts from API - ordered and filtered to hide empty categories
-  const allCategories = [
-    { icon: "🎢", name: t.categories.attractions, description: t.categories.attractionsDesc, count: stats.attractions, color: "from-teal-500 to-emerald-500", href: "/attractions", countLabel: t.categories.listings },
-    { icon: "🎭", name: t.categories.events, description: t.categories.eventsDesc, count: stats.events, color: "from-purple-500 to-pink-500", href: "/events", countLabel: t.categories.listings },
-    { icon: "🎤", name: "Artists", description: "Book entertainment for your event", count: 33, color: "from-amber-500 to-orange-500", href: "/artists", countLabel: "artists" },
-    { icon: "📝", name: t.categories.blog, description: t.categories.blogDesc, count: stats.blog, color: "from-rose-500 to-pink-500", href: "/regional", countLabel: t.categories.articles },
-    { icon: "🍽️", name: t.categories.dining, description: t.categories.diningDesc, count: stats.venues, color: "from-orange-500 to-red-500", href: "/places", countLabel: t.categories.listings },
-    { icon: "🎬", name: t.categories.cinema, description: t.categories.cinemaDesc, count: stats.cinema, color: "from-blue-500 to-cyan-500", href: "/cinema", countLabel: t.categories.listings },
-    { icon: "🏷️", name: t.categories.offers, description: t.categories.offersDesc, count: stats.offers, color: "from-green-500 to-emerald-500", href: "/offers", countLabel: t.categories.listings },
-    { icon: "🧭", name: t.categories.explore, description: t.categories.exploreDesc, count: stats.explore, color: "from-indigo-500 to-purple-500", href: "/explore", countLabel: t.categories.listings }
-  ];
-  // Filter out categories with 0 listings
-  const categories = allCategories.filter(category => category.count > 0);
-
-
-
-  // Auto-advance slider - handled by AdBanner component now
+  // (The "Explore by Category" grid that used these was removed 3 Dec 2026.)
 
   // Quick filter buttons with direct page links (not search)
   const quickFilters = [
@@ -760,7 +650,7 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
         <div className="relative z-10 max-w-7xl mx-auto text-center">
           {/* Hero content - CSS animations instead of framer-motion for faster load */}
           <div
-            className="inline-block mb-6 px-6 py-3 bg-white/5 backdrop-blur-sm rounded-full border border-white/10 hover:border-orange-400/50 transition-colors animate-fade-in-up"
+            className="inline-block mb-6 px-6 py-3 bg-white/5 backdrop-blur-sm rounded-full border border-white/10 hover:border-orange-400/50 transition-colors hero-enter"
           >
             <span className="text-sm text-gray-300 flex items-center gap-2">
               <span className="text-xl">🇧🇭</span>
@@ -769,7 +659,7 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
           </div>
 
           <h1
-            className="text-4xl md:text-6xl lg:text-7xl font-black mb-6 leading-tight drop-shadow-2xl animate-fade-in-up animation-delay-100"
+            className="text-4xl md:text-6xl lg:text-7xl font-black mb-6 leading-tight drop-shadow-2xl hero-enter hero-enter-d1"
           >
             <span
               className="bg-gradient-to-r from-yellow-500 via-amber-400 to-yellow-600 bg-clip-text text-transparent"
@@ -782,17 +672,17 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
           </h1>
 
           <p
-            className="text-xl md:text-2xl text-gray-200 mb-10 max-w-2xl mx-auto drop-shadow-lg animate-fade-in animation-delay-200"
+            className="text-xl md:text-2xl text-gray-200 mb-10 max-w-2xl mx-auto drop-shadow-lg hero-enter hero-enter-d2"
             style={{ textShadow: '0 2px 8px rgba(0, 0, 0, 0.8)' }}
           >
             {t.home.hero.subtitle} •
-            <span className="text-white font-semibold"> {initialLiveEventCounts?.local || stats.events || 0} local events</span> •
+            <span className="text-white font-semibold"> {initialLiveEventCounts?.local || 0} local events</span> •
             <span className="text-white font-semibold">{initialLiveEventCounts?.international || initialInternationalEvents.length || 0} Events in GCC and UK</span>
           </p>
 
           {/* Intro copy — visible descriptive text for search engines */}
           <p
-            className="text-base md:text-lg text-gray-300 mb-8 max-w-2xl mx-auto drop-shadow-lg animate-fade-in animation-delay-250"
+            className="text-base md:text-lg text-gray-300 mb-8 max-w-2xl mx-auto drop-shadow-lg hero-enter hero-enter-d2"
             style={{ textShadow: '0 2px 8px rgba(0, 0, 0, 0.8)' }}
           >
             Bahrain Nights is your guide to events, dining, cinema and nightlife across the Kingdom of Bahrain. Discover what&apos;s on tonight, this weekend, and beyond.
@@ -800,7 +690,7 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
 
           {/* Search Bar */}
           <div
-            className="max-w-2xl mx-auto animate-fade-in-up animation-delay-300"
+            className="max-w-2xl mx-auto hero-enter hero-enter-d3"
           >
             <GlobalSearch
               variant="hero"
@@ -824,52 +714,9 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
       </section>
 
       {/* Regional Disruption Notice - below hero */}
-
-      {/* Premium Ad Slider - Deferred loading for performance */}
-      {showAds && (
-        <section className="relative z-10 px-4 mt-6 mb-10 md:mb-20">
-          <div className="max-w-7xl mx-auto">
-            <AdBanner
-              targetPage="homepage"
-              placement="slider"
-              limit={5}
-              className="h-[280px] md:h-[500px]"
-            />
-          </div>
-        </section>
-      )}
-
-      {/* 🆕 HAPPENING NOW - Real-time events with countdown (UNIQUE FEATURE!) */}
-      {initialHappeningNowEvents && initialHappeningNowEvents.length > 0 && (
-        <Deferred minHeight={420}>
-          <HappeningNow 
-            events={initialHappeningNowEvents} 
-            onEventClick={handleHappeningNowEventClick}
-          />
-        </Deferred>
-      )}
-
-      {/* 🆕 TONIGHT QUICK VIEW - Expandable section with what's on tonight */}
-      {initialHappeningNowEvents && initialHappeningNowEvents.length > 0 && (
-        <TonightQuickView 
-          events={initialHappeningNowEvents.map(e => ({
-            id: e.id,
-            title: e.title,
-            slug: e.slug,
-            venue_name: e.venue_name,
-            time: e.time,
-            cover_url: e.cover_url,
-            category: e.category,
-            affiliate_url: `/events/${e.slug}`
-          }))} 
-          onEventClick={(event) => {
-            const happeningEvent = initialHappeningNowEvents.find(e => e.id === event.id);
-            if (happeningEvent) {
-              handleHappeningNowEventClick(happeningEvent);
-            }
-          }}
-        />
-      )}
+      {/* Premium Ad Slider - removed 3 Dec 2026 (the homepage's only ad slot;
+          /offers and /places keep theirs). See PROTECTED-CODE.md. */}
+      {/* "Happening Now" and "Tonight Quick View" - removed 3 Dec 2026. */}
 
       {/* Cinema Section - NO LOADING STATE! Data pre-fetched on server */}
       <section className="px-4 mb-12 md:mb-24">
@@ -890,15 +737,17 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
                   onClick={() => handleMovieClick(movie)}
                   className="group relative rounded-2xl overflow-hidden cursor-pointer block hover:scale-[1.02] transition-transform duration-200"
                 >
-                  <Image
-                    src={movie.poster_url?.startsWith('http') ? movie.poster_url : movie.poster_url ? `https://image.tmdb.org/t/p/w500${movie.poster_url}` : 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=300&h=450&fit=crop'}
+                  <PosterImage
+                    src={movie.poster_url}
                     alt={movie.title}
+                    title={movie.title}
                     width={300}
                     height={450}
-                    className="w-full h-[280px] md:h-[450px] object-cover group-hover:scale-105 transition-transform duration-300"
+                    className="w-full h-[280px] md:h-[450px]"
+                    imageClassName="object-cover group-hover:scale-105 transition-transform duration-300"
                     sizes="(max-width: 768px) 50vw, 25vw"
                     priority={index < 2}
-                    loading={index < 2 ? 'eager' : 'lazy'}
+                    unoptimized
                   />
                   {/*
                     The play buttons.
@@ -957,12 +806,12 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
         </div>
       </section>
 
-      {/* Upcoming Events */}
+      {/* Upcoming Local Events */}
       <section className="px-4 mb-12 md:mb-24">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-between mb-10">
             <h2 className="text-3xl md:text-5xl font-bold flex items-center gap-3">
-              🔥 {t.home.sections.upcomingEvents || 'Upcoming Events'}
+              🔥 {t.home.sections.upcomingEvents || 'Upcoming Local Events'}
             </h2>
             <Link href="/events" className="text-yellow-500 hover:text-yellow-400 flex items-center space-x-2 transition-colors group">
               <span className="font-medium">{t.home.sections.viewAll}</span>
@@ -1025,27 +874,10 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
         </div>
       </section>
 
-      {/* 🆕 CATEGORY SHOWCASE - Beautiful animated category cards with 3D effects */}
-      <CategoryShowcase stats={stats} />
+      {/* "Explore by Category", "Trending This Week" and the "Your Favorites" bar
+          were removed 3 Dec 2026 by Shareef's decision. See PROTECTED-CODE.md. */}
 
-      {/* Trending This Week Section */}
-      {initialTrendingData && (initialTrendingData.venues.length > 0 || initialTrendingData.events.length > 0) && (
-        <section className="px-4 mb-12 md:mb-24">
-          <div className="max-w-7xl mx-auto">
-            <Deferred minHeight={400}>
-              <TrendingSection 
-                venues={initialTrendingData.venues} 
-                events={initialTrendingData.events} 
-              />
-            </Deferred>
-          </div>
-        </section>
-      )}
-
-      {/* 🆕 YOUR FAVORITES - Shows saved items from localStorage */}
-      <FavoritesBar />
-
-      {/* International Events Section - After Trending */}
+      {/* International Events Section */}
       {initialInternationalEvents && initialInternationalEvents.length > 0 && (
         <Deferred minHeight={400}>
           <InternationalEventsSection events={initialInternationalEvents} />
@@ -1091,9 +923,9 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
               </div>
             </div>
             {[
-              { title: t.footer.events, links: [{ name: t.footer.todaysEvents, href: '/events?filter=today' }, { name: t.footer.thisWeekend, href: '/events?filter=weekend' }, { name: t.footer.concerts, href: '/events?category=concerts' }, { name: t.footer.fullCalendar, href: '/events/calendar' }] },
+              { title: t.footer.events, links: [{ name: t.footer.todaysEvents, href: '/events?filter=today' }, { name: t.footer.thisWeekend, href: '/events?filter=weekend' }, { name: t.footer.concerts, href: '/events?category=concerts' }, { name: 'Sports', href: '/events?category=sports' }, { name: 'Family & Kids', href: '/events?category=family' }, { name: t.footer.fullCalendar, href: '/events/calendar' }] },
               { title: t.footer.dining, links: [{ name: t.footer.restaurants, href: '/places?category=restaurant' }, { name: t.footer.cafes, href: '/places?category=cafe' }, { name: t.footer.nightlife, href: '/places?category=nightclub' }, { name: t.footer.viewAll, href: '/places' }] },
-              { title: 'Explore', links: [{ name: 'Blog & Guides', href: '/blogs' }, { name: 'Regional Events', href: '/regional' }, { name: '🇧🇭 Bahrain', href: '/regional/places-to-go/bahrain' }, { name: '🇦🇪 UAE', href: '/regional/places-to-go/uae' }, { name: '🇸🇦 Saudi Arabia', href: '/regional/places-to-go/saudi-arabia' }, { name: '🎥 Premiera Live', href: 'https://www.premieralive.com', external: true }] },
+              { title: 'Explore', links: [{ name: 'Blog & Guides', href: '/blogs' }, { name: 'Family & Kids', href: '/family-kids' }, { name: 'Regional Events', href: '/regional' }, { name: '🇧🇭 Bahrain', href: '/regional/places-to-go/bahrain' }, { name: '🇦🇪 UAE', href: '/regional/places-to-go/uae' }, { name: '🇸🇦 Saudi Arabia', href: '/regional/places-to-go/saudi-arabia' }, { name: '🎥 Premiera Live', href: 'https://www.premieralive.com', external: true }] },
               { title: t.footer.forBusinesses, links: [{ name: t.footer.registerYourVenue, href: '/register-venue' }, { name: t.footer.venueLogin, href: '/venue-portal/login' }, { name: t.footer.listYourEvent, href: '/list-event' }, { name: t.footer.advertise, href: '/advertise' }, { name: t.footer.contact, href: '/contact' }] }
             ].map(section => (
               <div key={section.title}>
@@ -1157,18 +989,6 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
           onClose={() => {
             setIsEventModalOpen(false);
             setSelectedEvent(null);
-          }}
-        />
-      )}
-
-      {/* Happening Now Event Modal */}
-      {selectedHappeningNowEvent && (
-        <EventModal
-          event={convertHappeningNowEventToEventData(selectedHappeningNowEvent)}
-          isOpen={isEventModalOpen}
-          onClose={() => {
-            setIsEventModalOpen(false);
-            setSelectedHappeningNowEvent(null);
           }}
         />
       )}

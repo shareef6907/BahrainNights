@@ -89,7 +89,23 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
+        hostname: 'bhr.voxcinemas.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
         hostname: 'bahrain.cineco.net',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        // Bahrain Tourism & Exhibitions Board — the image host for the
+        // Bahrain Calendar scraper's event artwork (tourismbh.com/uploads/...).
+        // Without this the Next image optimizer answers 400 for every one of
+        // them, and the site-health check reports them as broken images.
+        protocol: 'https',
+        hostname: 'tourismbh.com',
         port: '',
         pathname: '/**',
       },

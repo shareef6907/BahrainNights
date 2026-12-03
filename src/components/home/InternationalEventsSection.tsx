@@ -167,7 +167,7 @@ export default function InternationalEventsSection({ events }: Props) {
           whileInView="visible"
           viewport={{ once: true, margin: "-100px" }}
         >
-          {events.slice(0, 4).map((event) => (
+          {events.slice(0, 8).map((event) => (
             <motion.a
               key={event.id}
               href={`/events/${event.slug}`}
