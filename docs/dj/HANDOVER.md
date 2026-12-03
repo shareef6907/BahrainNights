@@ -365,8 +365,15 @@ that must be understood before it is used:
 the brief is about a beatgrid from AUDIO.
 
 **The ballroom and candombe archives were interrupted.** The partial
-downloads are in `/Users/cheypunova/dj-datasets/` as `.part` files,
-and:
+downloads are in `/Users/cheypunova/dj-datasets/` as `.part` files.
+**A resume was started when the project was paused** and may still be
+running; check with:
+
+```
+ls -la ~/dj-datasets/beat_this_*.part
+```
+
+and then:
 
 ```
 bash scripts/dj/finish_beat_this_downloads.sh     # download + verify
