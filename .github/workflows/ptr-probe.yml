@@ -1,0 +1,43 @@
+name: ptr-probe
+# A DIAGNOSTIC, not a gate. Isolates what makes a pull_request_target run
+# fail to start on this repo.
+#
+# probe-ptr-plain : pull_request_target, minimal. No concurrency, no extra
+#                   permissions, one step.
+# probe-ptr-conc  : the same, but with the gates' exact concurrency block.
+# probe-ptr-types : the gates' exact types list (opened, synchronize, reopened).
+#
+# Delete this file once the answer is known.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  probe-ptr-plain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - run: echo "ptr plain ran"
+
+  probe-ptr-conc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: ptr-probe-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - run: echo "ptr with concurrency ran"
+
+  probe-ptr-pr:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check out base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+      - run: echo "ptr with checkout ran"
