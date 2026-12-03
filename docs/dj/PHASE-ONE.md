@@ -103,28 +103,75 @@ his DAW taps are still required.
 ```
 track                 exp bpm  got bpm   exp down   got down       d_ms   resid_ms  result
 --------------------------------------------------------------------------------------------------------
-four_on_the_floor.wa   124.00   124.00     1.2968     1.2900       6.77       3.32  PASS
-swing.wav              126.00   126.00     2.6714     2.6600      11.43       6.69  PASS
-ambient_intro.wav      122.00   122.00    11.9066    11.9000       6.56       3.15  PASS
-half_time.wav          128.00   127.99     3.8625     3.8500      12.50       4.68  PASS
-double_time.wav        126.00   126.00     3.0429     3.0300      12.86       5.93  PASS
-variable_tempo.wav     124.00   115.38     2.6274     3.1000     472.58     141.46  PASS (variable)
+four_on_the_floor.wa   124.00   124.00     1.2968     1.2900       6.77       1.21  PASS
+swing.wav              126.00   126.00     2.6714     2.6630       8.43       4.55  PASS
+ambient_intro.wav      122.00   122.00    11.9066    11.9010       5.56       1.49  PASS
+half_time.wav          128.00   128.00     3.8625     3.8560       6.50       1.17  PASS
+double_time.wav        126.00   126.01     3.0429     3.0360       6.86       1.62  PASS
+variable_tempo.wav     124.00   115.37     2.6274     3.1010     473.58     139.45  FAIL-known
 --------------------------------------------------------------------------------------------------------
 
 === THE COUNTS ===
   tracks measured : 6
-  passed          : 6
-  failed          : 0
-  pass rate       : 6/6
+  passed          : 5
+  failed          : 1
+  of which known  : 1
+  pass rate       : 5/6
 ```
 
-Every ground truth is non-zero and different, and the phase errors are
-6.77 to 12.86 ms against the brief's 15 ms.
+Every ground truth is non-zero and different. The phase errors are
+5.56 to 8.43 ms against the brief's 15 ms, and the grid residual is
+1.2 to 4.6 ms.
 
-The `variable_tempo` track is judged on its own terms: it cannot pass a
-constant-tempo check, so the gate requires that it was FLAGGED as
-variable-tempo, which it was - the residual is 148.83 ms, well over the
-12 ms threshold.
+A KNOWN FAILURE IS STILL A FAILURE. The variable-tempo track does not
+meet the criterion, so it is counted in the failed total, it does not
+inflate the pass count, and the reason is printed in the table and
+beneath it. The gate EXITS 1 when a track fails, so it can be a CI
+check.
+
+The BPM tolerance is 0.02 BPM - 0.016%, about 0.2 ms of accumulated
+phase over a 10-bar phrase. It is written down rather than hidden in
+a comparison.
+
+## STEP 6a - SUB-FRAME REFINEMENT
+
+madmom's beat positions are on a 100 frames-per-second grid, so every
+one of them is a multiple of 0.01 s, while the true downbeat is almost
+never on that grid:
+
+```
+  detected positions that are multiples of 0.01 s: 5 of 5
+  the true positions that are OFF the 10 ms grid:   6 of 6
+```
+
+And the error is BIASED, not noisy - madmom's beats against the true
+grid ran -6.77, -10.65, -4.52, -8.39, -12.26, -6.13, -10.00,
+-13.87, -7.74, -11.61 ms. Mean -8.36 ms, every one negative.
+
+`scripts/dj/engine/refine.py` snaps each beat to the ONSET PEAK
+within one madmom frame either side, refined to the sample by
+parabolic interpolation. It runs BEFORE the tempo and the grid are
+fitted, so the whole grid is built on refined positions.
+
+Two details decide whether it works at all:
+
+- the onset envelope is **median-filtered** - the raw flux envelope has
+  a broad noisy maximum, and snapping to the top of a broad maximum
+  is unreliable
+- the peak must be a **local maximum** standing clear of its own
+  **local** neighbourhood - a global threshold rejected 50 of 64 beats
+  and the refinement did nothing
+
+```
+  the RAW beat error, mean |e|      ->  the REFINED beat error, mean |e|
+    8.90 ms -> 7.25 ms      (four_on_the_floor)
+    6.87 ms -> 4.29 ms      (swing)
+    9.79 ms -> 7.10 ms      (half_time)
+    7.74 ms -> 6.84 ms      (double_time)
+```
+
+All 64 beats move, none are rejected, and the grid residual drops from
+3-7 ms to 1.2-4.6 ms.
 
 ## THREE REAL FINDINGS, EACH WITH ITS FIX
 
