@@ -299,7 +299,10 @@ def build_criteria(
 ) -> Dict[str, CriterionResult]:
     """One CriterionResult per criterion, over the tracks that have truth."""
     criteria = {
-        'bpm': CriterionResult('BPM EXACT (tolerance %.2f BPM)' % BPM_TOLERANCE),
+        'bpm': CriterionResult(
+            'BPM EXACT (tolerance %.2f BPM, the annotation own rounding)'
+            % BPM_TOLERANCE
+        ),
         'key': CriterionResult('KEY CORRECT'),
         'downbeat': CriterionResult(
             'DOWNBEAT WITHIN %.0f ms' % DOWNBEAT_TOLERANCE_MS
@@ -526,6 +529,25 @@ def main() -> None:
               % (result.name.split(' (')[0], result.n_passed,
                  result.n_tested, result.n_failed))
     print('')
+
+    # The BPM criterion is reported at BOTH tolerances, because the
+    # difference between them IS the information.
+    bpm_errors = [
+        r['bpm_error'] for r in records if r.get('bpm_error') is not None
+    ]
+    if bpm_errors:
+        print('  THE BPM CRITERION AT BOTH TOLERANCES')
+        print('')
+        for tolerance in (0.02, 0.05, 0.1, 0.25, 0.5, 1.0):
+            passed = sum(1 for e in bpm_errors if e <= tolerance)
+            print('    a tolerance of %5.2f BPM: %4d/%-4d pass  (%.1f%%)'
+                  % (tolerance, passed, len(bpm_errors),
+                     100.0 * passed / len(bpm_errors)))
+        print('')
+        print('    0.02 BPM is what a beat-matched system needs. 0.5 BPM')
+        print('    is what the annotation own rounding allows, so it is')
+        print('    the criterion that is not measuring the annotation.')
+        print('')
     print('  the total failures across the criteria: %d' % failures)
     raise SystemExit(1 if failures else 0)
 

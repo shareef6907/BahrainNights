@@ -46,6 +46,7 @@ from engine.table import (  # noqa: E402
     CATEGORY_HALF_DOUBLE_TIME,
     CATEGORY_UNKNOWN,
     Track,
+    normalise_tempo,
     summarise,
     write_table,
 )
@@ -326,6 +327,17 @@ def build_giantsteps_tempo() -> List[Track]:
         if not os.path.exists(audio_path):
             continue
 
+        # THE TEMPO CONVENTION, HANDLED EXPLICITLY.
+        #
+        # The GiantSteps tempo set annotates the RAW tempo, with
+        # values from 53 to 200, while the Beatport-derived sets
+        # annotate in the 85-155 range. So the truth is normalised to
+        # the range the detector reports in, and what was done is
+        # recorded on the track.
+        normalised_bpm, tempo_adjustment = normalise_tempo(
+            bpm, 'giantsteps_tempo'
+        )
+
         genre = genres.get(base, '')
         tracks.append(
             Track(
@@ -334,7 +346,7 @@ def build_giantsteps_tempo() -> List[Track]:
                 path=audio_path,
                 duration_s=parse_duration(audio_path),
                 sample_rate=sample_rate_of(audio_path),
-                truth_bpm=bpm,
+                truth_bpm=normalised_bpm,
                 # NO KEY TRUTH IN THIS DATASET.
                 truth_key=None,
                 truth_downbeat_s=None,
@@ -343,6 +355,10 @@ def build_giantsteps_tempo() -> List[Track]:
                 extra={
                     'genre': genre,
                     'is_two_minute_preview': True,
+                    # The annotation as it was published, and what the
+                    # normalisation did to it.
+                    'truth_bpm_as_published': bpm,
+                    'tempo_convention_adjustment': tempo_adjustment,
                 },
             )
         )

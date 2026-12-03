@@ -53,6 +53,73 @@ import os
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional
 
+#: THE TEMPO CONVENTION, PER DATASET.
+#:
+#: The brief warns: "Tempo annotation conventions differ between
+#: datasets on half and double time. Handle it explicitly and say how."
+#:
+#: And they do differ, and the difference is large:
+#:
+#:   the annotated tempos inside 85-155:
+#:     beatport_edm_key      738 of 774   (95.3%)
+#:     giantsteps_plus_edm_key 507 of 527  (96.2%)
+#:     giantsteps_tempo       457 of 664  (68.8%)
+#:
+#: The GiantSteps TEMPO set annotates the RAW tempo, with values from
+#: 53 to 200. The two Beatport-derived sets annotate the tempo in the
+#: 85-155 range that a DJ would tap.
+#:
+#: So a GiantSteps Tempo annotation of 175 means the track moves at
+#: 175 BPM, and a detector that reports 87.5 is hearing the
+#: HALF-TIME of it - which is what the audio sounds like, because
+#: that is how the track is mixed.
+#:
+#: The convention is handled EXPLICITLY: the truth is normalised to
+#: the 85-155 range by halving or doubling, and which way it moved is
+#: recorded so it can be reported. Nothing is hidden.
+TEMPO_CONVENTION = {
+    # The Beatport-derived sets: already in the 85-155 range.
+    'beatport_edm_key': 'clamped_85_155',
+    'giantsteps_plus_edm_key': 'clamped_85_155',
+    # The GiantSteps tempo set: the raw tempo, any value.
+    'giantsteps_tempo': 'raw',
+    # The candombe set: derived from the annotated beat intervals, so
+    # it is the felt tempo.
+    'candombe': 'felt',
+}
+
+
+def normalise_tempo(bpm: Optional[float], dataset: str):
+    """The truth tempo in the 85-155 range, and how it got there.
+
+    Returns (normalised_bpm, what_was_done). The second value is one
+    of 'none', 'halved', 'doubled' or 'not_comparable'.
+
+    For the datasets that already annotate in 85-155, this is a no-op
+    - and that is checked, because 3.8% of the Beatport-derived
+    annotations are outside the range and those are a separate
+    question.
+    """
+    if bpm is None:
+        return None, 'not_comparable'
+
+    convention = TEMPO_CONVENTION.get(dataset, 'clamped_85_155')
+
+    if convention == 'felt':
+        # The felt tempo is what it is; it is not clamped.
+        return bpm, 'none'
+
+    if 85.0 <= bpm <= 155.0:
+        return bpm, 'none'
+
+    # The raw convention, and the clamped ones that land outside.
+    if bpm < 85.0 and bpm * 2.0 <= 155.0:
+        return bpm * 2.0, 'doubled'
+    if bpm > 155.0 and bpm / 2.0 >= 85.0:
+        return bpm / 2.0, 'halved'
+    return bpm, 'none'
+
+
 #: The categories the brief's gate uses.
 CATEGORY_FOUR_ON_THE_FLOOR = 'four_on_the_floor'
 CATEGORY_AFRO_LIVE_PERCUSSION = 'afro_live_percussion'
