@@ -1,0 +1,21 @@
+name: runner-label-probe
+# A DIAGNOSTIC, not a gate. Two jobs, identical except for runs-on, so the
+# runner label is isolated. Delete this file once the answer is known.
+on:
+  push:
+    branches: ["ci/runner-label-probe"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe-latest:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "ubuntu-latest ran"
+
+  probe-2404:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "ubuntu-24.04 ran"
