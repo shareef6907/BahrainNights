@@ -25,6 +25,11 @@ export const PUBLIC_VENUE_FIELDS = [
   'subcategories',
   'cuisine_types',
   'area',
+  /*
+   * The venue's country. Nullable column, backfilled to 'Bahrain'; it is
+   * what the Places country selector filters on.
+   */
+  'country',
   'address',
   'latitude',
   'longitude',

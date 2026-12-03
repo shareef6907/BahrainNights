@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
+import SurfaceSurpriseMe from '@/components/home/SurfaceSurpriseMe';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Search, Calendar, MapPin, Clock, Filter, Grid3X3, List, ChevronRight, Star } from 'lucide-react';
@@ -876,6 +877,30 @@ export default function EventsPageClient({ initialEvents, familyAttractions = []
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
         <CrossPromoServices context="event" />
       </div>
+      {/*
+       * SURPRISE ME — scoped to THIS surface's filtered set.
+       *
+       * `filteredEvents` already carries every filter the visitor has
+       * applied (search, category, date period), so the picker respects
+       * them: it never offers an event the page is not showing.
+       */
+      }
+      <SurfaceSurpriseMe
+        kind="events"
+        country={searchParams?.get('country') || null}
+        options={filteredEvents.map((event) => ({
+          type: 'event' as const,
+          id: event.id,
+          title: event.title,
+          slug: event.slug,
+          image: event.image || '/images/event-placeholder.jpg',
+          venue: event.venue,
+          category: event.category || 'Event',
+          time: event.time,
+          href: `/events/${event.slug}`,
+          country: 'Bahrain',
+        }))}
+      />
     </main>
 
       {/* Event Modal */}
