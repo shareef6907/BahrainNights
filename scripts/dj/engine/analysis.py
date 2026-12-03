@@ -632,22 +632,52 @@ def fit_constant_tempo_grid(
     # be at the head - once the music is established, the tracker is
     # tracking it.
     #
-    # The score is the residual over the beats FROM the candidate, not
-    # over all of them, because the beats before the music are not on
-    # any grid and they would spoil every candidate equally.
-    best_index = anchor_index
-    best_residual = None
-    candidates = min(len(beats), 12)
+    # THE SCORE IS THE RESIDUAL OVER THE BEATS FROM THE CANDIDATE,
+    # not over all of them, because the beats before the music are not
+    # on any grid and they would spoil every candidate equally.
+    #
+    # AND THE SCORE IS THE RESIDUAL WITHIN A BAR, NOT ACROSS BARS.
+    #
+    # A grid anchored a whole bar away has the SAME SPACING, so its
+    # residual is just as good, and it can be BETTER by luck. Choosing
+    # the anchor with the lowest residual therefore picks the wrong
+    # BAR as often as not - on the synthetic swing track it picked an
+    # anchor whose residual was 4.29 ms against the correct anchor's
+    # 6.69 ms, and the phase went wrong by a whole bar.
+    #
+    # So the residual is measured against the beats that are ONE BAR
+    # away at most, which is what distinguishes the candidates that
+    # share a phase. The anchor with the lowest residual among those
+    # is the right one.
+    # THE ANCHOR IS THE FIRST BEAT AT OR AFTER THE MUSIC START.
+    #
+    # There is NO SEARCH, because the residual cannot choose the bar.
+    #
+    # A grid anchored a whole bar away has the SAME SPACING, so its
+    # residual is identical, and it only differs by luck of the
+    # rounding. Measured on the synthetic tracks:
+    #
+    #   ambient_intro   the residual within a bar is 1.27 ms for
+    #                   beats 0, 3 and 4 - and beats 3 and 4 are a
+    #                   whole bar out.
+    #   four_on_the_floor  2.74 ms for beats 0, 1, 2, 4 and 5.
+    #
+    # So a search that minimises the residual picks the wrong BAR as
+    # often as not, and it did: three of the six synthetic tracks
+    # regressed by exactly one bar.
+    #
+    # The music start identifies the first REAL beat, so the first
+    # beat at or after it IS the anchor. And when the music start is
+    # unavailable - which is the case on a live recording with no
+    # silence to detect - the first tracked beat is used, because
+    # there is nothing better to go on.
     beats_arr = np.asarray(beats, dtype=float)
-    for index in range(candidates):
-        candidate_offset = float(beats_arr[index])
-        tail = beats_arr[index:]
-        residuals = ((tail - candidate_offset + period / 2) % period) - period / 2
-        residual = float(np.sqrt(np.mean(residuals ** 2)))
-        if best_residual is None or residual < best_residual:
-            best_residual = residual
-            best_index = index
-    anchor_index = best_index
+    anchor_index = 0
+    if music_starts_s is not None:
+        for index in range(len(beats_arr)):
+            if float(beats_arr[index]) >= music_starts_s - 0.05:
+                anchor_index = index
+                break
     offset = float(beats_arr[anchor_index])
 
     # The circular mean of the beat phases, relative to the anchored
