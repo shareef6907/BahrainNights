@@ -63,6 +63,8 @@ echo "--- installing the audio stack ---"
 "$VENV/bin/pip" install --quiet numpy scipy soundfile librosa
 "$VENV/bin/pip" install --quiet pyloudnorm
 "$VENV/bin/pip" install --quiet essentia
+# pypdf is used by scripts/dj/pdf_text.py to read the build brief.
+"$VENV/bin/pip" install --quiet pypdf
 
 # madmom needs a C++ build, which needs Cython and setuptools in the venv,
 # and the build isolation has to be off so it can see them.
