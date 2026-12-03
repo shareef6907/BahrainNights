@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { Shuffle, Sparkles, MapPin, Clock, X, RefreshCw } from 'lucide-react';
@@ -16,12 +16,29 @@ export interface SurpriseOption {
   category: string;
   time?: string;
   href: string;
+  /** The item's country, so the picker can honour a country selection. */
+  country?: string | null;
 }
 
 interface SurpriseMeProps {
   events: SurpriseOption[];
   places: SurpriseOption[];
   attractions: SurpriseOption[];
+  /**
+   * SCOPE TO ONE SURFACE.
+   *
+   * When this is set, the picker draws ONLY from the options passed here —
+   * the CURRENTLY FILTERED SET of the surface the visitor is on — and the
+   * "all / events / places / attractions" tabs are hidden, because on a
+   * Places page a place is the only sensible answer.
+   */
+  scope?: {
+    options: SurpriseOption[];
+    /** "events", "places" or "attractions" — used in the empty-state copy. */
+    kind: 'events' | 'places' | 'attractions';
+    /** The country the visitor has selected, if any. */
+    country?: string | null;
+  };
 }
 
 const funPhrases = [
@@ -33,19 +50,42 @@ const funPhrases = [
   "Asking the universe... 🌌",
 ];
 
-export default function SurpriseMe({ events, places, attractions }: SurpriseMeProps) {
+export default function SurpriseMe({ events, places, attractions, scope }: SurpriseMeProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSpinning, setIsSpinning] = useState(false);
   const [result, setResult] = useState<SurpriseOption | null>(null);
   const [funPhrase, setFunPhrase] = useState('');
   const [filter, setFilter] = useState<'all' | 'event' | 'place' | 'attraction'>('all');
+  /** True when the filtered set was empty — the visitor gets a message. */
+  const [emptyMessage, setEmptyMessage] = useState(false);
 
-  const allOptions = [...events, ...places, ...attractions];
+  const allOptions = scope ? scope.options : [...events, ...places, ...attractions];
+
+  /**
+   * THE COUNTRY SCOPE.
+   *
+   * Shareef's rule: unless the visitor has chosen a different location,
+   * Surprise Me returns Bahrain results only — on EVERY surface, including
+   * Events.
+   *
+   * An option with no country is treated as Bahrain: every place and
+   * attraction on this site is a Bahrain one, because neither table has a
+   * country column.
+   */
+  const countryScope = (scope?.country || 'bahrain').toLowerCase();
 
   const getFilteredOptions = () => {
-    if (filter === 'all') return allOptions;
-    return allOptions.filter(o => o.type === filter);
+    const scoped = scope
+      ? allOptions
+      : (filter === 'all' ? allOptions : allOptions.filter(o => o.type === filter));
+    return scoped.filter((o) => {
+      const c = (o.country || 'bahrain').toLowerCase();
+      return c === countryScope;
+    });
   };
+
+  /** The last thing we showed, so the same item never comes up twice. */
+  const lastIdRef = useRef<string | null>(null);
 
   const spin = () => {
     setIsSpinning(true);
@@ -54,11 +94,31 @@ export default function SurpriseMe({ events, places, attractions }: SurpriseMePr
 
     // Simulate spinning animation
     setTimeout(() => {
-      const options = getFilteredOptions();
-      if (options.length > 0) {
-        const random = options[Math.floor(Math.random() * options.length)];
-        setResult(random);
+      let options = getFilteredOptions();
+
+      /*
+       * NEVER THE SAME ITEM TWICE IN A ROW.
+       *
+       * With only one candidate there is nothing else to pick, so it is
+       * allowed — but with two or more, the previous result is excluded.
+       */
+      if (options.length > 1 && lastIdRef.current) {
+        const withoutLast = options.filter((o) => o.id !== lastIdRef.current);
+        if (withoutLast.length > 0) options = withoutLast;
       }
+
+      if (options.length === 0) {
+        // NEVER FAIL SILENTLY. An empty set is a fact the visitor needs.
+        setResult(null);
+        setEmptyMessage(true);
+        setIsSpinning(false);
+        return;
+      }
+
+      const random = options[Math.floor(Math.random() * options.length)];
+      lastIdRef.current = random.id;
+      setResult(random);
+      setEmptyMessage(false);
       setIsSpinning(false);
     }, 1500);
   };
@@ -140,7 +200,7 @@ export default function SurpriseMe({ events, places, attractions }: SurpriseMePr
 
               {/* Filter Buttons */}
               <div className="flex gap-2 mb-6 justify-center flex-wrap">
-                {[
+                {(!scope || !scope.options.length) && [
                   { value: 'all', label: 'Anything', icon: '🎲' },
                   { value: 'event', label: 'Events', icon: '🎭' },
                   { value: 'place', label: 'Places', icon: '📍' },
@@ -163,7 +223,38 @@ export default function SurpriseMe({ events, places, attractions }: SurpriseMePr
               {/* Result Area */}
               <div className="min-h-[200px] flex items-center justify-center">
                 <AnimatePresence mode="wait">
-                  {isSpinning ? (
+                  {emptyMessage ? (
+                    /*
+                     * NEVER FAIL SILENTLY.
+                     *
+                     * If the filtered set is empty — every event in the
+                     * selected country has ended, every place is hidden — the
+                     * visitor is told so, and told what to do about it.
+                     * Silently doing nothing is the bug this fixes.
+                     */
+                    <motion.div
+                      key="empty"
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="text-center max-w-sm px-4"
+                    >
+                      <div className="text-5xl mb-4">🧭</div>
+                      <h3 className="text-xl font-bold mb-2 text-white">Nothing to surprise you with</h3>
+                      <p className="text-gray-400 text-sm mb-5">
+                        {scope
+                          ? `There are no ${scope.kind} to pick from with the filters you have chosen.`
+                          : 'There is nothing to pick from with the filters you have chosen.'}
+                        {' '}Try widening your filters — clear the category, pick another country, or choose a different date.
+                      </p>
+                      <button
+                        onClick={() => { setEmptyMessage(false); setResult(null); setFilter('all'); }}
+                        className="px-4 py-2 rounded-full text-sm font-medium bg-white/10 text-gray-200 hover:bg-white/20 transition-all"
+                      >
+                        Clear the filters and try again
+                      </button>
+                    </motion.div>
+                  ) : isSpinning ? (
                     <motion.div
                       key="spinning"
                       initial={{ opacity: 0 }}

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useMemo, useEffect, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import SurfaceSurpriseMe from '@/components/home/SurfaceSurpriseMe';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Search, MapIcon, Grid3X3, X, Loader2 } from 'lucide-react';
 import PlaceCategoryTabs, { PlaceCategory } from '@/components/places/PlaceCategoryTabs';
@@ -69,6 +70,8 @@ function venueToPlace(venue: Venue): Place {
 function PlacesPageContent() {
   const { t } = useTranslation();
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
 
   // State
   const [venues, setVenues] = useState<Venue[]>([]);
@@ -78,11 +81,64 @@ function PlacesPageContent() {
   // Read initial values from URL parameters
   const categoryParam = searchParams?.get('category') as PlaceCategory | null;
   const areaParam = searchParams?.get('area') ?? null;
+  const countryParam = searchParams?.get('country') ?? null;
   const queryParam = searchParams?.get('q') ?? null;
 
   const [searchQuery, setSearchQuery] = useState(queryParam || '');
   const [selectedCategory, setSelectedCategory] = useState<PlaceCategory>(categoryParam || 'all');
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
+  /*
+   * THE COUNTRY.
+   *
+   * Bahrain is the default. The selection lives in the URL (`?country=`) so
+   * the view is shareable, survives a refresh and a back-button press, and
+   * can be read by Surprise Me.
+   */
+  /**
+   * THE COUNTRIES PLACES OFFERS.
+   *
+   * Exactly Bahrain, UAE and Saudi Arabia, as specified.
+   *
+   * A country with NO rows is shown DISABLED with its count of zero and a
+   * title saying so, rather than being offered and leading the visitor to
+   * an empty page. An empty state behind a prominent filter looks worse
+   * than no filter at all.
+   */
+  const COUNTRY_OPTIONS = [
+    { name: 'Bahrain', slug: 'bahrain', flag: '🇧🇮' },
+    { name: 'UAE', slug: 'uae', flag: '🇦🇪' },
+    { name: 'Saudi Arabia', slug: 'saudi-arabia', flag: '🇸🇦' },
+  ] as const;
+
+  /*
+   * TRUE when the country was chosen — by the visitor, or carried in the
+   * URL. The URL-sync effect below rebuilds the query string from scratch,
+   * so without this it would wipe `?country=` on every mount.
+   */
+  const [countryExplicit, setCountryExplicit] = useState<boolean>(() => !!countryParam);
+
+  const [country, setCountry] = useState<string>(() => {
+    if (!countryParam) return 'Bahrain';
+    const match = COUNTRY_OPTIONS.find((c) => c.slug === countryParam.toLowerCase());
+    return match ? match.name : 'Bahrain';
+  });
+  const [countryCounts, setCountryCounts] = useState<Record<string, number>>({});
+
+
+  /**
+   * THE COUNTRY SELECTION IS WRITTEN TO THE URL.
+   *
+   * `?country=bahrain` — so the view is shareable, survives a refresh and a
+   * back-button press, and Surprise Me can read the selection. Bahrain is
+   * the default and is written explicitly, so the link is unambiguous.
+   */
+  const selectCountry = (next: string) => {
+    setCountry(next);
+    setCountryExplicit(true);
+    const params = new URLSearchParams(searchParams?.toString() || '');
+    params.set('country', next.toLowerCase().replace(/\s+/g, '-'));
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
   const [filters, setFilters] = useState<PlaceFiltersState>({
     area: areaParam || 'all',
     features: [],
@@ -94,12 +150,15 @@ function PlacesPageContent() {
     async function fetchVenues() {
       try {
         setLoading(true);
-        const response = await fetch('/api/public/venues?sortBy=likes&limit=100');
+        const params = new URLSearchParams({ sortBy: 'likes', limit: '100', includeCounts: 'true' });
+        if (country) params.set('country', country);
+        const response = await fetch(`/api/public/venues?${params.toString()}`);
         if (!response.ok) {
           throw new Error('Failed to fetch venues');
         }
         const data = await response.json();
         setVenues(data.venues || []);
+        if (data.countryCounts) setCountryCounts(data.countryCounts);
       } catch (err) {
         console.error('Error fetching venues:', err);
         setError('Failed to load venues. Please try again.');
@@ -109,7 +168,8 @@ function PlacesPageContent() {
     }
 
     fetchVenues();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [country]);
 
   // Convert venues to places
   const placesData = useMemo(() => venues.map(venueToPlace), [venues]);
@@ -262,13 +322,22 @@ function PlacesPageContent() {
     if (selectedCategory !== 'all') params.set('category', selectedCategory);
     if (filters.area !== 'all') params.set('area', filters.area);
     if (searchQuery) params.set('q', searchQuery);
+    /*
+     * THE COUNTRY MUST SURVIVE.
+     *
+     * This effect rebuilds the query string from scratch, so without this
+     * line it would DROP `?country=` on every mount and on every filter
+     * change — the selection would not survive a refresh, and Surprise Me
+     * would lose the country it is supposed to honour.
+     */
+    if (countryExplicit && country) params.set('country', country.toLowerCase().replace(/\s+/g, '-'));
 
     const newUrl = params.toString()
       ? `${window.location.pathname}?${params.toString()}`
       : window.location.pathname;
 
     window.history.replaceState({}, '', newUrl);
-  }, [selectedCategory, filters, searchQuery]);
+  }, [selectedCategory, filters, searchQuery, country, countryExplicit]);
 
   if (loading) {
     return (
@@ -373,6 +442,48 @@ function PlacesPageContent() {
               selectedCategory={selectedCategory}
               onCategoryChange={setSelectedCategory}
             />
+          </div>
+
+          {/*
+           * THE COUNTRY SELECTOR.
+           *
+           * The visual pattern is the one from the homepage's international
+           * row, so it does not look bolted on. The selection is stored in
+           * the URL, so the view is shareable and Surprise Me can read it.
+           */}
+          <div className="mb-6">
+            <div className="flex flex-wrap gap-2 md:gap-3">
+              {COUNTRY_OPTIONS.map((option) => {
+                const count = countryCounts[option.name] ?? 0;
+                const selected = country === option.name;
+                const unavailable = count === 0;
+                return (
+                  <button
+                    type="button"
+                    key={option.slug}
+                    disabled={unavailable}
+                    title={
+                      unavailable
+                        ? `No places in ${option.name} yet — we are adding them`
+                        : `${count} place${count === 1 ? '' : 's'} in ${option.name}`
+                    }
+                    onClick={() => !unavailable && selectCountry(option.name)}
+                    aria-pressed={selected}
+                    className={`px-4 py-3 md:py-2 rounded-full transition-all duration-300 flex items-center gap-2 text-sm md:text-base touch-manipulation cursor-pointer select-none relative z-10 ${
+                      unavailable
+                        ? 'bg-gray-700/20 text-gray-500 cursor-not-allowed opacity-60'
+                        : selected
+                          ? 'bg-gradient-to-r from-purple-500 to-blue-500 text-white shadow-lg'
+                          : 'bg-gray-700/50 text-gray-300 hover:bg-gray-600/50 active:bg-gray-500/50'
+                    }`}
+                  >
+                    <span aria-hidden="true">{option.flag}</span>
+                    <span>{option.name}</span>
+                    <span className="text-xs opacity-70">({count})</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Filter Bar */}
@@ -538,6 +649,27 @@ function PlacesPageContent() {
             }}
           />
         )}
+        {/*
+         * SURPRISE ME — scoped to THIS surface's filtered set.
+         *
+         * The picker draws from `filteredPlaces`, so it respects every filter
+         * the visitor has applied (category, area, search) and never offers a
+         * place the page is not showing.
+         */}
+        <SurfaceSurpriseMe
+          kind="places"
+          country={country}
+          options={filteredPlaces.map((place) => ({
+            type: 'place' as const,
+            id: place.id,
+            title: place.name,
+            slug: place.slug,
+            image: place.images?.[0] || '/images/venue-placeholder.jpg',
+            category: place.category || 'Venue',
+            href: `/places/${place.slug}`,
+            country: 'Bahrain',
+          }))}
+        />
       </main>
     </>
   );

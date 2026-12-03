@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import SurfaceSurpriseMe from '@/components/home/SurfaceSurpriseMe';
 import { cardClickHandler } from '@/lib/crawlable-card';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Filter, MapPin, ExternalLink, X } from 'lucide-react';
@@ -357,6 +358,28 @@ export default function AttractionsPageClient({ initialAttractions, categories }
         attraction={selectedAttraction as AttractionData | null}
         isOpen={isModalOpen}
         onClose={handleCloseModal}
+      />
+
+      {/*
+       * SURPRISE ME — scoped to THIS surface's filtered set.
+       *
+       * Only ACTIVE attractions are offered: the attraction detail page
+       * looks its row up with `.eq('slug', slug).eq('is_active', true)`,
+       * so an inactive attraction links to a 404.
+       */}
+      <SurfaceSurpriseMe
+        kind="attractions"
+        options={filteredAttractions.map((attraction) => ({
+          type: 'attraction' as const,
+          id: attraction.id,
+          title: attraction.title,
+          slug: attraction.slug,
+          image: attraction.cover_url || attraction.image_url || '/images/attraction-placeholder.jpg',
+          venue: attraction.venue || attraction.location || undefined,
+          category: attraction.category || 'Attraction',
+          href: `/attractions/${attraction.slug}`,
+          country: 'Bahrain',
+        }))}
       />
     </div>
   );

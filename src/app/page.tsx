@@ -154,23 +154,37 @@ async function getSurpriseData() {
     // Random upcoming events
     supabaseAdmin
       .from('events')
-      .select('id, title, slug, venue_name, cover_url, category, time')
+      .select('id, title, slug, venue_name, cover_url, category, time, country')
       .eq('status', 'published')
       .eq('is_hidden', false)
       .eq('country', 'Bahrain')
-      .gte('date', today)
-      .limit(8),
-    // Random venues/places
+      .gt('end_at', new Date().toISOString())
+      .limit(50),
+    /*
+     * RANDOM VENUES / PLACES.
+     *
+     * Only APPROVED, VISIBLE venues — the same rows /api/public/venues
+     * returns. Before this, the picker could offer a venue that the Places
+     * page does not list at all.
+     */
     supabaseAdmin
       .from('venues')
       .select('id, name, slug, cover_url, category')
-      .limit(8),
-    // Random attractions
+      .eq('status', 'approved')
+      .eq('is_hidden', false)
+      .limit(50),
+    /*
+     * RANDOM ATTRACTIONS — ACTIVE ONLY.
+     *
+     * The attraction detail page looks the row up with
+     * `.eq('slug', slug).eq('is_active', true)`, so an inactive attraction
+     * links to a 404. 79 of the 116 attraction rows are inactive.
+     */
     supabaseAdmin
       .from('attractions')
       .select('id, name, slug, featured_image, category')
       .eq('is_active', true)
-      .limit(8),
+      .limit(50),
   ]);
 
   const events = (eventsResult.data || []).map(e => ({
@@ -183,6 +197,7 @@ async function getSurpriseData() {
     category: e.category || 'Event',
     time: e.time,
     href: `/events/${e.slug}`,
+    country: e.country || 'Bahrain',
   }));
 
   const places = (venuesResult.data || []).map(v => ({
@@ -192,7 +207,10 @@ async function getSurpriseData() {
     slug: v.slug,
     image: v.cover_url || '/images/venue-placeholder.jpg',
     category: v.category || 'Venue',
-    href: `/venues/${v.slug}`,
+    // NOT /venues/<slug>: there is no [slug] route under /venues, so EVERY
+    // place "surprise" was a 404. The Places detail route is /places/<slug>.
+    href: `/places/${v.slug}`,
+    country: 'Bahrain',
   }));
 
   const attractions = (attractionsResult.data || []).map(a => ({
@@ -203,6 +221,7 @@ async function getSurpriseData() {
     image: a.featured_image || '/images/attraction-placeholder.jpg',
     category: a.category || 'Attraction',
     href: `/attractions/${a.slug}`,
+    country: 'Bahrain',
   }));
 
   return { events, places, attractions };
