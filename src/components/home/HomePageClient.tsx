@@ -1132,12 +1132,45 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
                 Bahrain Nights
               </div>
               <p className="text-gray-400 mb-6">{t.footer.tagline}</p>
+              {/*
+               * THE SOCIAL BLOCK — EXACTLY ONE ICON.
+               *
+               * The Facebook icon and its link are gone entirely, not
+               * hidden and not commented out: there was never a live
+               * Bahrain Nights Facebook page to link to, and a link to a
+               * page that does not exist is an SEO liability.
+               *
+               * The glyph is the REAL Instagram mark as an inline SVG,
+               * committed to the repo. It used to be the emoji 📸, which
+               * was a hand-written placeholder in the JSX, never a real
+               * icon — the icon library was not failing, these were simply
+               * emoji standing in for a mark that was never drawn.
+               */}
               <div className="flex space-x-4">
-                <a href="https://www.instagram.com/bh.nights" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-white/5 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors">
-                  <span className="text-xl">📸</span>
-                </a>
-                <a href="https://facebook.com/BahrainNights" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-white/5 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors">
-                  <span className="text-xl">👤</span>
+                <a
+                  href="https://www.instagram.com/bh.nights/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Bahrain Nights on Instagram"
+                  className="w-10 h-10 bg-white/5 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    width="20"
+                    height="20"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                  </svg>
                 </a>
               </div>
             </div>

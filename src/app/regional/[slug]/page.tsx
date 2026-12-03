@@ -344,15 +344,13 @@ export default async function ArticlePage({ params }: Props) {
             >
               𝕏
             </a>
-            <a
-              href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`https://www.bahrainnights.com/regional/${article.slug}`)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-10 h-10 bg-white/5 hover:bg-white/10 border border-white/10 rounded-full flex items-center justify-center transition-colors"
-              aria-label="Share on Facebook"
-            >
-              f
-            </a>
+            {/*
+             * THE FACEBALL SHARE TARGET IS GONE.
+             *
+             * "No Facebook link remains anywhere in the codebase or in the
+             * emitted HTML." This was the last one. The Twitter and
+             * WhatsApp share targets are untouched.
+             */}
             <a
               href={`https://wa.me/?text=${encodeURIComponent(`${article.title} https://www.bahrainnights.com/regional/${article.slug}`)}`}
               target="_blank"
