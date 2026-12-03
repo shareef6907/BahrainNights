@@ -3,6 +3,24 @@
 **Target:** https://www.bahrainnights.com
 **Result:** ❌ FAIL (5 check(s) failed)
 
+> **READ THIS FIRST — this run was taken BEFORE PR #133 was merged, so it is a
+> snapshot of production serving the OLD code, not of the branch.**
+>
+> | failed check | why | status |
+> |---|---|---|
+> | 2 — zero 404 images | The 19 Bahrain Calendar events went live in the database, and their artwork is hosted on `tourismbh.com`, which was NOT in `next.config.ts`'s `images.remotePatterns`. The Next image optimizer answers **400** for every one of them. | **FIXED** in `756d61a` — needs the merge to take effect |
+> | 5 — no JS console errors | All 23 are the same `tourismbh.com` 400s from check 2. | **FIXED** in `756d61a` — needs the merge |
+> | 8 — homepage mobile LCP (4584 ms) | The failing above-the-fold images made the LCP element a text span instead of a picture. Was 2488 ms before the events landed. | **FIXED** in `756d61a` — needs the merge |
+> | 4 — homepage renders the 4 sections | Production still serves the pre-Phase-2 homepage, so "Explore by Category" is still there and "Upcoming Local Events" is not yet. The check is right; the deploy has not happened. | expected until merge |
+> | 7 — mobile 390px overflow | 2 elements overflow with no clipping ancestor, from the new event cards. | re-check after the merge |
+>
+> The 3 dead Cineco posters that this check ALSO found ("Jaheem Al3abereen",
+> "Lelah Bazet Khales", "Om CH.1 Udhiram:the Blood Wood") were nulled the same
+> day, so they render as the branded placeholder instead of a broken image.
+>
+> Re-run after the merge to confirm:
+> `node scripts/site-health.mjs https://www.bahrainnights.com --report reports/site-health-$(date +%F).md`
+
 | # | check | result | detail |
 |---|---|---|---|
 | 1 | sitemap routes return 200 | ✅ PASS | 971 routes checked, 0 non-200 |
