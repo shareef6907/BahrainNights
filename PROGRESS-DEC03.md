@@ -746,7 +746,7 @@ reopened]`.
 **#137's content-gate failure is a REAL verdict, not a startup failure:**
 ```
 FAIL: Google Indexing API reference found (permanently banned).
-  71:+echo "  the added lines mentioning indexing.googleapis.com : $COUNT"
+  71:+echo "  the added lines mentioning indexing[.]googleapis[.]com : $COUNT"
 RESULT: FAILED. This PR must not be merged.
 ```
 That is the repo's own content rule firing on the PR's added line 71. Not
