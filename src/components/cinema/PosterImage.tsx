@@ -105,7 +105,10 @@ export default function PosterImage({
     return (
       <div
         className={`relative overflow-hidden ${className}`}
-        style={width && height ? { width, height } : undefined}
+        // The inline size is only a fallback: when the caller supplies classes
+        // (e.g. "w-full h-[280px] md:h-[450px]") they must win, or the box is
+        // pinned to the intrinsic pixel size and the grid stops being fluid.
+        style={!className && width && height ? { width, height } : undefined}
       >
         {showPlaceholder ? (
           placeholder

@@ -59,6 +59,14 @@ async function main() {
     await route.continue();
   });
   await p2.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  // The cinema grid sits below the hero, and its images are lazy — scroll it
+  // into view so the poster requests are actually made (and actually fail).
+  await p2.evaluate(() => {
+    const el = document.querySelector('section:nth-of-type(2)') || document.body;
+    el.scrollIntoView();
+  });
+  await p2.waitForTimeout(3000);
+  await p2.evaluate(() => window.scrollBy(0, 400));
   await p2.waitForTimeout(2500);
 
   const fallback = await p2.evaluate(() => {
