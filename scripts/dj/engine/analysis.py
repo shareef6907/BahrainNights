@@ -95,6 +95,8 @@ import boot  # noqa: E402,F401  (shims, must be first)
 
 import numpy as np  # noqa: E402
 
+from . import refine as refine_module  # noqa: E402
+
 # ---------------------------------------------------------------------------
 # CONSTANTS
 # ---------------------------------------------------------------------------
@@ -246,6 +248,8 @@ class Analysis:
     integrated_lufs: Optional[float] = None
     #: The measured true peak, in dBTP.
     true_peak_dbtp: Optional[float] = None
+    #: The step 6a refinement result, so the measurement is on record.
+    refinement: Any = None
     #: True when the analysis could not establish a usable beatgrid.
     failed: bool = False
     #: Why it failed, when it did.
@@ -914,6 +918,32 @@ def analyse(file: str) -> Analysis:
 
     result.beats_s = [float(b) for b in beats]
     result.downbeats_s = [float(d) for d in downbeats]
+
+    # --- STEP 6a: SUB-FRAME REFINEMENT ---
+    #
+    # madmom's beat positions are on a 100 frames-per-second grid, so
+    # every one of them is a multiple of 0.01 s. The true downbeat is
+    # almost never on that grid, so the quantisation is a floor on the
+    # error and it consumes most of the 15 ms gate before any musical
+    # judgement is made.
+    #
+    # Each beat is snapped to the ONSET PEAK within one frame either
+    # side. Synthetic kicks survive the quantisation; live percussion
+    # does not, because a live kick is a rise rather than a step and
+    # the 10 ms frame can sit anywhere on it - and the error is
+    # BIASED, not just noisy.
+    #
+    # This happens BEFORE the tempo and the grid are fitted, so the
+    # whole grid is built on the refined positions.
+    refinement = refine_module.refine_beats(
+        mono,
+        result.beats_s,
+        result.downbeats_s,
+        sample_rate=ANALYSIS_SAMPLE_RATE,
+    )
+    result.beats_s = list(refinement.beats_s)
+    result.downbeats_s = list(refinement.downbeats_s)
+    result.refinement = refinement
 
     if len(result.beats_s) < 4:
         result.failed = True
