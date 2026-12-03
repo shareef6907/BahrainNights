@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import Image from 'next/image';
 import { Ticket, Heart, ExternalLink, MapPin, Phone, Mail, Globe, Building2, CalendarX } from 'lucide-react';
 import EventHero from '@/components/events/EventHero';
 import EventDetails from '@/components/events/EventDetails';
@@ -14,6 +13,7 @@ import SimilarEvents from '@/components/events/SimilarEvents';
 import CrossPromoServices from '@/components/CrossPromoServices';
 import { Event } from '@/components/events/EventCard';
 import { useTranslation } from '@/lib/i18n';
+import SafeImage from '@/components/common/SafeImage';
 
 interface HostedByVenue {
   id: string;
@@ -66,7 +66,8 @@ interface EventData {
     website?: string;
   };
   startDate: string;
-  endDate: string;
+  /** Optional: a date-only event has no end. */
+  endDate?: string;
 }
 
 interface EventDetailClientProps {
@@ -245,11 +246,12 @@ export default function EventDetailClient({ event, similarEvents }: EventDetailC
                   >
                     <div className="relative w-16 h-16 rounded-xl overflow-hidden bg-white/10 flex-shrink-0">
                       {event.hostedByVenue.logo ? (
-                        <Image
+                        <SafeImage
                           src={event.hostedByVenue.logo}
                           alt={event.hostedByVenue.name}
+                          title={event.hostedByVenue.name}
                           fill
-                          className="object-cover group-hover:scale-110 transition-transform"
+                          imageClassName="object-cover group-hover:scale-110 transition-transform"
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">

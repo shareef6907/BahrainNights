@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { MapPin, Calendar, Clock, Share2 } from 'lucide-react';
-import Image from 'next/image';
+import SafeImage from '@/components/common/SafeImage';
 
 interface EventHeroProps {
   title: string;
@@ -46,11 +46,12 @@ export default function EventHero({
         className="absolute inset-0"
         style={mounted ? { y } : undefined}
       >
-        <Image
+        <SafeImage
           src={image}
           alt={title}
+          title={title}
           fill
-          className="object-cover object-top"
+          imageClassName="object-cover object-top"
           priority
           sizes="100vw"
         />

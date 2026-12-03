@@ -236,6 +236,8 @@ export interface ListingEvent {
   venue: string | null;
   category: string | null;
   image: string | null;
+  /** WHICH source supplied the image: 'flyer' | 'og:image' | null. */
+  imageSource: 'flyer' | 'og:image' | null;
   bookingUrl: string | null;
   listingMonth: string;
   listingDay: string;
@@ -286,6 +288,7 @@ export function parseListingCards(itemsHtml: string): ListingEvent[] {
       venue: venueM ? stripTags(venueM[1]) || null : null,
       category: categoryM ? stripTags(categoryM[1]) || null : null,
       image: imageM ? decodeEntities(imageM[1]) : null,
+      imageSource: null,
       bookingUrl: bookingM ? decodeEntities(bookingM[1]) : null,
       listingMonth: date.start.month,
       listingDay: date.start.day,
@@ -343,6 +346,130 @@ export async function fetchArticleId(slug: string): Promise<string | null> {
 }
 
 /**
+ * The detail page, and the time it LITERALLY DISPLAYS.
+ *
+ * The detail page puts the event's time in `status-time-wrapper`
+ * ("12:00 PM - 10:00 PM"). When the event has no time — a day-long
+ * festival — that wrapper is simply ABSENT. Its absence is the fact:
+ * the source shows no time, so we store no time.
+ *
+ * The page also carries an `og:image` — the fallback poster, used when the
+ * listing card has no usable flyer.
+ *
+ * One request serves all three, so this replaces `fetchArticleId` rather
+ * than adding a second fetch.
+ */
+export async function fetchDetailPage(
+  slug: string
+): Promise<{ articleId: string | null; timeText: string | null; ogImage: string | null }> {
+  const res = await politeFetch(`${SOURCE_BASE}/en/${slug}`);
+  if (!res || !res.ok) return { articleId: null, timeText: null, ogImage: null };
+  const html = await res.text();
+  const m = /id="hdnArtId"[^>]*value="(\d+)"/i.exec(html) || /value="(\d+)"[^>]*id="hdnArtId"/i.exec(html);
+  const ogM =
+    /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i.exec(html) ||
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i.exec(html);
+  return {
+    articleId: m ? m[1] : null,
+    timeText: rawTimeTextFromDetail(html),
+    ogImage: ogM ? decodeEntities(ogM[1]) : null,
+  };
+}
+
+/**
+ * HEAD-validate an image URL before it goes near the database.
+ *
+ * A poster that 404s, or that serves "text/html" because the site answered
+ * with an error page, renders as a BROKEN IMAGE on the live site — which is
+ * exactly what shipped. So: 200 and an image content-type, or nothing.
+ *
+ * Retry once, then give up and return null. A null image renders as the
+ * branded placeholder, which is honest; a broken image is not.
+ */
+export async function validateImageUrl(url: string | null): Promise<string | null> {
+  if (!url) return null;
+  const absolute = url.startsWith('//') ? `https:${url}` : url;
+  if (!/^https?:\/\//i.test(absolute)) return null;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(absolute, {
+        method: 'HEAD',
+        redirect: 'follow',
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) continue;
+      const type = (res.headers.get('content-type') || '').toLowerCase();
+      if (type.startsWith('image/')) return absolute;
+      // Some CDNs answer HEAD with a generic type but serve the image fine
+      // on GET. One GET with a Range request settles it without pulling the
+      // whole file.
+      if (!type || type === 'application/octet-stream') {
+        const get = await fetch(absolute, {
+          method: 'GET',
+          headers: { Range: 'bytes=0-31' },
+          signal: AbortSignal.timeout(15000),
+        });
+        const getType = (get.headers.get('content-type') || '').toLowerCase();
+        if (get.ok && getType.startsWith('image/')) return absolute;
+      }
+    } catch {
+      /* retry once */
+    }
+  }
+  return null;
+}
+
+/**
+ * THE POSTER FALLBACK ORDER.
+ *
+ *   1. the source's own flyer (the listing card's <img>)
+ *   2. og:image from the event's own detail page
+ *   3. null — which the site renders as a branded placeholder
+ *
+ * Returns the URL and WHICH source won, so the row records it.
+ */
+export async function resolveEventImage(
+  flyerUrl: string | null,
+  ogImageUrl: string | null
+): Promise<{ url: string | null; source: 'flyer' | 'og:image' | null }> {
+  const flyer = await validateImageUrl(flyerUrl);
+  if (flyer) return { url: flyer, source: 'flyer' };
+  const og = await validateImageUrl(ogImageUrl);
+  if (og) return { url: og, source: 'og:image' };
+  return { url: null, source: null };
+}
+
+/**
+ * Parse the source's own time text into a start and an end.
+ *
+ *   "12:00 PM - 10:00 PM"  →  { start: "12:00", end: "22:00" }
+ *   "8:00 PM"              →  { start: "20:00", end: null }
+ *   ""  or  null           →  { start: null,    end: null }   ← NO TIME
+ *
+ * A single time means the source gives a start and no end. Two tokens mean
+ * a range. Anything unparseable yields nulls — never a default.
+ */
+export function parseTimeRange(timeText: string | null): { start: string | null; end: string | null } {
+  if (!timeText || !timeText.trim()) return { start: null, end: null };
+  const tokens = timeText.split(/\s*[-–—]\s*|\s+to\s+/i).map((t) => t.trim()).filter(Boolean);
+  const toHm = (token: string): string | null => {
+    const m = /^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/.exec(token.trim());
+    if (!m) return null;
+    let h = Number(m[1]);
+    const min = Number(m[2]);
+    const ampm = (m[3] || '').toLowerCase();
+    if (ampm === 'pm' && h !== 12) h += 12;
+    if (ampm === 'am' && h === 12) h = 0;
+    if (h > 23 || min > 59) return null;
+    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+  };
+  const start = tokens.length ? toHm(tokens[0]) : null;
+  const end = tokens.length > 1 ? toHm(tokens[1]) : null;
+  return { start, end };
+}
+
+/**
  * Normalised title, for cross-source dedupe against Platinumlist.
  * Lowercased, punctuation stripped, whitespace collapsed.
  */
@@ -393,14 +520,20 @@ export interface ScrapedEvent {
   venue: string | null;
   category: string | null;
   image: string | null;
+  /** WHICH source supplied the image: 'flyer' | 'og:image' | null. */
+  imageSource: 'flyer' | 'og:image' | null;
   bookingUrl: string | null;
   articleId: string;
   /** null when the page has no ICS (a festival hub page, not an event article). */
   ics: IcsInfo | null;
   startDate: string;
   endDate: string;
+  /** NULL when the source displays no time. Never a default. */
   startTime: string | null;
+  /** NULL when the source displays no end time. Never a default. */
   endTime: string | null;
+  /** The source's own time text, verbatim. Empty/null means NO TIME. */
+  rawTimeText: string | null;
   listingDate: string | null;
   listingEndDate: string | null;
   listingDateText: string;
@@ -452,7 +585,15 @@ export async function scrapeAll(onProgress?: (msg: string) => void): Promise<Scr
 
   const out: ScrapedEvent[] = [];
   for (const card of cards) {
-    const articleId = await fetchArticleId(card.slug);
+    const detail = await fetchDetailPage(card.slug);
+    const detailTimeText = detail.timeText;
+    const articleId = detail.articleId;
+
+    // THE POSTER: flyer -> og:image -> null, each HEAD-validated.
+    const resolvedImage = await resolveEventImage(card.image, detail.ogImage);
+    if (card.image && !resolvedImage.url) {
+      log(`  flyer unusable, og:image ${resolvedImage.source ? 'used' : 'unusable too'}: ${card.slug}`);
+    }
     const ics = articleId ? await fetchIcs(articleId, card.slug) : null;
 
     const listingDate = bahrainCalendarDate(card.listingMonth, card.listingDay, card.listingYear);
@@ -466,16 +607,12 @@ export async function scrapeAll(onProgress?: (msg: string) => void): Promise<Scr
 
     let startDate: string;
     let endDate: string;
-    let startTime: string | null;
-    let endTime: string | null;
     let dateMismatch = false;
 
     if (ics) {
       // ── THE DATES. Bahrain wall clock, explicit zone. ────────────────
       startDate = bahrainCalendarDateFromInstant(ics.startInstant);
       endDate = bahrainCalendarDateFromInstant(ics.endInstant);
-      startTime = bahrainWallClock(ics.startInstant);
-      endTime = bahrainWallClock(ics.endInstant);
       // The listing card and the ICS must agree on the START day.
       dateMismatch = !!(listingDate && listingDate !== startDate);
     } else {
@@ -486,17 +623,36 @@ export async function scrapeAll(onProgress?: (msg: string) => void): Promise<Scr
       }
       startDate = listingDate;
       endDate = listingEndDate ?? listingDate;
-      startTime = null;
-      endTime = null;
       log(`  hub page (no ICS, using listing dates): ${card.slug} ${startDate} → ${endDate}`);
     }
+
+    /*
+     * THE TIME — and this is where the first run went wrong.
+     *
+     * The ICS instant carries a TIME-OF-DAY, but for an event whose source
+     * page displays no time it is MIDNIGHT — a placeholder, not a fact. The
+     * first run turned that placeholder into a real "00:00" start and a
+     * "00:00 - 23:59" span, and the site rendered "Thursday, December 3,
+     * 2026 · 12:00 AM" for a day-long festival. We invented it.
+     *
+     * So the time comes from ONE place only: the time the source LITERALLY
+     * DISPLAYS. The detail page shows it in `status-time-wrapper`
+     * ("12:00 PM - 10:00 PM"). If the source displays no time, the stored
+     * time is NULL. A NULL is correct data; a midnight default is invented
+     * data.
+     */
+    const rawTimeText = detailTimeText ?? card.listingTimeText ?? null;
+    const parsed = rawTimeText ? parseTimeRange(rawTimeText) : { start: null, end: null };
+    const startTime = parsed.start;
+    const endTime = parsed.end;
 
     out.push({
       slug: card.slug,
       title: card.title || ics?.title || '',
       venue: card.venue || ics?.location || null,
       category: card.category,
-      image: card.image,
+      image: resolvedImage.url,
+      imageSource: resolvedImage.source,
       bookingUrl: card.bookingUrl,
       articleId: articleId ?? card.slug,
       ics,
@@ -504,6 +660,7 @@ export async function scrapeAll(onProgress?: (msg: string) => void): Promise<Scr
       endDate,
       startTime,
       endTime,
+      rawTimeText,
       listingDate,
       listingEndDate,
       listingDateText: card.listingDateText,
@@ -523,69 +680,110 @@ export interface ParityRow {
   source_ics_range: string;
   stored: string;
   rendered: string;
+  /** THE NEW COLUMN: did the source actually display a time? */
+  source_had_a_time: string;
   match: boolean;
+  /** Assertion failures for this row. Empty = clean. */
+  violations: string[];
 }
 
 /**
- * THE MANDATORY DATE-PARITY GATE.
+ * THE MANDATORY DATE-PARITY GATE — upgraded.
  *
- * "pick 10 events spread across the range and print a 3-column table — source
- *  page date/time, stored DB value, rendered site value. All 10 must match
- *  exactly. If even one does not, ABORT the publish, insert nothing, and
- *  report the mismatch."
+ * The first version of this gate passed 10/10 WHILE THE SITE WAS SHIPPING
+ * INVENTED TIMES, because it only asked "does the stored value match the
+ * source?" and the stored value had been derived from a midnight
+ * PLACEHOLDER in the ICS. Measuring source-vs-stored is not enough: the
+ * stored value can be wrong in BOTH columns at once.
  *
- * The gate re-derives the Bahrain values FROM THE RAW SOURCE STRINGS and
- * requires an exact match against what was stored. It is a genuine
- * round-trip check, not a tautology: if the derivation and the storage ever
- * diverge, this fails.
+ * So the gate now asserts BOTH halves:
+ *   1. WHAT WE HAVE MATCHES THE SOURCE, and
+ *   2. WE HAVE NOT MANUFACTURED ANYTHING THE SOURCE DID NOT CONTAIN.
  *
- * Two kinds of row:
- * - ICS-backed: re-derive from the raw ICS stamp (`20261204T090000Z`).
- * - Listing-backed (festival hub pages, no ICS): re-derive from the listing's
- *   own raw date text (`Dec 01 2026`), which is already a Bahrain wall-clock
- *   string and must NOT be converted.
+ * The new assertions:
+ *   a) raw_time_text empty  →  parsed time is null AND nothing renders a time.
+ *   b) No 00:00 start unless raw_time_text literally shows midnight.
+ *   c) No 00:00–23:59 span unless the source says all-day.
+ *   d) The table keeps source-vs-DB-vs-rendered and gains "source had a time?".
+ *
+ * Any violation fails the run and publishes nothing.
  */
 export function buildParityGate(events: ScrapedEvent[], count = 10): ParityRow[] {
   const spread = pickSpread(events, count);
   return spread.map((e) => {
+    const violations: string[] = [];
+
     let rederivedDate: string | null = null;
-    let rederivedTime: string | null = null;
     let rederivedEndDate: string | null = null;
-    let rederivedEndTime: string | null = null;
     let sourceRange: string;
 
     if (e.ics) {
       const s = parseIcsInstant(e.ics.rawStart);
       const en = parseIcsInstant(e.ics.rawEnd);
       rederivedDate = s ? bahrainCalendarDateFromInstant(s) : null;
-      rederivedTime = s ? bahrainWallClock(s) : null;
       rederivedEndDate = en ? bahrainCalendarDateFromInstant(en) : null;
-      rederivedEndTime = en ? bahrainWallClock(en) : null;
       sourceRange = `${e.ics.rawStart}/${e.ics.rawEnd}`;
     } else {
-      // Listing-backed: re-parse the raw listing text.
       rederivedDate = e.listingDate;
       rederivedEndDate = e.listingEndDate ?? e.listingDate;
-      rederivedTime = null;
-      rederivedEndTime = null;
       sourceRange = `${e.listingDateText}${e.listingEndDateText ? ' - ' + e.listingEndDateText : ''} (listing)`;
     }
 
-    const match =
-      rederivedDate === e.startDate &&
-      rederivedEndDate === e.endDate &&
-      (e.ics
-        ? rederivedTime === e.startTime && rederivedEndTime === e.endTime
-        : e.startTime === null && e.endTime === null);
+    // ── The original check: does what we have match the source? ──────────
+    let match = rederivedDate === e.startDate && rederivedEndDate === e.endDate;
+
+    // ── (a) No source time → no stored time. ────────────────────────────
+    const rawEmpty = !e.rawTimeText || !e.rawTimeText.trim();
+    if (rawEmpty && (e.startTime !== null || e.endTime !== null)) {
+      violations.push(
+        `raw_time_text is empty but a time was stored (start=${e.startTime} end=${e.endTime})`
+      );
+      match = false;
+    }
+
+    // ── (b) No 00:00 start unless the source literally shows midnight. ───
+    if (e.startTime === '00:00') {
+      const showsMidnight = !!e.rawTimeText && /12:00\s*AM/i.test(e.rawTimeText);
+      if (!showsMidnight) {
+        violations.push(
+          `start_time is 00:00 but raw_time_text ${JSON.stringify(e.rawTimeText ?? null)} does not literally show midnight`
+        );
+        match = false;
+      }
+    }
+
+    // ── (c) No 00:00–23:59 span unless the source says all-day. ────────
+    if (e.startTime === '00:00' && e.endTime === '23:59') {
+      const allDay = !!e.rawTimeText && /all\s*day/i.test(e.rawTimeText);
+      if (!allDay) {
+        violations.push(
+          `a 00:00-23:59 span was stored but the source does not say all-day (raw_time_text=${JSON.stringify(e.rawTimeText ?? null)})`
+        );
+        match = false;
+      }
+    }
+
+    // ── The stored time must be derivable from the raw source string. ────
+    if (!rawEmpty) {
+      const reparsed = parseTimeRange(e.rawTimeText);
+      if (reparsed.start !== e.startTime || reparsed.end !== e.endTime) {
+        violations.push(
+          `stored time ${e.startTime ?? 'null'}-${e.endTime ?? 'null'} does not match the raw source text ${JSON.stringify(e.rawTimeText)} (${reparsed.start ?? 'null'}-${reparsed.end ?? 'null'})`
+        );
+        match = false;
+      }
+    }
 
     return {
       title: e.title,
       source_page_date: e.listingDateText + (e.listingEndDateText ? ` - ${e.listingEndDateText}` : ''),
-      source_page_time: e.listingTimeText ?? (e.ics ? e.ics.rawStart : 'n/a (hub page)'),
+      source_page_time: e.rawTimeText ?? 'no time shown',
       source_ics_range: sourceRange,
       stored: `${e.startDate} ${e.startTime ?? '(no time)'} → ${e.endDate} ${e.endTime ?? '(no time)'}`,
-      rendered: `${e.startDate} ${e.startTime ?? ''}`.trim(),
+      rendered: `${e.startDate}${e.startTime ? ' ' + e.startTime : ' (date only)'}`,
+      source_had_a_time: e.rawTimeText ? 'yes' : 'no',
       match,
+      violations,
     };
   });
 }

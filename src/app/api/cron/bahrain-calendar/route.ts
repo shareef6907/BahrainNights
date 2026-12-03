@@ -120,6 +120,9 @@ export async function GET(req: NextRequest) {
             .from('events')
             .update({
               ...row,
+              // is_hidden is deliberately NOT written: visibility is changed
+              // only by an explicit hide/unhide operation, never by a re-sync.
+              is_hidden: own.is_hidden,
               slug: isUnusableSlug(existingSlug) ? row.slug : existingSlug,
             })
             .eq('id', own.id);
@@ -251,6 +254,8 @@ function buildDbRow(e: ScrapedEvent): Record<string, any> {
     city: e.venue,
     featured_image: e.image,
     cover_url: e.image,
+    // WHICH source supplied the poster: 'flyer' | 'og:image' | null.
+    image_source: e.imageSource,
     booking_url: e.bookingUrl,
     source: 'bahrain_calendar',
     source_name: 'bahrain_calendar',
@@ -258,12 +263,16 @@ function buildDbRow(e: ScrapedEvent): Record<string, any> {
     source_url: e.ics ? e.ics.sourceUrl : `${SOURCE_BASE}/en/${e.slug}`,
     // THE AUDIT TRAIL. Never derived, never reformatted.
     raw_date_text: e.ics ? e.ics.rawStart : `${e.listingDateText}${e.listingEndDateText ? ' - ' + e.listingEndDateText : ''}`,
-    raw_time_text: e.listingTimeText ?? (e.ics ? e.ics.rawStart : null),
+    // The source's OWN time text, verbatim. NULL when the source shows no
+    // time - and then the parsed time is NULL too. Never a midnight default.
+    raw_time_text: e.rawTimeText,
     raw_end_date_text: e.ics ? e.ics.rawEnd : (e.listingEndDateText ?? null),
     raw_end_time_text: e.endTime,
     status: 'published',
     is_active: true,
-    is_hidden: false,
+    // New rows are HIDDEN by default: they do not appear on the site until
+    // they have been reviewed and explicitly unhidden.
+    is_hidden: true,
     is_featured: false,
     updated_at: new Date().toISOString(),
     last_scraped_at: new Date().toISOString(),
