@@ -180,6 +180,24 @@ def key_to_camelot(text: str) -> Optional[str]:
     return camelot_for(note, mode)
 
 
+def is_incomparable_key(text: str) -> bool:
+    """Is this annotation a key that CANNOT be compared?
+
+    The GiantSteps annotations include "B other" and "F other" - a
+    key with no mode at all. There is no Camelot position for a key
+    with no mode, so no detector can ever agree with one.
+    """
+    if not text:
+        return True
+    for alternative in text.split('|'):
+        candidate = alternative.strip().lower()
+        if not candidate:
+            continue
+        if 'other' in candidate:
+            return True
+    return False
+
+
 def key_matches(
     detected_camelot: Optional[str],
     truth: Optional[str],
@@ -298,12 +316,31 @@ def measure_track(track: Track) -> Dict[str, Any]:
     # --- KEY ---
     if track.truth_key is not None:
         record['truth_key'] = track.truth_key
-        matches = key_matches(record.get('detected_camelot'), track.truth_key)
-        if matches is None:
-            record['key_status'] = 'FAIL'
-            record['key_note'] = 'the truth key could not be parsed'
+        # A KEY WITH NO MODE IS NOT COMPARABLE.
+        #
+        # The annotations include "B other" and "F other" - a key with
+        # no mode at all. There is no Camelot position for those, and
+        # a detector can never agree with them, so scoring them as
+        # failures is scoring a comparison that cannot exist.
+        #
+        # They are EXCLUDED from the key denominator, which is the
+        # "null is load-bearing" rule applied to the key criterion:
+        # a track with no comparable truth is not a key test.
+        if is_incomparable_key(track.truth_key):
+            record['key_status'] = 'NOT COMPARABLE'
+            record['key_note'] = (
+                'the annotated key has no mode, so there is no wheel '
+                'position to compare against'
+            )
         else:
-            record['key_status'] = 'PASS' if matches else 'FAIL'
+            matches = key_matches(
+                record.get('detected_camelot'), track.truth_key
+            )
+            if matches is None:
+                record['key_status'] = 'FAIL'
+                record['key_note'] = 'the truth key could not be parsed'
+            else:
+                record['key_status'] = 'PASS' if matches else 'FAIL'
 
     # --- BEAT ALIGNMENT, where the truth has beats ---
     if track.truth_beats:
@@ -352,6 +389,10 @@ def build_criteria(
             result.rows.append(record)
 
         if 'truth_key' in record:
+            if record.get('key_status') == 'NOT COMPARABLE':
+                # A track with no comparable truth is NOT in the
+                # denominator. It is not a pass and it is not a fail.
+                continue
             result = criteria['key']
             result.n_tested += 1
             if record.get('key_status') == 'PASS':

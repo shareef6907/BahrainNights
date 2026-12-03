@@ -52,7 +52,7 @@ def main() -> None:
     print('=== RE-DETECTING THE KEY ON %d TRACKS ===' % len(targets))
     print('')
 
-    from measure_real import camelot_for, parse_key
+    from measure_real import camelot_for, is_incomparable_key, parse_key
 
     RELATIVE = {
         '8B': '5A', '5A': '8B', '3B': '12A', '12A': '3B',
@@ -66,6 +66,7 @@ def main() -> None:
     tested = 0
     passed = 0
     unparsed = 0
+    incomparable = 0
     buckets = {}
 
     with ProcessPoolExecutor(max_workers=20) as pool:
@@ -80,6 +81,17 @@ def main() -> None:
             record['detected_scale'] = scale
             record['detected_camelot'] = camelot
             record['detected_key_confidence'] = confidence
+
+            # A KEY WITH NO MODE IS NOT COMPARABLE, so it is not in
+            # the denominator at all.
+            if is_incomparable_key(truth):
+                record['key_status'] = 'NOT COMPARABLE'
+                record['key_note'] = (
+                    'the annotated key has no mode, so there is no wheel '
+                    'position to compare against'
+                )
+                incomparable += 1
+                continue
 
             tested += 1
             truth_parsed = parse_key(truth)
@@ -122,6 +134,9 @@ def main() -> None:
     print('  n passed : %d' % passed)
     print('  n failed : %d' % (tested - passed))
     print('  the pass rate: %.1f%%' % (100.0 * passed / max(1, tested)))
+    print('  EXCLUDED as not comparable: %d' % incomparable)
+    print('    (an annotated key with no mode, like "B other", has no')
+    print('    Camelot position, so it is not a key test at all)')
     print('')
     print('  THE FAILURES BY THE DETECTOR confidence')
     print('')
