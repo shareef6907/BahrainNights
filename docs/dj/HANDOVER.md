@@ -364,10 +364,22 @@ that must be understood before it is used:
 **A SECOND DATASET IS NEEDED FOR THE RAW-AUDIO GATE.** The gate in
 the brief is about a beatgrid from AUDIO.
 
-**The ballroom and candombe archives were interrupted.** The partial
-downloads are in `/Users/cheypunova/dj-datasets/` as `.part` files.
-**A resume was started when the project was paused** and may still be
-running; check with:
+**The candombe archive IS downloaded and verified** — 2,072,957,923
+bytes, the exact size Zenodo publishes, and the md5 matches:
+
+```
+beat_this_candombe.zip  2072957923  6c30e2114f358e543a7decf955b28c0c
+```
+
+**That is the 35 live-percussion tracks with downbeat truth, and it
+is the dataset that matters most for the gate.** It needs extracting:
+
+```
+bash scripts/dj/extract_beat_this_audio.sh candombe
+```
+
+**The ballroom archive was still downloading when the project was
+paused.** Check with:
 
 ```
 ls -la ~/dj-datasets/beat_this_*.part
