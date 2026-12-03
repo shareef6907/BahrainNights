@@ -695,12 +695,13 @@ async function checkNoDuplicates() {
  */
 async function checkNoBlankImages() {
   const problems = [];
+  let report = null;
   const page = await browser.newPage();
   try {
     await page.goto(`${BASE}/events`, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
-    await sleep(3000);
+    await sleep(3500);
 
-    const report = await page.evaluate(() => {
+    report = await page.evaluate(() => {
       const imgs = Array.from(document.querySelectorAll('img'));
       const broken = [];
       const empty = [];
@@ -711,26 +712,48 @@ async function checkNoBlankImages() {
         if (!src) {
           empty.push(alt || '(no alt)');
         } else if (img.complete && img.naturalWidth === 0) {
+          // A failed <img> is the browser's broken-image rendering, which
+          // shows the ALT TEXT on the page. That is exactly the bug.
           broken.push(alt || src.slice(0, 60));
         }
       }
-      placeholders = document.querySelectorAll('[data-testid="safe-image-placeholder"],[data-testid="poster-placeholder"]').length;
-      // Raw alt text visible on the page: an alt string appearing as body text
-      // means the image failed and the alt was rendered in its place.
-      const bodyText = document.body.innerText || '';
-      const rawAlt = [];
-      for (const img of imgs) {
-        const alt = (img.getAttribute('alt') || '').trim();
-        if (alt && alt.length > 8 && bodyText.includes(alt)) rawAlt.push(alt.slice(0, 60));
+      placeholders = document.querySelectorAll(
+        '[data-testid="safe-image-placeholder"],[data-testid="poster-placeholder"]'
+      ).length;
+
+      /*
+       * THE EMPTY-CARD SIGNATURE.
+       *
+       * The original bug on /events was a card that rendered NO image
+       * element at all when src was empty — an empty dark rectangle, with
+       * not even alt text. So for every event title on the page, walk up
+       * to its card and require EITHER a loaded image OR a branded
+       * placeholder. Neither = the card renders nothing.
+       */
+      const PLACEHOLDER =
+        '[data-testid="safe-image-placeholder"],[data-testid="poster-placeholder"]';
+      const titles = Array.from(document.querySelectorAll('h3'));
+      const cardsWithNothing = [];
+      for (const h of titles) {
+        let node = h.parentElement;
+        let found = false;
+        let guard = 0;
+        while (node && guard++ < 10) {
+          if (node.querySelector('img') || node.querySelector(PLACEHOLDER)) {
+            found = true;
+            break;
+          }
+          node = node.parentElement;
+        }
+        if (!found) cardsWithNothing.push((h.textContent || '').trim().slice(0, 60));
       }
-      return { total: imgs.length, broken, empty, placeholders, rawAlt };
+      return { total: imgs.length, broken, empty, placeholders, cardsWithNothing };
     });
 
-    for (const b of report.broken) problems.push(`/events has a broken image: "${b}"`);
+    for (const b of report.broken) problems.push(`/events has a broken image (renders raw alt text): "${b}"`);
     for (const e of report.empty) problems.push(`/events has an image element with no src: "${e}"`);
-    for (const r of report.rawAlt) problems.push(`/events renders raw alt text as visible text: "${r}"`);
-    if (report.placeholders === 0 && report.total > 0) {
-      problems.push('/events shows images but not one branded placeholder — the fallback may not be wired');
+    for (const c of report.cardsWithNothing) {
+      problems.push(`/events has a card with neither an image nor a placeholder: "${c}"`);
     }
   } catch (e) {
     problems.push(`/events could not be read: ${e.message}`);
@@ -739,7 +762,8 @@ async function checkNoBlankImages() {
   record(
     '12. no blank images, no raw alt text',
     problems.length === 0,
-    `${report ? report.total : 0} image(s) on /events`,
+    `${report ? report.total : 0} image(s), ${report ? report.placeholders : 0} placeholder(s), ` +
+      `${report ? report.cardsWithNothing.length : 0} card(s) with nothing`,
     problems
   );
 }
