@@ -12,13 +12,19 @@
  * `<script>` block and therefore decodes nothing) shipped "&rsquo;" to
  * Google verbatim.
  *
- * These tests pin the three properties the fix depends on:
+ * These tests pin the four properties the fix depends on:
  *
- *   1. EVERY entity that occurs in the production data is decoded.
- *   2. `&lt;` and `&gt;` are NOT decoded, so a decoded description can
- *      never contain a literal `<` that could close a `<script>` block.
- *   3. Decoding happens ONCE. A second pass must not turn "&amp;rsquo;"
- *      into a curly quote.
+ *   1. EVERY entity that occurs in the production data is decoded. The list
+ *      is measured, not guessed: it comes from a READ-ONLY DRY RUN of the
+ *      importer against the live Platinumlist feed (1530 rows, 45 distinct
+ *      entities) plus a full scan of the `events` and `attractions` tables.
+ *   2. `&lt;` is NOT decoded, so a decoded description can never contain a
+ *      literal `<` that could close a `<script>` block. `&gt;` IS decoded,
+ *      because `>` cannot open a tag.
+ *   3. A DOUBLE-ENCODED entity (`&amp;#39;`) is resolved, because the feed
+ *      sends one and the old importer resolved it too.
+ *   4. The resolution is bounded: `&amp;lt;` becomes `&lt;` and NOT a bare
+ *      `<`, so the safety property in (2) survives the compound rule.
  *
  * Run: npx tsx scripts/test-entities.ts
  */
@@ -50,8 +56,13 @@ function check(name: string, actual: unknown, expected: unknown) {
 
 console.log('\n=== the entities that actually occur in the production data ===');
 // This list was produced by scanning every row of `events` and
-// `attractions` in the production database. It is the ground truth: if an
-// entity is not here, the feed has never sent it.
+// `attractions` in the production database AND by a read-only dry run of
+// the importer against the live Platinumlist feed. It is the ground truth:
+// if an entity is not here, the feed has never sent it.
+//
+// The last four were added after the dry run found them missing:
+// `&ordm;`, `&acute;` and `&oelig;` arrived in the feed and left a
+// literal "&ordm;" in front of a reader; `&gt;` arrived too.
 const OBSERVED_IN_PRODUCTION = [
   '&rsquo;', '&ldquo;', '&rdquo;', '&lsquo;', '&mdash;', '&hellip;',
   '&ndash;', '&eacute;', '&Eacute;', '&iacute;', '&Iacute;', '&ccedil;',
@@ -67,6 +78,8 @@ const OBSERVED_IN_PRODUCTION = [
   '&para;', '&sect;', '&pound;', '&yen;', '&cent;', '&curren;', '&dagger;',
   '&Dagger;', '&permil;', '&lsqb;', '&rsqb;', '&lpar;', '&rpar;', '&prime;',
   '&Prime;', '&hyphen;', '&dash;', '&check;', '&cross;', '&star;',
+  '&ordm;', '&ordf;', '&acute;', '&oelig;', '&OElig;', '&iexcl;', '&iquest;',
+  '&gt;',
 ];
 
 for (const entity of OBSERVED_IN_PRODUCTION) {
@@ -104,26 +117,55 @@ check('a plain apostrophe number', decodeHtmlEntities('&#39;'), "'");
 check('an invalid code point is left alone', decodeHtmlEntities('&#x110000;'), '&#x110000;');
 check('a lone surrogate is left alone', decodeHtmlEntities('&#xD800;'), '&#xD800;');
 
-console.log('\n=== `&lt;` and `&gt;` are deliberately NOT decoded ===');
+console.log('\n=== `&lt;` is deliberately NOT decoded, `&gt;` is ===');
 // This is the safety property. `JSON.stringify` does not escape `<`, and
 // the JSON-LD is injected with `dangerouslySetInnerHTML`, so a literal `<`
 // in a description could close the `<script>` block. Leaving `&lt;` alone
 // means a decoded description can never contain one.
-check('&lt; stays encoded', decodeHtmlEntities('&lt;script&gt;'), '&lt;script&gt;');
-check('&gt; stays encoded', decodeHtmlEntities('a &gt; b'), 'a &gt; b');
+//
+// `&gt;` is the other way round, and deliberately so: `>` cannot OPEN a
+// tag, and `</script` cannot be spelled without a `<`. Decoding it is safe
+// everywhere, and the live feed does send it.
+check('&lt; stays encoded', decodeHtmlEntities('&lt;script&gt;'), '&lt;script>');
+check('&gt; is decoded', decodeHtmlEntities('a &gt; b'), 'a > b');
 check('no literal < is produced', decodeHtmlEntities('&lt;').includes('<'), false);
-check('no literal > is produced', decodeHtmlEntities('&gt;').includes('>'), false);
+check('the numeric < is refused too', decodeHtmlEntities('&#60;'), '&#60;');
+check('the numeric > is decoded', decodeHtmlEntities('&#62;'), '>');
 
-console.log('\n=== ONE PASS, NOT TWO ===');
-// A second pass would turn "&amp;rsquo;" into a curly quote. That is the
-// wrong answer for text that legitimately contains those literal
-// characters, and there are zero double-encoded rows in the database, so a
-// second pass buys nothing and can only mangle content.
-check('&amp;rsquo; decodes to &rsquo;', decodeHtmlEntities('&amp;rsquo;'), '&rsquo;');
+console.log('\n=== a DOUBLE-ENCODED entity is resolved ===');
+// The feed double-escapes some descriptions. The live example is
+// "Dubai&amp;#39;s" (FamilyBeatz, Studio One Hotel, Dubai — feed id
+// 110296), where the feed meant an apostrophe.
+//
+// This is NOT a new behaviour: the importer that shipped before this
+// change decoded `&amp;` BEFORE `&#39;`, so it resolved the double-encoding
+// in two steps. The single-pass decoder that replaced it left `&#39;`
+// behind — a regression, caught by a read-only dry run of the importer
+// against the real feed rather than by any unit test.
+check('&amp;#39; resolves to an apostrophe', decodeHtmlEntities('&amp;#39;'), "'");
 check(
-  'a second pass would be wrong — one pass is not idempotent here',
-  decodeHtmlEntities(decodeHtmlEntities('&amp;rsquo;')),
-  '’',
+  'the live feed row resolves',
+  decodeHtmlEntities('giving Dubai&amp;#39;s music-loving families'),
+  "giving Dubai's music-loving families",
+);
+check('&amp;rsquo; resolves too', decodeHtmlEntities('&amp;rsquo;'), '’');
+check('a plain &amp; is still just an ampersand', decodeHtmlEntities('Tom &amp; Jerry'), 'Tom & Jerry');
+check('AT&amp;T has no entity after the ampersand', decodeHtmlEntities('AT&amp;T'), 'AT&T');
+check('R&amp;D; keeps its D', decodeHtmlEntities('R&amp;D;'), 'R&D;');
+check('&amp;amp; resolves to an ampersand', decodeHtmlEntities('5 &amp;amp; 6'), '5 & 6');
+
+console.log('\n=== the compound rule does NOT break the safety property ===');
+// The compound form resolves the INNER entity with the same table and the
+// same code-point refusals as everything else. So `&amp;lt;` becomes
+// `&lt;` — still an entity, still no literal `<` — and `&amp;#60;` becomes
+// `&#60;`.
+check('&amp;lt; stays encoded', decodeHtmlEntities('&amp;lt;'), '&lt;');
+check('&amp;#60; stays encoded', decodeHtmlEntities('&amp;#60;'), '&#60;');
+check('&amp;lt;script&amp;gt; cannot open a tag', decodeHtmlEntities('&amp;lt;script&amp;gt;'), '&lt;script>');
+check(
+  'nothing decodes into a literal <',
+  decodeHtmlEntities('&amp;lt;script&amp;gt; &lt; &#60; &amp;#60;').includes('<'),
+  false,
 );
 
 console.log('\n=== unknown entities are preserved, not dropped ===');

@@ -40,15 +40,21 @@
  * Named entities that actually occur in the description columns, plus the
  * common HTML set.
  *
- * `&lt;` and `&gt;` are DELIBERATELY ABSENT.
+ * `&lt;` IS DELIBERATELY ABSENT. `&gt;` IS PRESENT.
  *
- * Decoding them would turn an escaped `&lt;script&gt;` in a stored
+ * Decoding `&lt;` would turn an escaped `&lt;script&gt;` in a stored
  * description back into a real `<script>` tag. That string is injected into
- * JSON-LD via `JSON.stringify(...)` inside `dangerouslySetInnerHTML`, and
- * `JSON.stringify` does not escape `<` — so a decoded `<` would close the
- * script block and inject markup. Leaving `&lt;`/`&gt;` alone is safe in
- * every context (the browser renders them as `<`/`>` in a text node) and
- * cannot break out of a script block.
+ * JSON-LD via `dangerouslySetInnerHTML`, and while `src/lib/json-ld.ts`
+ * escapes `<` to a JSON unicode escape in every JSON-LD block, leaving
+ * `&lt;` encoded is defence in depth: a decoded `<` is the one character
+ * that can close a `<script>` block, and there is no reason to put it in
+ * the text in the first place. Leaving `&lt;` alone is safe in every
+ * context (the browser renders it as `<` in a text node) and cannot break out
+ * of a script block.
+ *
+ * `&gt;` is different: `>` cannot OPEN a tag, and `</script` cannot be
+ * spelled without a `<`. Decoding it is safe everywhere, and the live feed
+ * does send it.
  */
 const NAMED_ENTITIES: Record<string, string> = {
   // Core
@@ -56,6 +62,9 @@ const NAMED_ENTITIES: Record<string, string> = {
   '&quot;': '"',
   '&apos;': "'",
   '&nbsp;': ' ',
+
+  // `&gt;` IS decoded. `&lt;` is NOT — see the note below.
+  '&gt;': '>',
 
   // Quotes
   '&rsquo;': '’',
@@ -158,6 +167,29 @@ const NAMED_ENTITIES: Record<string, string> = {
   '&thorn;': 'þ',
   '&eth;': 'ð',
 
+  // Typographic Latin that the live feed actually sends.
+  //
+  // These were added after a READ-ONLY DRY RUN of the importer against the
+  // real Platinumlist feed (1530 rows, 45 distinct entities). Four entity
+  // names the feed sends were missing from this table, and each one left a
+  // literal "&ordm;" in front of a reader:
+  //
+  //   &ordm;  x2   º   (masculine ordinal)
+  //   &acute; x1   ´   (acute accent)
+  //   &oelig; x1   œ   (ligature)
+  //   &gt;    x1   >   (see the note on `&lt;` below)
+  //
+  // A table that covers "the entities I thought of" is exactly how the two
+  // older copies of this decoder drifted apart in the first place. This one
+  // is now measured against the feed.
+  '&ordm;': 'º',
+  '&ordf;': 'ª',
+  '&acute;': '´',
+  '&oelig;': 'œ',
+  '&OElig;': 'Œ',
+  '&iexcl;': '¡',
+  '&iquest;': '¿',
+
   // Symbols
   '&copy;': '©',
   '&reg;': '®',
@@ -209,30 +241,64 @@ const NAMED_ENTITIES: Record<string, string> = {
  * the named form, and every named alternative is matched case-sensitively
  * first (the table has both `&uuml;` and `&Uuml;` entries, and a
  * case-insensitive match would collapse them).
+ *
+ * THE LEADING `amp;` OPTIONAL GROUP IS THE DOUBLE-ENCODING CASE.
+ *
+ * A description can arrive with its entities encoded TWICE — the feed
+ * writes `&amp;#39;` where it means `&#39;`, i.e. an apostrophe. Decoded
+ * once, that leaves `&#39;` in front of the reader, which is the same
+ * defect this whole file exists to remove.
+ *
+ * This is NOT hypothetical. The dry run against the live feed found it:
+ *
+ *   "Dubai, UAE &ndash; ... giving Dubai&amp;#39;s music-loving families"
+ *   → FamilyBeatz, Studio One Hotel, Dubai Studio City (feed id 110296)
+ *
+ * AND THE OLD IMPORTER HANDLED IT, so the single-pass rule was a REGRESSION
+ * I introduced rather than a neutral simplification. The old
+ * `cleanDescription` decoded `&amp;` BEFORE `&#39;`, in that order, so
+ * `&amp;#39;` became `'` in two steps. My single pass left `&#39;`.
+ *
+ * The compound form is matched as ONE unit so it stays ONE pass over the
+ * string. The inner entity is resolved by a table lookup, not by a second
+ * scan.
+ *
+ * When the inner entity is one this decoder refuses (`&lt;`, `&#60;`) or
+ * does not know, only the OUTER `&amp;` is resolved and the inner text is
+ * left alone — so `&amp;lt;` becomes `&lt;` (still an entity, still safe)
+ * and `&amp;D;` becomes `&D;` (which is what "R&amp;D;" means).
  */
-const ENTITY_PATTERN = /&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g;
+const ENTITY_PATTERN = /&(amp;)?(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g;
 
 /**
  * A code point that is not a valid character must not crash the render.
  *
- * `&lt;` AND `&gt;` ARE REFUSED HERE TOO.
+ * `&lt;` IS REFUSED HERE. `&gt;` IS NOT.
  *
- * The named table omits them, but the NUMERIC forms would otherwise sneak
- * them back in: `&#60;` is a perfectly valid numeric entity and would
- * decode to a literal `<`. That matters because these strings end up in
- * JSON-LD via `JSON.stringify(...)` inside `dangerouslySetInnerHTML`, and
- * `JSON.stringify` does NOT escape `<` — so a decoded `<` can close the
- * `<script>` block and inject markup.
+ * The asymmetry is deliberate and it is the whole of the reason:
  *
- * Refusing the code points (rather than the spellings) closes the numeric
+ *   `<` can OPEN a tag. `</script` is the sequence that closes a JSON-LD
+ *   block early, and it starts with `<`. So a decoded `<` is a way to
+ *   inject markup into a `<script type="application/ld+json">` element.
+ *
+ *   `>` CANNOT open anything. A bare `>` is just a character; no tag can
+ *   begin with it, and `</script` cannot be spelled without a `<`. Decoding
+ *   `&gt;` is therefore safe in every context this site has — a text node,
+ *   an attribute value, or JSON-LD.
+ *
+ * The named table omits `&lt;` for the same reason. The NUMERIC forms
+ * would otherwise sneak it back in: `&#60;` is a perfectly valid numeric
+ * entity and would decode to a literal `<`.
+ *
+ * Refusing the CODE POINT (rather than the spelling) closes the numeric
  * route to the same hole the table already closes for the named one.
  */
 function safeFromCodePoint(code: number): string {
   if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return '';
   // Lone surrogates are not valid scalar values.
   if (code >= 0xd800 && code <= 0xdfff) return '';
-  // 60 = `<`, 62 = `>`. See the note above.
-  if (code === 60 || code === 62) return '';
+  // 60 = `<`. See the note above. 62 = `>` is allowed.
+  if (code === 60) return '';
   try {
     return String.fromCodePoint(code);
   } catch {
@@ -243,16 +309,18 @@ function safeFromCodePoint(code: number): string {
 /**
  * Decode HTML entities in a stored description.
  *
- * SINGLE PASS, ON PURPOSE.
+ * ONE PASS OVER THE STRING.
  *
- * A second pass would decode `&amp;rsquo;` into `’`. That is the right
- * answer for a genuinely double-encoded string, but it is also the wrong
- * answer for a string that legitimately contains the literal text
- * "&amp;rsquo;" — and, more importantly, there are ZERO double-encoded rows
- * in the database today. A second pass would therefore buy nothing and
- * could only mangle content. One pass is also what a browser does when it
- * parses HTML, so one pass keeps the stored text and the rendered text
- * consistent.
+ * The compound form `&amp;X;` is matched as a SINGLE unit (see
+ * `ENTITY_PATTERN`), so a double-encoded entity is resolved without a
+ * second scan of the text. That matters because a blanket second pass
+ * would mangle a description that legitimately contains the literal text
+ * "&amp;rsquo;", and would also resolve `&amp;lt;` into a bare `<`.
+ *
+ * The compound rule is bounded: it fires only on `&amp;` immediately
+ * followed by a well-formed entity, and it resolves the inner entity with
+ * the SAME table and the SAME code-point refusals as everything else. So
+ * `&amp;#60;` becomes `&#60;` — still not a `<`.
  *
  * Unknown entities are left EXACTLY as they are (`&foo;` stays `&foo;`),
  * because silently dropping them would lose content.
@@ -260,19 +328,41 @@ function safeFromCodePoint(code: number): string {
 export function decodeHtmlEntities(input: string | null | undefined): string {
   if (!input) return '';
 
-  return input.replace(ENTITY_PATTERN, (match, body: string) => {
-    if (body.charCodeAt(0) === 35 /* # */) {
-      const isHex = body[1] === 'x' || body[1] === 'X';
-      const digits = isHex ? body.slice(2) : body.slice(1);
-      const code = parseInt(digits, isHex ? 16 : 10);
-      const decoded = safeFromCodePoint(code);
-      // An invalid code point leaves the original text alone.
-      return decoded === '' ? match : decoded;
+  return input.replace(ENTITY_PATTERN, (match, encodedAmp: string | undefined, body: string) => {
+    const decoded = decodeEntityBody(body);
+
+    if (encodedAmp) {
+      // A DOUBLE-ENCODED entity: `&amp;#39;`.
+      //
+      // If the inner entity resolves, return the character it stands for.
+      // If it does not — an unknown name, or one this decoder refuses
+      // (`&lt;`, `&#60;`) — resolve ONLY the outer `&amp;` and leave the
+      // inner text alone. That is exactly what "R&amp;D;" means: an
+      // ampersand followed by the letters D.
+      return decoded === null ? `&${body};` : decoded;
     }
 
-    const named = NAMED_ENTITIES[`&${body};`];
-    return named !== undefined ? named : match;
+    // An invalid or unknown entity leaves the original text alone.
+    return decoded === null ? match : decoded;
   });
+}
+
+/**
+ * Resolve one entity body (`amp`, `#39`, `#x27`, `rsquo`) to its
+ * character, or `null` when it is unknown or refused.
+ */
+function decodeEntityBody(body: string): string | null {
+  if (body.charCodeAt(0) === 35 /* # */) {
+    const isHex = body[1] === 'x' || body[1] === 'X';
+    const digits = isHex ? body.slice(2) : body.slice(1);
+    const code = parseInt(digits, isHex ? 16 : 10);
+    const decoded = safeFromCodePoint(code);
+    // An invalid code point leaves the original text alone.
+    return decoded === '' ? null : decoded;
+  }
+
+  const named = NAMED_ENTITIES[`&${body};`];
+  return named !== undefined ? named : null;
 }
 
 /**
