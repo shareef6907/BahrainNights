@@ -9,7 +9,7 @@ interface AddToCalendarProps {
   description: string;
   location: string;
   startDate: string; // ISO format: 2025-01-10T20:00:00
-  endDate: string;   // ISO format: 2025-01-10T23:00:00
+  endDate?: string;  // ISO format: 2025-01-10T23:00:00. Optional: a date-only event has no end.
 }
 
 export default function AddToCalendar({
@@ -43,17 +43,31 @@ export default function AddToCalendar({
     return date.replace(/[-:]/g, '').split('.')[0] + 'Z';
   };
 
+  /*
+   * A DATE-ONLY EVENT.
+   *
+   * When the source displays no time, the event has a date and no clock
+   * time. The calendar links must then be date-only too — an .ics with a
+   * fabricated DTEND of 23:59, or a Google link whose `dates` ends at a
+   * time we made up, puts a falsehood in the visitor's calendar.
+   *
+   * `endDate` is optional: when it is absent the event is a single day and
+   * the links carry the date alone.
+   */
+  const hasTime = /\d{2}:\d{2}/.test(startDate);
+  const effectiveEndDate = endDate || (hasTime ? startDate : `${startDate.slice(0, 10)}T23:59:00`);
+
   // Generate Google Calendar URL
   const googleCalendarUrl = `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
     title
-  )}&dates=${formatGoogleDate(startDate)}/${formatGoogleDate(endDate)}&details=${encodeURIComponent(
+  )}&dates=${formatGoogleDate(startDate)}/${formatGoogleDate(effectiveEndDate)}&details=${encodeURIComponent(
     description
   )}&location=${encodeURIComponent(location)}`;
 
   // Generate Outlook Calendar URL
   const outlookCalendarUrl = `https://outlook.live.com/calendar/0/deeplink/compose?subject=${encodeURIComponent(
     title
-  )}&startdt=${startDate}&enddt=${endDate}&body=${encodeURIComponent(
+  )}&startdt=${startDate}&enddt=${effectiveEndDate}&body=${encodeURIComponent(
     description
   )}&location=${encodeURIComponent(location)}`;
 
@@ -64,7 +78,7 @@ VERSION:2.0
 PRODID:-//BahrainNights//Event//EN
 BEGIN:VEVENT
 DTSTART:${formatICSDate(startDate)}
-DTEND:${formatICSDate(endDate)}
+DTEND:${formatICSDate(effectiveEndDate)}
 SUMMARY:${title}
 DESCRIPTION:${description.replace(/\n/g, '\\n')}
 LOCATION:${location}

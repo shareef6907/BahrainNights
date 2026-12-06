@@ -1,0 +1,8 @@
+<svg width="400" height="600" viewBox="0 0 400 600" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="400" height="600" fill="#0f172a"/>
+  <circle cx="200" cy="180" r="60" fill="#1e293b"/>
+  <path d="M110 400 C110 300, 160 260, 200 260 C240 260, 290 300, 290 400" fill="#1e293b"/>
+  <rect x="160" y="430" width="80" height="12" rx="6" fill="#334155"/>
+  <text x="200" y="500" text-anchor="middle" fill="#475569" font-family="system-ui" font-size="22">No Poster</text>
+  <text x="200" y="530" text-anchor="middle" fill="#334155" font-family="system-ui" font-size="14">BAHRAIN NIGHTS</text>
+</svg>

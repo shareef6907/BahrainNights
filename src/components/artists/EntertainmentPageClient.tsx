@@ -72,7 +72,7 @@ export default function EntertainmentPageClient({ artists, categoryCounts }: Pro
             loop
             playsInline
             className="w-full h-full object-cover scale-105 transition-transform duration-[20s] ease-linear"
-            poster="/images/entertainment-poster.jpg"
+            poster="/images/entertainment-poster.svg"
           >
             <source src="https://bahrainnights-production-us.s3.us-east-1.amazonaws.com/artists/artist-header-video-final.mp4" type="video/mp4" />
           </video>

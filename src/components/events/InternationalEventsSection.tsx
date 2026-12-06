@@ -2,11 +2,11 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from '@/lib/i18n';
 import EventModal, { EventData } from '@/components/events/EventModal';
 import { cardClickHandler } from '@/lib/crawlable-card';
+import SafeImage from '@/components/common/SafeImage';
 
 interface InternationalEvent {
   id: string;
@@ -357,11 +357,12 @@ export default function InternationalEventsSection({ events, eventsByCountry, co
                 >
                   {/* Image */}
                   <div className="relative aspect-[16/9] overflow-hidden">
-                    <Image
-                      src={event.cover_url || event.featured_image || '/images/event-placeholder.jpg'}
+                    <SafeImage
+                      src={event.cover_url || event.featured_image || ''}
                       alt={event.title}
+                      title={event.title}
                       fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-500"
+                      imageClassName="object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-transparent to-transparent" />
                     

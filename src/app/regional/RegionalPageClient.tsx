@@ -160,7 +160,7 @@ export function RegionalPageClient({
               </div>
               <div className="w-24 sm:w-28 shrink-0">
                 <p className="text-3xl font-black text-yellow-400 tabular-nums">{gccUkEvents}</p>
-                <p className="text-sm text-gray-400">GCC + UK Events</p>
+                <p className="text-sm text-gray-400">International Events</p>
               </div>
               <div className="w-24 sm:w-28 shrink-0">
                 <p className="text-3xl font-black text-yellow-400 tabular-nums">{uniqueCountries.length}</p>

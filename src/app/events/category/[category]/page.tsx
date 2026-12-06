@@ -1,6 +1,7 @@
 import { OG_IMAGES } from '@/lib/og';
 import { todayInBahrain } from '@/lib/utils/date';
 import { supabaseAdmin } from '@/lib/supabase';
+import { applyLocalEventFilter } from '@/lib/events/counts';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import CategoryPageClient from './CategoryPageClient';
@@ -114,14 +115,19 @@ async function getCategoryEvents(category: string) {
    */
   const nowIso = new Date().toISOString();
 
-  const { data: events, error } = await supabaseAdmin
-    .from('events')
-    .select(PUBLIC_EVENT_SELECT as any)
-    .eq('status', 'published')
-    .eq('is_hidden', false)
-    .eq('country', 'Bahrain') // Only Bahrain events
-    .eq('category', category)
-    .gt('end_at', nowIso)
+  /*
+   * THE SHARED LOCAL EVENT FILTER + a category.
+   *
+   * "Only Bahrain events" used to be spelled out inline here, which is how
+   * a fourth definition of the same thing grows. The filter now comes from
+   * the one module the counter uses.
+   */
+  const { data: events, error } = await applyLocalEventFilter(
+    supabaseAdmin
+      .from('events')
+      .select(PUBLIC_EVENT_SELECT as any)
+      .eq('category', category)
+  )
     .order('start_date', { ascending: true, nullsFirst: false })
     .order('id', { ascending: true })
     .limit(50);

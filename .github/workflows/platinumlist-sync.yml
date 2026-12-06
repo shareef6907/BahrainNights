@@ -17,7 +17,7 @@ jobs:
     # not broken today, but pinning it removes the class of surprise.
     runs-on: ubuntu-24.04
     name: Sync Bahrain & International Events
-    timeout-minutes: 30  # Increased for international events
+    timeout-minutes: 60  # Headroom: the sync walks a large API feed and upserts every row
 
     steps:
       - name: Checkout repository

@@ -1,9 +1,12 @@
 import { hasPlayableTrailer } from '@/lib/cinema/trailer';
+import { endAtAfterNow } from '@/lib/utils/event-filter';
 import { displayTitleFor } from '@/lib/cinema/film-identity';
 import { OG_IMAGE } from '@/lib/og';
 import { Metadata } from 'next';
 import { getAdminClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { getLiveEventCounts } from '@/lib/events/counts';
+import { InternationalEvent } from '@/lib/international-events';
 import { RegionalPageClient } from './RegionalPageClient';
 
 export const metadata: Metadata = {
@@ -47,29 +50,21 @@ export interface RegionalItem {
   isEvent?: boolean; // To distinguish events from articles
 }
 
-// Fetch upcoming events from events table
-async function getUpcomingEvents(): Promise<RegionalItem[]> {
+/*
+ * THE REGIONAL PAGE'S EVENT LIST — THE SHARED INTERNATIONAL DATASET.
+ *
+ * This used to be its own query: published + active + "starts today or
+ * later" + "not ended", with no country filter and no six-month window. That
+ * is a THIRD definition of "international event", and it disagreed with the
+ * /international page (which applies the window) and with the hero's
+ * counter (which applied yet another rule).
+ *
+ * Now it is the same list the /international page renders and the hero
+ * counts, so the page, the list and the number cannot drift apart.
+ */
+async function getUpcomingEvents(events: InternationalEvent[]): Promise<RegionalItem[]> {
   try {
-    const supabase = getAdminClient();
-    const today = new Date().toISOString().split('T')[0];
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: events, error } = await (supabase as any)
-      .from('events')
-      .select('id, title, slug, description, cover_url, featured_image, country, city, category, date, start_date, end_date, venue_name, affiliate_url, is_featured')
-      .eq('status', 'published')
-      .eq('is_active', true)
-      .or(`start_date.gte.${today},date.gte.${today}`)
-      .order('start_date', { ascending: true });
-
-    if (error) {
-      console.error('Events fetch error:', error);
-      return [];
-    }
-
-    // Transform events to RegionalItem format
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return (events || []).map((e: any) => ({
+    return events.map((e) => ({
       id: e.id,
       title: e.title,
       slug: e.slug,
@@ -82,7 +77,7 @@ async function getUpcomingEvents(): Promise<RegionalItem[]> {
       event_end_date: e.end_date,
       event_venue: e.venue_name,
       affiliate_url: e.affiliate_url,
-      is_featured: e.is_featured,
+      is_featured: (e as unknown as { is_featured?: boolean }).is_featured,
       isEvent: true,
     }));
   } catch (err) {
@@ -91,39 +86,6 @@ async function getUpcomingEvents(): Promise<RegionalItem[]> {
   }
 }
 
-// Fetch live event counts matching homepage stats
-async function getLiveEventCounts() {
-  const today = new Date().toISOString().split('T')[0];
-  
-  try {
-    // Local count: Bahrain events only, future only
-    const localResult = await supabaseAdmin
-      .from('events')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'published')
-      .eq('is_hidden', false)
-      .eq('country', 'Bahrain')
-      .or(`start_date.gte.${today},date.gte.${today}`);
-
-    // GCC + UK count: GCC countries (Bahrain, UAE, Saudi, Qatar, Kuwait, Oman) + UK
-    const gccCountries = ['Bahrain', 'UAE', 'United Arab Emirates', 'Saudi Arabia', 'Qatar', 'Kuwait', 'Oman'];
-    const internationalResult = await supabaseAdmin
-      .from('events')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'published')
-      .eq('is_active', true)
-      .or(`start_date.gte.${today},date.gte.${today}`)
-      .or(`country.in.(${gccCountries.join(',')}),country.eq.UK,country.eq.United Kingdom`);
-
-    return {
-      local: localResult.count || 0,
-      international: internationalResult.count || 0,
-    };
-  } catch (error) {
-    console.error('Error fetching live event counts:', error);
-    return { local: 0, international: 0 };
-  }
-}
 
 // Fetch unique countries from events for dynamic country tabs
 async function getUniqueCountries(): Promise<string[]> {
@@ -293,13 +255,15 @@ async function getRegionalTrailerFilms(): Promise<RegionalTrailerFilm[]> {
 
 export default async function RegionalPage() {
   // Fetch events, blog articles, live counts, and countries in parallel
-  const [events, articles, liveCounts, countries, trailerFilms] = await Promise.all([
-    getUpcomingEvents(),
+  const [articles, liveCounts, countries, trailerFilms] = await Promise.all([
     getBlogArticles(),
     getLiveEventCounts(),
     getUniqueCountries(),
     getRegionalTrailerFilms(),
   ]);
+
+  // THE EVENT LIST — the same shared dataset the counts came from.
+  const events = await getUpcomingEvents(liveCounts.internationalEvents);
 
   // Combine all items
   const allItems = [...events, ...articles];

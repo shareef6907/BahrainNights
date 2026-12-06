@@ -23,6 +23,7 @@ const sitemapData = {
     { name: 'Tours', href: '/tours' },
     { name: 'Offers', href: '/offers' },
     { name: 'Search', href: '/search' },
+    { name: 'Emergency Contacts', href: '/emergency' },
   ],
   explore: [
     { name: 'Explore', href: '/explore' },

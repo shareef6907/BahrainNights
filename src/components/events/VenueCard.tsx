@@ -2,7 +2,7 @@
 
 import { motion } from 'framer-motion';
 import { MapPin, Phone, Navigation, ExternalLink } from 'lucide-react';
-import Image from 'next/image';
+import SafeImage from '@/components/common/SafeImage';
 
 interface VenueCardProps {
   name: string;
@@ -27,7 +27,11 @@ export default function VenueCard({
 }: VenueCardProps) {
   // Use venue name + Bahrain for Google Maps search - more accurate than just coordinates
   const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + ', Bahrain')}`;
-  const staticMapUrl = `https://api.mapbox.com/styles/v1/mapbox/dark-v11/static/pin-l+f59e0b(${longitude},${latitude})/${longitude},${latitude},14,0/400x200@2x?access_token=pk.eyJ1IjoibWFwYm94IiwiYSI6ImNpejY4NXVycTA2emYycXBndHRqcmZ3N3gifQ.rJcFIG214AriISLbB6B5aw`;
+  // The Mapbox public token comes from the environment. It used to be
+  // hardcoded here, which GitHub's push protection correctly blocks — a
+  // secret in the repo is a secret in every clone.
+  const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
+  const staticMapUrl = `https://api.mapbox.com/styles/v1/mapbox/dark-v11/static/pin-l+f59e0b(${longitude},${latitude})/${longitude},${latitude},14,0/400x200@2x?access_token=${MAPBOX_TOKEN}`;
 
   return (
     <motion.div
@@ -38,11 +42,12 @@ export default function VenueCard({
     >
       {/* Venue Image */}
       <div className="relative h-32 overflow-hidden">
-        <Image
+        <SafeImage
           src={image}
           alt={name}
+          title={name}
           fill
-          className="object-cover"
+          imageClassName="object-cover"
           sizes="400px"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 to-transparent" />

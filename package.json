@@ -16,7 +16,9 @@
     "test:cinema": "playwright test tests/e2e/cinema-admin.spec.ts --project=chromium",
     "test:cinema:headed": "playwright test tests/e2e/cinema-admin.spec.ts --project=chromium --headed",
     "scrape:events": "npx tsx scripts/scrapers/platinumlist/events-index.ts",
-    "verify:events": "npx tsx scripts/scrapers/platinumlist/verify-agent.ts"
+    "verify:events": "npx tsx scripts/scrapers/platinumlist/verify-agent.ts",
+    "gate:local-images": "node scripts/check-local-images.mjs",
+    "make:placeholders": "node scripts/make-trailer-placeholders.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.71.2",
@@ -46,7 +48,7 @@
     "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.57.0",
+    "@playwright/test": "1.61.1",
     "@tailwindcss/postcss": "^4",
     "@types/bcryptjs": "^2.4.6",
     "@types/google.maps": "^3.58.1",
@@ -62,7 +64,7 @@
     "eslint-config-next": "16.1.1",
     "googleapis": "^171.4.0",
     "pg": "^8.17.1",
-    "playwright": "^1.61.1",
+    "playwright": "1.61.1",
     "png-to-ico": "^3.0.1",
     "tailwindcss": "^4",
     "tsx": "^4.21.0",

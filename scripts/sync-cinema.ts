@@ -362,6 +362,70 @@ async function findTrailer(
 /**
  * Create slug from title
  */
+/**
+ * THE POSTER INGEST GUARD (3 Dec 2026).
+ *
+ * A poster URL is only written to the database when it actually resolves to
+ * an image. A dead URL is worse than no URL at all: the render-time fallback
+ * (`<PosterImage>`) can catch a 404 at runtime, but a dead URL in the row is
+ * a dead URL in the sitemap, in the JSON-LD and in every share card.
+ *
+ * The rule the sync now follows:
+ *   - validate the URL returns HTTP 200 and an `image/*` content type
+ *   - a failure is retried ONCE
+ *   - a definite failure (404, 500, not an image) -> write null and log the title
+ *   - a network/timeout failure -> do not write the poster at all, so the
+ *     value a previous successful run stored is not blanked by a flaky network
+ */
+async function validatePosterUrl(
+  url: string | null | undefined
+): Promise<{ ok: boolean; url: string | null; reason: string }> {
+  if (!url || !url.trim()) return { ok: false, url: null, reason: 'empty' };
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let status = 0;
+    let contentType: string | null = null;
+    try {
+      const res = await fetch(url, {
+        method: 'HEAD',
+        redirect: 'follow',
+        signal: AbortSignal.timeout(10_000),
+      });
+      status = res.status;
+      contentType = res.headers.get('content-type');
+      // Some CDNs answer HEAD with no content-type. Fall back to a 1-byte GET.
+      if (status === 200 && !contentType) {
+        const probe = await fetch(url, {
+          method: 'GET',
+          headers: { Range: 'bytes=0-0' },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(10_000),
+        });
+        contentType = probe.headers.get('content-type');
+      }
+    } catch {
+      // Network error / timeout: retry once, then give up WITHOUT nulling.
+      if (attempt === 2) return { ok: false, url: null, reason: 'network-error' };
+      await new Promise((r) => setTimeout(r, 1500));
+      continue;
+    }
+
+    if (status === 200 && contentType && contentType.startsWith('image/')) {
+      return { ok: true, url, reason: 'ok' };
+    }
+    if (attempt === 2) {
+      return {
+        ok: false,
+        url: null,
+        reason: contentType ? `http-${status} ${contentType}` : `http-${status}`,
+      };
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+
+  return { ok: false, url: null, reason: 'unknown' };
+}
+
 function createSlug(title: string): string {
   return title
     .toLowerCase()
@@ -577,7 +641,19 @@ async function upsertMovie(
     // null would blank out a value a previous run stored.
     if (tmdbData) {
       payload.tmdb_id = tmdbId;
-      if (posterUrl) payload.poster_url = posterUrl;
+      if (posterUrl) {
+        // THE INGEST GUARD: never write a poster URL that does not resolve.
+        const posterCheck = await validatePosterUrl(posterUrl);
+        if (posterCheck.ok) {
+          payload.poster_url = posterCheck.url;
+        } else if (posterCheck.reason === 'network-error') {
+          // Do not blank a good poster because the network blinked.
+          console.warn(`  ⚠️ Poster check inconclusive for "${canonicalTitle}" (${posterCheck.reason}) — keeping the stored poster`);
+        } else {
+          console.warn(`  ⚠️ Poster rejected for "${canonicalTitle}" (${posterCheck.reason}) — writing null`);
+          payload.poster_url = null;
+        }
+      }
       if (backdropUrl) payload.backdrop_url = backdropUrl;
       payload.genre = genres;
       payload.rating = tmdbData.release_dates?.results?.[0]?.release_dates?.[0]?.certification || null;
@@ -626,7 +702,18 @@ async function upsertMovie(
        * bare title and nothing else, which is what produced the "BAHRAIN
        * NIGHTS" placeholder cards.
        */
-      if (cinemaPosterUrl) payload.poster_url = cinemaPosterUrl;
+      if (cinemaPosterUrl) {
+        // The cinema's own poster goes through the same guard.
+        const cinemaPosterCheck = await validatePosterUrl(cinemaPosterUrl);
+        if (cinemaPosterCheck.ok) {
+          payload.poster_url = cinemaPosterCheck.url;
+        } else if (cinemaPosterCheck.reason === 'network-error') {
+          console.warn(`  ⚠️ Poster check inconclusive for "${canonicalTitle}" (${cinemaPosterCheck.reason}) — keeping the stored poster`);
+        } else {
+          console.warn(`  ⚠️ Cinema poster rejected for "${canonicalTitle}" (${cinemaPosterCheck.reason}) — writing null`);
+          payload.poster_url = null;
+        }
+      }
       if (cinemaFields?.durationMinutes) {
         payload.duration_minutes = cinemaFields.durationMinutes;
         payload.runtime = cinemaFields.durationMinutes;
@@ -772,10 +859,41 @@ async function backfillPoster(
       : null) || cinemaPosterUrl || null;
     if (!posterUrl) return false;
 
+    /*
+     * THE SAME INGEST GUARD as the main sync path.
+     *
+     * This function used to write `poster_url` with NO validation at all. A
+     * cinema that later takes a poster down (or moves it) left a dead URL
+     * sitting in the row forever, because nothing ever re-checked it: the
+     * guard only ever ran on rows the sync was writing fresh. Three Cineco
+     * rows were exactly this - "Jaheem Al3abereen", "Lelah Bazet Khales" and
+     * "Om CH.1 Udhiram:the Blood Wood" - created before the guard existed, and
+     * they still served 404s on the cinema page months later.
+     *
+     * A null poster renders as the branded placeholder (PosterImage), which is
+     * strictly better than a broken image. A network error is NOT a verdict
+     * though: a blink must not blank a good poster, so an inconclusive check
+     * keeps whatever the row already has.
+     */
+    const posterCheck = await validatePosterUrl(posterUrl);
+
     const update: Record<string, unknown> = {
-      poster_url: posterUrl,
       updated_at: new Date().toISOString(),
     };
+
+    if (posterCheck.ok) {
+      update.poster_url = posterCheck.url;
+    } else if (posterCheck.reason === 'network-error') {
+      // Inconclusive — the network blinked, not the poster. Leave `poster_url`
+      // OUT of the update entirely so the stored value is kept untouched.
+      console.warn(`  ⚠️ Poster check inconclusive for "${title}" (${posterCheck.reason}) — keeping the stored poster`);
+    } else {
+      // The poster genuinely does not resolve. A null renders as the branded
+      // placeholder, which is strictly better than a broken image.
+      console.warn(`  ⚠️ Poster rejected for "${title}" (${posterCheck.reason}) — writing null`);
+      update.poster_url = null;
+    }
+
     if (tmdbData?.poster_path) update.poster_path = tmdbData.poster_path;
     if (tmdbData?.vote_average) update.tmdb_rating = tmdbData.vote_average;
 

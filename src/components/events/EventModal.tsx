@@ -3,8 +3,8 @@
 import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, MapPin, ExternalLink, Tag, Calendar, Clock, Ticket } from 'lucide-react';
-import Image from 'next/image';
 import { formatDate, formatTime, formatDateRange, getRelativeDateLabel } from '@/lib/utils/date';
+import SafeImage from '@/components/common/SafeImage';
 
 export interface EventData {
   id: string;
@@ -188,11 +188,12 @@ export default function EventModal({
               >
                 {/* Header with Cover Image */}
                 <div className="relative h-[250px] md:h-[300px]">
-                  <Image
+                  <SafeImage
                     src={coverImage}
                     alt={event.title}
+                    title={event.title}
                     fill
-                    className="object-cover"
+                    imageClassName="object-cover"
                     sizes="100vw"
                     unoptimized
                   />
@@ -220,11 +221,12 @@ export default function EventModal({
                   <div className="flex flex-col md:flex-row gap-6">
                     {/* Thumbnail Image */}
                     <div className="relative w-[140px] md:w-[180px] aspect-square rounded-xl overflow-hidden shadow-2xl flex-shrink-0 mx-auto md:mx-0 border-4 border-slate-900">
-                      <Image
+                      <SafeImage
                         src={thumbnailImage}
                         alt={event.title}
+                        title={event.title}
                         fill
-                        className="object-cover"
+                        imageClassName="object-cover"
                         sizes="180px"
                         unoptimized
                       />

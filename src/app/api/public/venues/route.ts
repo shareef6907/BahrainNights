@@ -14,6 +14,17 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '50');
     const offset = parseInt(searchParams.get('offset') || '0');
     const featured = searchParams.get('featured') === 'true';
+    /*
+     * THE COUNTRY FILTER.
+     *
+     * Bahrain is the default: unless the visitor has chosen another
+     * country, the listing is Bahrain only. The count of every country is
+     * returned alongside the list so the selector can show what is actually
+     * available — and a country with no rows can be shown as unavailable
+     * rather than leading the visitor to an empty page.
+     */
+    const country = (searchParams.get('country') || 'Bahrain').trim();
+    const includeCounts = searchParams.get('includeCounts') === 'true';
 
     const supabase = getAdminClient();
 
@@ -44,6 +55,10 @@ export async function GET(request: NextRequest) {
 
       if (area) {
         query = query.eq('area', area);
+      }
+
+      if (country) {
+        query = query.eq('country', country);
       }
 
       if (featured) {
@@ -169,9 +184,32 @@ export async function GET(request: NextRequest) {
       .select('id', { count: 'exact', head: true })
       .eq('status', 'approved');
 
+    /*
+     * THE COUNTRY COUNTS.
+     *
+     * The Places country selector needs to know what is actually available
+     * before it offers a country. A country with no rows is shown as
+     * unavailable rather than leading the visitor to an empty page.
+     */
+    let countryCounts: Record<string, number> | undefined;
+    if (includeCounts) {
+      const { data: byCountry } = await supabase
+        .from('venues')
+        .select('country')
+        .eq('status', 'approved')
+        .eq('is_hidden', false);
+      const rows = (byCountry || []) as unknown as { country: string | null }[];
+      countryCounts = {};
+      for (const v of rows) {
+        const c = String(v.country || 'Bahrain');
+        countryCounts[c] = (countryCounts[c] || 0) + 1;
+      }
+    }
+
     return NextResponse.json({
       venues: venues || [],
       total: count || 0,
+      ...(countryCounts ? { countryCounts } : {}),
       limit,
       offset,
     }, {

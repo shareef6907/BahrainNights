@@ -1,6 +1,7 @@
 import { OG_IMAGES } from '@/lib/og';
 import { Suspense } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import { applyLocalEventFilter } from '@/lib/events/counts';
 import EventsPageClient, { Event, Attraction } from '@/components/events/EventsPageClient';
 import InternationalEventsSection from '@/components/events/InternationalEventsSection';
 import EventListSchema from '@/components/SEO/EventListSchema';
@@ -8,6 +9,7 @@ import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
 import InternalLinks, { guideLinks, placeLinks, eventLinks, dedupeLinks } from '@/components/SEO/InternalLinks';
 import EventServicesPromo from '@/components/events/EventServicesPromo';
 import { parseDate, toISODateString, todayInBahrain, formatEventDateForDisplay } from '@/lib/utils/date';
+import { endAtAfterNow } from '@/lib/utils/event-filter';
 import { PUBLIC_EVENT_LISTING_SELECT, PUBLIC_EVENT_LISTING_FIELDS, PUBLIC_ATTRACTION_LISTING_SELECT } from '@/lib/public-fields';
 
 // Force dynamic rendering to ensure fresh data on every request
@@ -120,13 +122,17 @@ async function getEvents(): Promise<Event[]> {
    * there is no fallback chain to get wrong. A row with a null end_at
    * would be EXPIRED - fail closed, never open.
    */
-  const { data, error } = await supabase
-    .from('events')
+  /*
+   * THE SHARED LOCAL EVENT FILTER.
+   *
+   * The counter and this listing must never disagree, so neither of them
+   * writes its own filter: both call `applyLocalEventFilter()`.
+   */
+  const { data, error } = await applyLocalEventFilter(
+    supabase
+      .from('events')
       .select(PUBLIC_EVENT_LISTING_SELECT)
-    .eq('status', 'published')
-    .eq('is_hidden', false)
-    .eq('country', 'Bahrain')
-    .gt('end_at', new Date().toISOString())
+  )
       .order('end_at', { ascending: true, nullsFirst: false })
       .order('id', { ascending: true });
 
@@ -320,8 +326,8 @@ function mapEvents(data: any[]) {
       title: event.title || 'Untitled Event',
       slug: event.slug || event.id,
       description: event.description || '',
-      image: event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.jpg',
-      coverUrl: event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.jpg',
+      image: event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.svg',
+      coverUrl: event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.svg',
       category: event.category || 'general',
       categoryColor: getCategoryColor(event.category),
       venue: event.venue_name || event.venue || 'Venue TBA',
@@ -378,7 +384,7 @@ async function getAttractions(): Promise<Attraction[]> {
     name: attraction.name,
     slug: attraction.slug || attraction.id,
     description: attraction.short_description || attraction.description?.substring(0, 200) || '',
-    image: attraction.image_url || '/images/event-placeholder.jpg',
+    image: attraction.image_url || '/images/event-placeholder.svg',
     area: attraction.area || 'Bahrain',
     priceFrom: attraction.price_from,
     priceRange: attraction.price_range,
@@ -456,6 +462,17 @@ async function getInternationalEvents() {
     .eq('status', 'published')
     .eq('is_active', true)
     .or(intlFilter)
+    /*
+     * THE END INSTANT.
+     *
+     * The date-granular filter above keeps an event whose `start_date` is
+     * today even when it finished hours ago. "Arabian Tale at TODA in
+     * Dubai" had start_date = 2026-11-28 and end_at = 13:00 Bahrain, and
+     * it was on this section at 13:30.
+     *
+     * The same predicate the local listing uses: end_at > now().
+     */
+    .gt('end_at', endAtAfterNow())
     .order('start_date', { ascending: true, nullsFirst: false })
     .order('id', { ascending: true });
 

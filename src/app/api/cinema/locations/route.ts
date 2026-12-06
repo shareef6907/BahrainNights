@@ -1,58 +1,51 @@
 import { NextResponse } from 'next/server';
+import { BAHRAIN_CINEMAS } from '@/lib/cinema/booking-links';
 
-// Bahrain cinema locations with booking URLs
-const BAHRAIN_CINEMAS = [
-  {
-    id: 'cineco',
-    name: 'Cineco',
-    logo: '/images/cinemas/cineco.png',
-    locations: ['Seef Mall', 'Saar Mall', 'Oasis Mall', 'Wadi Al Sail'],
-    bookingUrl: 'https://bahrain.cineco.net/',
-    color: 'from-red-500/20 to-red-600/20',
-    borderColor: 'border-red-500/30',
-    hoverColor: 'hover:border-red-400',
-    description: 'Bahrain\'s leading cinema chain with multiple locations across the kingdom.',
-  },
-  {
-    id: 'vox',
-    name: 'VOX Cinemas',
-    logo: '/images/cinemas/vox.png',
-    locations: ['City Centre', 'The Avenues'],
-    bookingUrl: 'https://bhr.voxcinemas.com/',
-    color: 'from-purple-500/20 to-purple-600/20',
-    borderColor: 'border-purple-500/30',
-    hoverColor: 'hover:border-purple-400',
-    description: 'Premium cinema experience with IMAX and 4DX screens.',
-  },
-  {
-    id: 'cinepolis',
-    name: 'Cinépolis',
-    logo: '/images/cinemas/cinepolis.png',
-    locations: ['Wadi Al Sail'],
-    bookingUrl: 'https://bahrain.cinepolisgulf.com/',
-    color: 'from-blue-500/20 to-blue-600/20',
-    borderColor: 'border-blue-500/30',
-    hoverColor: 'hover:border-blue-400',
-    description: 'International cinema chain with luxury seating and dining options.',
-  },
-  {
-    id: 'mukta',
-    name: 'Mukta A2 Cinemas',
-    logo: '/images/cinemas/mukta.png',
-    locations: ['Juffair'],
-    bookingUrl: 'https://www.muktaa2cinemas.com/bahrain',
-    color: 'from-amber-500/20 to-amber-600/20',
-    borderColor: 'border-amber-500/30',
-    hoverColor: 'hover:border-amber-400',
-    description: 'Bollywood and Indian cinema specialist with mainstream Hollywood titles.',
-  },
-];
+/**
+ * The cinema list lives in ONE place: src/lib/cinema/booking-links.ts.
+ *
+ * This route used to keep its own copy of the four cinemas, with its own
+ * `logo` fields pointing at '/images/cinemas/cineco.png' and its three
+ * siblings. None of those files exist in /public — every one of them 404s.
+ * The copy was carrying a promise nobody kept, and it was the THIRD copy
+ * of the same data (see the header of src/lib/cinema/booking-links.ts).
+ *
+ * THE RESPONSE SHAPE IS UNCHANGED. Every key this route has always
+ * returned is still returned, with the same meaning:
+ *
+ *   id, name, logo, locations, bookingUrl, color, borderColor,
+ *   hoverColor, description
+ *
+ * `logo` is now an EMPTY STRING rather than a path to a file that does not
+ * exist. The field is kept so that no consumer of this public JSON breaks,
+ * but it no longer advertises a broken image: a consumer that renders it
+ * gets nothing to render, which is true, instead of a 404, which was not.
+ */
+const DESCRIPTIONS: Record<string, string> = {
+  cineco: "Bahrain's leading cinema chain with multiple locations across the kingdom.",
+  vox: 'Premium cinema experience with IMAX and 4DX screens.',
+  cinepolis: 'International cinema chain with luxury seating and dining options.',
+  mukta: 'Bollywood and Indian cinema specialist with mainstream Hollywood titles.',
+};
 
 export async function GET() {
+  const cinemas = BAHRAIN_CINEMAS.map((cinema) => ({
+    id: cinema.id,
+    name: cinema.name,
+    // There is no logo file for any of these cinemas. See the note above.
+    logo: '',
+    locations: cinema.locations,
+    bookingUrl: cinema.homepage,
+    color: cinema.color,
+    borderColor: cinema.borderColor,
+    hoverColor: cinema.hoverColor,
+    description: DESCRIPTIONS[cinema.id] ?? '',
+  }));
+
   return NextResponse.json({
     success: true,
-    cinemas: BAHRAIN_CINEMAS,
-    total: BAHRAIN_CINEMAS.length,
+    cinemas,
+    total: cinemas.length,
   }, {
     headers: {
       'Cache-Control': 'public, max-age=86400, stale-while-revalidate=43200',
