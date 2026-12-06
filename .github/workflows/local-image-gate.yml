@@ -26,19 +26,40 @@ name: local-image-gate
 # path that is not in the repo. It is the check that stops this class of
 # bug reaching production a second time.
 #
-# IT READS ONLY TEXT. No code from the PR is executed: the check script
-# comes from the base branch (pull_request_target) and the PR is read
-# through the GitHub API as text.
+# TWO TRIGGERS, ON PURPOSE
+# ------------------------
+# `pull_request_target` is the trigger that matters: the check SCRIPT
+# always comes from the base branch, so a PR cannot edit or disable its
+# own gate.
+#
+# But GitHub only runs a `pull_request_target` workflow whose file is
+# already on the DEFAULT BRANCH. Until this file is merged to main, that
+# trigger does nothing at all — which is exactly why this workflow also
+# carries a `push` trigger:
+#
+#   - `push` runs it on the branch that adds it, so the gate proves
+#     itself on its own PR before it can protect anyone.
+#   - `pull_request_target` takes over on every later PR.
+#
+# The `push` run checks out the pushed branch, so it judges that branch.
+# The `pull_request_target` run checks out the PR head, and the script
+# comes from the base branch. Both judge the tree; they differ only in
+# where the SCRIPT comes from.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - 'max/**'
+      - 'fix/**'
+      - 'feature/**'
 
 permissions:
   contents: read
   pull-requests: read
 
 concurrency:
-  group: local-image-gate-${{ github.event.pull_request.number }}
+  group: local-image-gate-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -48,24 +69,29 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Check out base branch (trusted copy of the check script)
+      - name: Check out the tree under test
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
-
-      - name: Check out the PR head (the source tree under test)
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           path: pr-head
 
-      - name: Copy the trusted check script over the PR's copy
+      - name: Check out the base branch (trusted copy of the check script)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: base
+
+      - name: Take the check script from the trusted copy
         run: |
           # The PR must not be able to weaken its own gate, so the SCRIPT
           # is always the base branch's. The TREE it runs against is the
           # PR's, because that is what is being judged.
-          cp scripts/check-local-images.mjs pr-head/scripts/check-local-images.mjs
-          echo "gate script taken from the base branch; tree under test is the PR head"
+          #
+          # On a `push` event there is no base branch, so the trusted copy
+          # IS the pushed branch — which is the correct thing to check
+          # anyway, because on that first run the gate is proving itself.
+          cp base/scripts/check-local-images.mjs pr-head/scripts/check-local-images.mjs
+          echo "gate script taken from the trusted copy; tree under test is the PR head"
 
       - name: Run the local image gate
         working-directory: pr-head
