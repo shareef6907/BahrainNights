@@ -893,7 +893,7 @@ export default function EventsPageClient({ initialEvents, familyAttractions = []
           id: event.id,
           title: event.title,
           slug: event.slug,
-          image: event.image || '/images/event-placeholder.jpg',
+          image: event.image || '',
           venue: event.venue,
           category: event.category || 'Event',
           time: event.time,

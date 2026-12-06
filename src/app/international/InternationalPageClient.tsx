@@ -138,7 +138,7 @@ export default function InternationalPageClient({
       {/* Hero Section */}
       <div className="relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-r from-purple-900/50 via-blue-900/50 to-teal-900/50" />
-        <div className="absolute inset-0 bg-[url('/images/world-map-dots.png')] opacity-10" />
+        <div className="absolute inset-0 bg-[url('/images/world-map-dots.svg')] opacity-10" />
 
         <div className="relative container mx-auto px-4 py-20 text-center">
           <motion.div
@@ -244,7 +244,7 @@ export default function InternationalPageClient({
                     {/* Image */}
                     <div className="relative aspect-[4/3] overflow-hidden">
                       <Image
-                        src={event.featured_image || event.cover_url || '/images/event-placeholder.jpg'}
+                        src={event.featured_image || event.cover_url || '/images/event-placeholder.svg'}
                         alt={event.title}
                         fill
                         className="object-cover transition-transform duration-500 group-hover:scale-110"

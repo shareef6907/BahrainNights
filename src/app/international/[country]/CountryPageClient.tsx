@@ -271,7 +271,7 @@ export default function CountryPageClient({ country, events, eventsByCity }: Pro
                     {/* Image */}
                     <div className="relative aspect-[16/9] overflow-hidden">
                       <Image
-                        src={event.featured_image || event.cover_url || '/images/event-placeholder.jpg'}
+                        src={event.featured_image || event.cover_url || '/images/event-placeholder.svg'}
                         alt={event.title}
                         fill
                         className="object-cover transition-transform duration-500 group-hover:scale-110"

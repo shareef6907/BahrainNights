@@ -688,7 +688,7 @@ function PlacesPageContent({ initialVenues = [], initialCountryCounts = {} }: { 
             id: place.id,
             title: place.name,
             slug: place.slug,
-            image: place.images?.[0] || '/images/venue-placeholder.jpg',
+            image: place.images?.[0] || '',
             category: place.category || 'Venue',
             href: `/places/${place.slug}`,
             country: place.country || 'Bahrain',

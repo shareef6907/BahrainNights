@@ -358,7 +358,7 @@ export default function InternationalEventsSection({ events, eventsByCountry, co
                   {/* Image */}
                   <div className="relative aspect-[16/9] overflow-hidden">
                     <SafeImage
-                      src={event.cover_url || event.featured_image || '/images/event-placeholder.jpg'}
+                      src={event.cover_url || event.featured_image || ''}
                       alt={event.title}
                       title={event.title}
                       fill

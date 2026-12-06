@@ -461,7 +461,7 @@ export async function getVenueEvents(venueName: string): Promise<{
       day: 'numeric',
     }) : 'Date TBA',
     time: event.time || '',
-    image: event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.jpg',
+    image: event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.svg',
     category: event.category || 'general',
   }));
 }
