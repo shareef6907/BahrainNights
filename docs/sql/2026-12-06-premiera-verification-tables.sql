@@ -331,3 +331,144 @@ CREATE INDEX IF NOT EXISTS incidents_date_idx
 --  WHERE table_name = 'events';
 -- (was 73 before this migration; it must still be 73)
 -- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 7. showtime_verification + showtime_sources — the CINEMA half
+-- ---------------------------------------------------------------------------
+-- Brief Sec 13.2 item 4 (6 Dec 2026): "Max builds INGESTION for VOX, Cineco,
+-- Mukta and Novo plus the schema; you own VERIFICATION of what lands and the
+-- page content."
+--
+-- WHY THIS EXISTS — MEASURED, NOT ASSUMED
+-- ----------------------------------------
+-- The live `showtimes` table has 12 columns and 0 rows:
+--
+--     id, movie_id, cinema_id, showtime (timestamptz), format, language,
+--     screen_number, booking_url, price_standard, price_vip, is_active,
+--     created_at
+--
+-- `showtime` is a timestamptz, so the DATE is inside the value. That is good.
+-- But there are NO PROVENANCE COLUMNS: no source_url, no source_tier, no
+-- fetched_at, no raw text.
+--
+-- A row with no provenance cannot be verified. It cannot be traced to a Tier A
+-- source, so it cannot be established that anyone ever SAW that time on that
+-- page. A timestamptz on its own is a value with no witness - and a scraper
+-- that mis-parsed "8:30 PM" produces a perfectly valid timestamptz that is
+-- simply wrong. The raw text has to sit BESIDE the parsed value so the two
+-- can be compared, which is the same rule the event pipeline follows.
+--
+-- So the provenance lives in NEW tables beside `showtimes`, exactly as
+-- Sec 13.2 item 2 prescribes for events: additive, never as columns on the
+-- live table. `showtimes` is Max's ingestion target and is NOT modified.
+--
+-- The brief's Appendix C lists a `cinema_showtimes` table with
+-- (id, cinema, screen, movie_id, show_datetime_bh, verified_at, source_url).
+-- The live table is named `showtimes` and has a different shape, so these two
+-- companion tables serve the same purpose against the table that actually
+-- exists.
+
+CREATE TABLE IF NOT EXISTS showtime_verification (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+
+  -- The landed showtime this record is about. ON DELETE CASCADE: when the
+  -- showtime row is removed, its verification record goes with it.
+  showtime_id         uuid NOT NULL
+                        REFERENCES public.showtimes(id) ON DELETE CASCADE,
+
+  verified_at         timestamptz NOT NULL DEFAULT now(),
+  verified_by         text NOT NULL DEFAULT 'premiera',
+
+  -- VERIFIED | HELD | PAST | INCOMPLETE | CONFLICT
+  --   HELD       - provenance missing, or the source is not Tier A
+  --   PAST       - the screening already started, in Bahrain time
+  --   INCOMPLETE - the source stated no usable time (TBA); never defaulted
+  --   CONFLICT   - the stored instant disagrees with the source's literal text
+  status              text NOT NULL
+                        CHECK (status IN (
+                          'VERIFIED', 'HELD', 'PAST', 'INCOMPLETE', 'CONFLICT'
+                        )),
+
+  -- The showtime instant as published, with the Bahrain offset. NULL when the
+  -- showtime is held - a held showtime has no publishable instant.
+  show_datetime_bh    timestamptz,
+
+  -- The source's literal wall-clock string, verbatim ("20:00", "8:30 PM").
+  -- Stored so "did the source actually say this?" is always answerable later,
+  -- and so the parsed value can be re-derived and checked against it.
+  raw_showtime_text   text,
+
+  -- The reason a showtime is not publishable, in words. A held row with no
+  -- reason is an unexplained row.
+  reason              text,
+
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  updated_at          timestamptz NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE public.showtime_verification IS
+  'One verification record per landed showtime (brief Sec 13.2 item 4). showtimes itself is NOT modified.';
+COMMENT ON COLUMN public.showtime_verification.show_datetime_bh IS
+  'The publishable instant, always in Bahrain time (+03:00, no DST).';
+COMMENT ON COLUMN public.showtime_verification.raw_showtime_text IS
+  'The source''s literal time text, stored verbatim beside the parsed value so the two can be compared.';
+
+CREATE UNIQUE INDEX IF NOT EXISTS showtime_verification_showtime_id_key
+  ON public.showtime_verification (showtime_id);
+CREATE INDEX IF NOT EXISTS showtime_verification_status_idx
+  ON public.showtime_verification (status);
+
+CREATE TABLE IF NOT EXISTS showtime_sources (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+
+  showtime_id         uuid NOT NULL
+                        REFERENCES public.showtimes(id) ON DELETE CASCADE,
+
+  -- 'A' may establish a showtime. 'B' may only corroborate that a screening
+  -- exists. Tier C is never a source.
+  tier                text NOT NULL CHECK (tier IN ('A', 'B')),
+
+  url                 text NOT NULL,
+
+  -- The registrable domain. Two sources on one domain count as ONE source.
+  domain              text NOT NULL,
+
+  http_status         integer,
+  fetched_at          timestamptz NOT NULL DEFAULT now(),
+
+  -- Which parts of the showtime this source actually stated, e.g.
+  -- {show_datetime, cinema, movie, format}. Only Tier A may establish a time.
+  fields_established  text[] NOT NULL DEFAULT '{}',
+
+  -- sha256 of the raw fetched body; the gzipped body lives under
+  -- ~/.hermes/premiera/evidence/YYYY-MM-DD/ and raw_path records which file.
+  evidence_snippet_hash text,
+  raw_path            text,
+
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE public.showtime_sources IS
+  'The provenance for a landed showtime. Without it a showtime cannot be verified.';
+
+CREATE INDEX IF NOT EXISTS showtime_sources_showtime_id_idx
+  ON public.showtime_sources (showtime_id);
+CREATE INDEX IF NOT EXISTS showtime_sources_domain_idx
+  ON public.showtime_sources (domain);
+
+-- ============================================================================
+-- VERIFY (run these after the migration)
+-- ============================================================================
+-- SELECT count(*) FROM public.event_verification;
+-- SELECT count(*) FROM public.event_sources;
+-- SELECT count(*) FROM public.seo_rank_history;
+-- SELECT count(*) FROM public.seo_runs;
+-- SELECT count(*) FROM public.showtime_verification;
+-- SELECT count(*) FROM public.showtime_sources;
+--
+-- Confirm the live tables are UNCHANGED - the additive guarantee:
+-- SELECT count(*) FROM information_schema.columns WHERE table_name = 'events';
+-- (was 73 before this migration; it must still be 73)
+-- SELECT count(*) FROM information_schema.columns WHERE table_name = 'showtimes';
+-- (was 12 before this migration; it must still be 12)
+-- ============================================================================
