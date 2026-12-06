@@ -205,7 +205,7 @@ async function getSurpriseData() {
     id: v.id,
     title: v.name,
     slug: v.slug,
-    image: v.cover_url || '/images/venue-placeholder.svg',
+    image: v.cover_url || '/placeholder-venue.svg',
     category: v.category || 'Venue',
     // NOT /venues/<slug>: there is no [slug] route under /venues, so EVERY
     // place "surprise" was a 404. The Places detail route is /places/<slug>.
