@@ -337,11 +337,27 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
       href: '/attractions',
       dropdown: [
         { name: t.nav.allAttractions, icon: '🎯', href: '/attractions' },
-        { name: t.nav.tours, icon: '🗺️', href: '/attractions?category=tour' },
+        /*
+         * THE CATEGORY SLUGS ARE THE ONES THE `attractions.category` COLUMN
+         * ACTUALLY STORES.
+         *
+         * They used to be `tour`, `indoor` and `boat-tour` — which match
+         * nothing — so every one of these links landed on the unfiltered
+         * page. `sightseeing` has no category of its own: the Muharraq
+         * heritage walks and the archaeology tour ARE the sightseeing, and
+         * the source stores them under `tours`.
+         *
+         * `desert-safari` has NO rows on the site at all. It is left pointing
+         * at its own slug so the page can say plainly that there is nothing
+         * there yet — rather than quietly rendering the boat tours under a
+         * Desert Safari heading. (Logged for Shareef: add the listings or
+         * drop the nav item.)
+         */
+        { name: t.nav.tours, icon: '🗺️', href: '/attractions?category=tours' },
         { name: t.nav.waterSports, icon: '🏄', href: '/attractions?category=water-sports' },
-        { name: t.nav.indoorActivities, icon: '🎮', href: '/attractions?category=indoor' },
+        { name: t.nav.indoorActivities, icon: '🎮', href: '/attractions?category=indoor-activities' },
         { name: t.nav.sightseeing, icon: '🏛️', href: '/attractions?category=sightseeing' },
-        { name: t.nav.boatTours, icon: '⛵', href: '/attractions?category=boat-tour' },
+        { name: t.nav.boatTours, icon: '⛵', href: '/attractions?category=boat-tours' },
         { name: t.nav.desertSafari, icon: '🏜️', href: '/attractions?category=desert-safari' },
       ]
     },
