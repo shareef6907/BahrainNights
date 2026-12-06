@@ -18,6 +18,8 @@
     "scrape:events": "npx tsx scripts/scrapers/platinumlist/events-index.ts",
     "verify:events": "npx tsx scripts/scrapers/platinumlist/verify-agent.ts",
     "gate:local-images": "node scripts/check-local-images.mjs",
+    "gate:entities": "npx tsx scripts/verify-entity-rendering.ts",
+    "test:entities": "npx tsx scripts/test-entities.ts",
     "make:placeholders": "node scripts/make-trailer-placeholders.cjs"
   },
   "dependencies": {
