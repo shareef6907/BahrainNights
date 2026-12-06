@@ -228,12 +228,83 @@ async function checkImages(browser) {
       const batch = abs.slice(i, i + HEAD_CONCURRENCY);
       const res = await Promise.all(
         batch.map(async (u) => {
+          /*
+           * ONE RETRY, THEN FAIL HONESTLY.
+           *
+           * A transient upstream blip — a CDN that dropped a connection for
+           * a second — used to fail the whole daily run. Three
+           * image.tmdb.org posters failed exactly that way, and all three
+           * returned 200 when fetched a second later. Training everyone to
+           * ignore the daily run is worse than one extra request.
+           *
+           * WHAT IS RETRIED, AND WHY A 404 IS NOT:
+           *
+           *   - a TRANSPORT failure (the fetch threw) — retried. There is
+           *     no verdict at all.
+           *   - a 400 from the Next.js OPTIMISER — retried. The optimiser
+           *     fetches the source itself, and on a busy server that
+           *     upstream self-fetch fails on the FIRST request (while the
+           *     run is hammering the same server with a full sweep of route
+           *     probes).
+           *   - a 404 — NOT retried. A 404 is the answer, twice over: a
+           *     dead poster URL stays dead, and a genuinely missing file
+           *     stays missing. Retrying it would only delay the report.
+           *
+           * A retry therefore never hides a real defect: a broken image
+           * fails on the first attempt AND the second.
+           */
+          /*
+           * THE OPTIMISER IS ASKED WITH GET, NOT HEAD.
+           *
+           * `/_next/image` cannot answer a HEAD request correctly for a
+           * LOCAL asset. The optimiser forwards the request method to its
+           * internal handler, the handler returns headers with no body for
+           * a HEAD, and the optimiser then finds an empty buffer and
+           * rejects it as "not a valid image" — HTTP 400.
+           *
+           * Measured on a cold cache (`.next/cache/images` removed):
+           *
+           *   HEAD /_next/image?url=/header-poster-v3.jpg&w=1920&q=60  -> 400
+           *   GET  /_next/image?url=/header-poster-v3.jpg&w=1920&q=60  -> 200
+           *   HEAD (again, now cached)                                  -> 200
+           *
+           * The file is a valid 1920x1080 JPEG and `GET /header-poster-v3.jpg`
+           * returns 200 — the image was never broken. The CHECK was asking
+           * a question the endpoint cannot answer, and reporting the
+           * answer as a defect. Worse, a HEAD never warms the optimiser
+           * cache, so a retry with HEAD could never succeed — which is why
+           * the first version of this retry logic did not fix it.
+           *
+           * The optimiser's own response is a re-encoded image, so a GET
+           * here costs a few KB rather than a header block. Correctness
+           * wins over the bytes.
+           */
+          const isOptimiser = u.includes('/_next/image');
+          const attempt = async () => {
+            const method = isOptimiser ? 'GET' : 'HEAD';
+            let r = await fetch(u, { method, redirect: 'follow' });
+            if (!isOptimiser && (r.status === 405 || r.status === 501)) {
+              r = await fetch(u, { method: 'GET', redirect: 'follow' });
+            }
+            return r.ok ? null : { status: r.status, url: u };
+          };
+          const RETRIABLE = new Set([400, 408, 425, 429, 500, 502, 503, 504]);
           try {
-            let r = await fetch(u, { method: 'HEAD', redirect: 'follow' });
-            if (r.status === 405 || r.status === 501) r = await fetch(u, { method: 'GET', redirect: 'follow' });
-            return r.ok ? null : `${r.status} ${u}`;
+            const first = await attempt();
+            if (!first) return null;
+            if (!RETRIABLE.has(first.status)) return `${first.status} ${first.url}`;
+            await sleep(1500);
+            const second = await attempt();
+            return second ? `${second.status} ${second.url}` : null;
           } catch (e) {
-            return `ERR ${u} (${e.message})`;
+            // A transport failure, not a verdict — try once more.
+            await sleep(1500);
+            try {
+              const second = await attempt();
+              return second ? `${second.status} ${second.url}` : null;
+            } catch (e2) {
+              return `ERR ${u} (${e2.message})`;
+            }
           }
         })
       );
