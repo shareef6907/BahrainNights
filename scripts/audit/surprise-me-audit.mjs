@@ -1,91 +1,165 @@
 /**
- * SURPRISE ME — the surface audit.
+ * SURPRISE ME — the audit that cannot pass while the feature is dead.
  *
- * Asserts, on every surface the picker is mounted on:
- *   - the picker exists and can be opened;
- *   - the result it produces is a REAL, RESOLVABLE url;
- *   - the country scope is Bahrain by default, and honours ?country=;
- *   - the same item is never returned twice in a row;
- *   - an empty filtered set produces a MESSAGE, not silence.
+ * THE RULE THIS FILE ENFORCES:
+ *   "The button working" is the assertion. An API returning rows is NOT
+ *   the assertion.
+ *
+ * So, for every surface:
+ *   1. load the REAL page;
+ *   2. find the REAL control, and prove it is VISIBLE — it must have a
+ *      non-zero opacity, sit inside the viewport, and be the topmost
+ *      element at its own centre (nothing covering it);
+ *   3. CLICK IT WITH A REAL POINTER at its coordinates — `element.click()`
+ *      fires the handler whatever the opacity and whatever is on top of
+ *      it, which is exactly how a dead feature once passed;
+ *   4. assert the modal opened;
+ *   5. click the real spin button and assert the result is rendered;
+ *   6. assert the result link points at a URL that RETURNS 200 and
+ *      renders the expected item type.
  *
  * Usage: node scripts/audit/surprise-me-audit.mjs [baseUrl]
  */
 import { chromium } from 'playwright';
 
-const BASE = process.argv[2] || 'http://127.0.0.1:3199';
+const BASE = process.argv[2] || 'https://www.bahrainnights.com';
+
+const SURFACES = [
+  { path: '/events', kind: 'events', prefix: '/events/' },
+  { path: '/places', kind: 'places', prefix: '/places/' },
+  { path: '/attractions', kind: 'attractions', prefix: '/attractions/' },
+];
+
 const results = [];
 let failures = 0;
 const check = (cell, name, pass, detail) => {
   results.push({ cell, name, pass, detail });
   if (!pass) failures++;
+  console.log(`      ${pass ? 'ok  ' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`);
 };
 
 const browser = await chromium.launch();
 
-for (const [cell, path] of [['events', '/events'], ['places', '/places'], ['attractions', '/attractions']]) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, hasTouch: true, deviceScaleFactor: 1 });
+for (const { path, kind, prefix } of SURFACES) {
+  const cell = `${kind} (${path})`;
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
-  await page.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForTimeout(3500);
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e).slice(0, 160)));
 
-  // ── The picker button exists on this surface.
-  const hasButton = await page.evaluate(() => {
-    const b = Array.from(document.querySelectorAll('button')).find(x => x.querySelector('svg.lucide-shuffle'));
-    return !!b;
+  await page.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForTimeout(6000);
+
+  console.log(`\n  ${cell}`);
+
+  // ── 1. THE CONTROL IS IN THE DOM.
+  const trigger = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="surprise-me-trigger"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return {
+      x: r.x, y: r.y, w: r.width, h: r.height,
+      opacity: Number(getComputedStyle(el).opacity),
+      visibility: getComputedStyle(el).visibility,
+      display: getComputedStyle(el).display,
+      inViewport: r.y >= 0 && r.bottom <= window.innerHeight && r.x >= 0 && r.right <= window.innerWidth,
+      viewport: { w: window.innerWidth, h: window.innerHeight },
+    };
   });
-  check(cell, 'the Surprise Me button is present', hasButton);
+  check(cell, 'the control is in the DOM', !!trigger, trigger ? `at ${Math.round(trigger.x)},${Math.round(trigger.y)}` : 'not found');
+  if (!trigger) { await ctx.close(); continue; }
 
-  if (hasButton) {
-    await page.evaluate(() => {
-      const b = Array.from(document.querySelectorAll('button')).find(x => x.querySelector('svg.lucide-shuffle'));
-      b.click();
-    });
-    await page.waitForTimeout(900);
-    const modalOpen = await page.evaluate(() =>
-      /Surprise Me!/.test(document.body.innerText) && !!document.querySelector('.fixed.inset-0.z-50'));
-    check(cell, 'the picker opens', modalOpen);
+  // ── 2. THE CONTROL IS VISIBLE. This is the check the old audit lacked:
+  //      a button at opacity 0 fires handlers perfectly well and is
+  //      invisible to a person.
+  check(cell, 'the control is visible (opacity, display, visibility)',
+    trigger.opacity > 0.05 && trigger.visibility === 'visible' && trigger.display !== 'none',
+    `opacity=${trigger.opacity} visibility=${trigger.visibility} display=${trigger.display}`);
+  check(cell, 'the control is inside the viewport', trigger.inViewport,
+    `viewport=${trigger.viewport.w}x${trigger.viewport.h}`);
 
-    // ── Spin twice and read the result link.
-    const links = [];
-    for (let i = 0; i < 2; i++) {
-      // The spin button is the one inside the modal's action row — the big
-      // gradient button under the result. Clicking the floating shuffle
-      // button again would only toggle the modal.
-      await page.evaluate(() => {
-        const modal = document.querySelector('.fixed.inset-0.z-50');
-        const btns = modal ? Array.from(modal.querySelectorAll('button')) : [];
-        const spinBtn = btns.find(x => /spin|again|surprise|shuffle|try/i.test(x.innerText || ''));
-        if (spinBtn) spinBtn.click();
-      });
-      await page.waitForTimeout(2200);
-      const href = await page.evaluate(() => {
-        // The RESULT link, inside the MODAL — not the first card in the
-        // grid behind it, which is also a /places/<slug> link.
-        const modal = document.querySelector('.fixed.inset-0.z-50');
-        const scope = modal || document;
-        const a = Array.from(scope.querySelectorAll('a')).find(x => {
-          const h = x.getAttribute('href') || '';
-          return /^\/(events|places|attractions)\//.test(h);
-        });
-        return a ? a.getAttribute('href') : null;
-      });
-      links.push(href);
-    }
-    check(cell, 'the picker returns a result', !!links[0], links[0] || 'no result link');
+  // ── 3. NOTHING COVERS IT.
+  const covered = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="surprise-me-trigger"]');
+    const r = el.getBoundingClientRect();
+    const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return {
+      top: at ? `${at.tagName.toLowerCase()}.${String(at.className || '').slice(0, 50)}` : null,
+      isTrigger: !!at && (at === el || el.contains(at)),
+    };
+  });
+  check(cell, 'nothing covers the control', covered.isTrigger, `top element: ${covered.top}`);
 
-    if (links[0]) {
-      // ── The result URL RESOLVES.
-      const res = await page.request.get(BASE + links[0], { maxRedirects: 5 });
-      check(cell, 'the result URL resolves', res.status() < 400, `${links[0]} -> ${res.status()}`);
-      // ── It points at the RIGHT surface.
-      const prefix = cell === 'events' ? '/events/' : cell === 'places' ? '/places/' : '/attractions/';
-      check(cell, 'the result points at this surface', links[0].startsWith(prefix), links[0]);
-    }
+  // ── 4. A REAL POINTER CLICK, at the coordinates.
+  const box = await page.evaluate(() => {
+    const r = document.querySelector('[data-testid="surprise-me-trigger"]').getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.mouse.click(box.x, box.y);
+  await page.waitForTimeout(1200);
 
-    // ── No repeat in a row.
-    check(cell, 'the picker does not repeat the same item twice', links[0] !== links[1],
-      `${links[0]} vs ${links[1]}`);
+  const modalOpen = await page.evaluate(() =>
+    /Surprise Me!/i.test(document.body.innerText) &&
+    !!document.querySelector('.fixed.inset-0.z-50'));
+  check(cell, 'a real click opens the picker', modalOpen, modalOpen ? 'modal open' : 'no modal after the click');
+
+  if (!modalOpen) { check(cell, 'the picker renders a result', false, 'no modal to spin'); await ctx.close(); continue; }
+
+  // ── 5. CLICK THE REAL SPIN BUTTON.
+  const spin = await page.evaluate(() => {
+    const modal = document.querySelector('.fixed.inset-0.z-50');
+    const b = Array.from(modal.querySelectorAll('button')).find((x) =>
+      /surprise me|try again|spin/i.test(x.innerText || ''));
+    if (!b) return null;
+    const r = b.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  check(cell, 'the spin button is there', !!spin);
+  if (spin) {
+    await page.mouse.click(spin.x, spin.y);
+    await page.waitForTimeout(3000);
   }
+
+  // ── 6. THE RESULT IS RENDERED, INSIDE THE MODAL.
+  const result = await page.evaluate(() => {
+    const modal = document.querySelector('.fixed.inset-0.z-50');
+    if (!modal) return { href: null, text: '' };
+    const a = Array.from(modal.querySelectorAll('a')).find((x) => {
+      const h = x.getAttribute('href') || '';
+      return /^\/(events|places|attractions)\//.test(h);
+    });
+    return { href: a ? a.getAttribute('href') : null, text: (modal.innerText || '').replace(/\s+/g, ' ').slice(0, 120) };
+  });
+  check(cell, 'the picker renders a result', !!result.href, result.href || `modal text: ${result.text}`);
+  check(cell, 'the result points at this surface', !!result.href && result.href.startsWith(prefix), result.href || 'no result');
+
+  // ── 7. THE RESULT URL RESOLVES — a real request, not a DOM check.
+  if (result.href) {
+    const res = await page.request.get(BASE + result.href, { maxRedirects: 5 });
+    check(cell, 'the result URL resolves', res.status() < 400, `${result.href} -> ${res.status()}`);
+    const body = await res.text();
+    check(cell, 'the result page renders the item', body.length > 500, `${body.length} bytes`);
+  }
+
+  // ── 8. NO REPEAT IN A ROW.
+  if (spin) {
+    await page.mouse.click(spin.x, spin.y);
+    await page.waitForTimeout(3000);
+    const second = await page.evaluate(() => {
+      const modal = document.querySelector('.fixed.inset-0.z-50');
+      if (!modal) return null;
+      const a = Array.from(modal.querySelectorAll('a')).find((x) => {
+        const h = x.getAttribute('href') || '';
+        return /^\/(events|places|attractions)\//.test(h);
+      });
+      return a ? a.getAttribute('href') : null;
+    });
+    check(cell, 'the picker does not repeat the same item twice', !!second && second !== result.href,
+      `${result.href} vs ${second}`);
+  }
+
+  check(cell, 'no page errors', pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '));
+
   await ctx.close();
 }
 
@@ -95,8 +169,9 @@ for (const [cell, path] of [['events', '/events'], ['places', '/places'], ['attr
 // The default is Bahrain only. A country with no rows must not lead to an
 // empty page, so its chip is disabled.
 // ─────────────────────────────────────────────────────────────────────────
+console.log('\n  country');
 {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const page = await ctx.newPage();
 
   // The API defaults to Bahrain.
@@ -113,8 +188,8 @@ for (const [cell, path] of [['events', '/events'], ['places', '/places'], ['attr
     `UAE = ${(uae.venues || []).length} rows`);
 
   // The chip for a country with no rows is DISABLED.
-  await page.goto(BASE + '/places', { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForTimeout(3500);
+  await page.goto(BASE + '/places', { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForTimeout(5000);
   const chips = await page.evaluate(() =>
     Array.from(document.querySelectorAll('button'))
       .filter((b) => /Bahrain|UAE|Saudi/i.test(b.innerText || ''))
@@ -122,14 +197,41 @@ for (const [cell, path] of [['events', '/events'], ['places', '/places'], ['attr
   );
   const uaeChip = chips.find((c) => /UAE/.test(c.text));
   const saudiChip = chips.find((c) => /Saudi/.test(c.text));
-  const bahrainChip = chips.find((c) => /Bahrain/.test(c.text));
+  const bahrainChip = chips.find((c) => /Bahrain\s*\(\d+\)/.test(c.text));
   check('country', 'the UAE chip is disabled when it has no rows', !!uaeChip && uaeChip.disabled, JSON.stringify(uaeChip));
   check('country', 'the Saudi Arabia chip is disabled when it has no rows', !!saudiChip && saudiChip.disabled, JSON.stringify(saudiChip));
   check('country', 'the Bahrain chip is enabled', !!bahrainChip && !bahrainChip.disabled, JSON.stringify(bahrainChip));
 
+  /*
+   * THE CONTROL MUST BE IN THE SERVER HTML — the FIRST PAINT.
+   *
+   * This check used to look at the hydrated DOM, which is a different
+   * thing entirely: by then the client fetch has resolved and the control
+   * exists whatever the server sent. "Present after hydration" is not
+   * "present in the first paint".
+   *
+   * So the RAW HTML is fetched and inspected as text. An opacity-0 button
+   * in that HTML is invisible to a person on a slow connection — which is
+   * exactly the bug this audit exists to catch.
+   */
+  const rawHtml = await (await fetch(BASE + '/places')).text();
+  const htmlHasControl = rawHtml.includes('data-testid="surprise-me-trigger"');
+  // The trigger is a motion.button; framer-motion writes the initial
+  // style inline. opacity:0 in the server HTML means it is invisible
+  // until an animation runs.
+  const htmlOpacityZero = /data-testid="surprise-me-trigger"[^>]*style="[^"]*opacity:\s*0/.test(rawHtml)
+    || /style="[^"]*opacity:\s*0[^"]*"[^>]*data-testid="surprise-me-trigger"/.test(rawHtml);
+  const htmlHasGrid = /href="\/places\/[a-z0-9-]+"/i.test(rawHtml);
+  check('country', 'the control is in the SERVER HTML of /places (the first paint)', htmlHasControl,
+    htmlHasControl ? 'present' : 'absent from the server HTML');
+  check('country', 'the control is NOT opacity:0 in the server HTML', !htmlOpacityZero,
+    htmlOpacityZero ? 'opacity:0 in the server HTML — invisible to a person' : 'opacity 1');
+  check('country', 'the place grid is in the server HTML (not a loading shell)', htmlHasGrid,
+    htmlHasGrid ? 'grid rendered on the server' : 'only a loading shell');
+
   // THE URL ROUND-TRIP: the selection is in the URL and survives a reload.
-  await page.goto(BASE + '/places?country=bahrain', { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForTimeout(3500);
+  await page.goto(BASE + '/places?country=bahrain', { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForTimeout(5000);
   const pressed = await page.evaluate(() => {
     const b = Array.from(document.querySelectorAll('button')).find((x) => /Bahrain\s*\(\d+\)/.test(x.innerText || ''));
     return b ? b.getAttribute('aria-pressed') : null;
@@ -145,7 +247,7 @@ for (const [cell, path] of [['events', '/events'], ['places', '/places'], ['attr
   check('country', 'the selection round-trips through the URL', /[?&]country=/.test(url), url);
 
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4000);
   const afterReload = await page.evaluate(() => {
     const b = Array.from(document.querySelectorAll('button')).find((x) => /Bahrain\s*\(\d+\)/.test(x.innerText || ''));
     return b ? b.getAttribute('aria-pressed') : null;
@@ -156,12 +258,10 @@ for (const [cell, path] of [['events', '/events'], ['places', '/places'], ['attr
 
 await browser.close();
 
-const cells = [...new Set(results.map((r) => r.cell))];
 console.log('\n=== SURPRISE ME AUDIT ===\n');
-for (const cell of cells) {
+for (const cell of [...new Set(results.map((r) => r.cell))]) {
   const rows = results.filter((r) => r.cell === cell);
   console.log(`${rows.every((r) => r.pass) ? 'PASS' : 'FAIL'}  ${cell}`);
-  for (const r of rows) console.log(`      ${r.pass ? 'ok  ' : 'FAIL'} ${r.name}${r.detail ? ' — ' + r.detail : ''}`);
 }
 console.log(`\n${results.length - failures}/${results.length} checks passed`);
 process.exit(failures === 0 ? 0 : 1);

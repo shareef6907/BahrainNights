@@ -37,6 +37,7 @@ export interface Place {
   likeCount?: number; // For sorting by popularity
   is_featured?: boolean; // Featured venues appear at top with badge
   membership_tier?: 'free' | 'premium' | 'gold' | 'founding_partner'; // Membership tier for badges
+  country?: string; // The venue's country — the Places country selector filters on it
 }
 
 interface PlaceCardProps {

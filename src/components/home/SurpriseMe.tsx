@@ -74,14 +74,46 @@ export default function SurpriseMe({ events, places, attractions, scope }: Surpr
    */
   const countryScope = (scope?.country || 'bahrain').toLowerCase();
 
+  /**
+   * HAS THE VISITOR CHOSEN A COUNTRY?
+   *
+   * The Bahrain default is "Bahrain unless the visitor picked otherwise",
+   * so the default is NOT a choice. Only an explicit choice is allowed to
+   * narrow the set — and then an empty set is an honest answer, shown as
+   * a message.
+   */
+  const countryChosen = !!scope?.country && scope.country.toLowerCase() !== 'bahrain';
+
+  /**
+   * THE COUNTRY SCOPE — the corrected rule.
+   *
+   * The country filter applies ONLY to datasets that actually carry
+   * country data. A row with no country is treated as Bahrain: this is a
+   * Bahrain site, and untagged content is local content. A row is NEVER
+   * excluded for lacking a country tag.
+   */
   const getFilteredOptions = () => {
     const scoped = scope
       ? allOptions
       : (filter === 'all' ? allOptions : allOptions.filter(o => o.type === filter));
-    return scoped.filter((o) => {
+
+    const inCountry = scoped.filter((o) => {
       const c = (o.country || 'bahrain').toLowerCase();
       return c === countryScope;
     });
+
+    /*
+     * THE BAHRAIN DEFAULT MUST NEVER RESOLVE TO AN EMPTY SET ON A DATASET
+     * THAT HAS ROWS.
+     *
+     * Attractions carries no country column at all, so every row is
+     * untagged — and untagged means Bahrain. If the country filter would
+     * leave nothing while the dataset plainly has rows, the dataset is
+     * untagged and the whole set stands.
+     */
+    if (!countryChosen && inCountry.length === 0 && scoped.length > 0) return scoped;
+
+    return inCountry;
   };
 
   /** The last thing we showed, so the same item never comes up twice. */
@@ -138,12 +170,37 @@ export default function SurpriseMe({ events, places, attractions, scope }: Surpr
       {/* Floating Button */}
       <motion.button
         onClick={handleOpen}
+        data-testid="surprise-me-trigger"
+        aria-label="Surprise me"
         className="fixed bottom-24 right-6 z-40 bg-gradient-to-r from-purple-600 to-pink-600 text-white p-4 rounded-full shadow-lg shadow-purple-500/30 hover:shadow-xl hover:shadow-purple-500/40 transition-all duration-300 group"
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.95 }}
-        initial={{ opacity: 0, y: 100 }}
+        /*
+         * THE CONTROL IS NEVER INVISIBLE.
+         *
+         * It used to start at `opacity: 0` and animate in after a ONE
+         * SECOND DELAY. That put `style="opacity:0"` in the SERVER HTML,
+         * so the button was not visible to a visitor until that animation
+         * had run — and if it never ran, it stayed invisible forever.
+         *
+         * That is the whole reason a DOM-level audit could pass while the
+         * feature did nothing for a person: `element.click()` fires the
+         * handler whatever the opacity. A control whose visibility depends
+         * on an animation is a control that does nothing.
+         *
+         * The entrance is now a SLIDE only, and a SHORT one. Opacity starts
+         * at 1, so the button is visible in the first paint, in the server
+         * HTML, and to a screen reader.
+         *
+         * The slide is 12px, not 100px, because the button sits 96px from
+         * the bottom edge on a 390x844 phone: a 100px offset puts its
+         * bottom edge 4px BELOW the fold, so for the length of the
+         * animation the control was partly off-screen — and on a touch
+         * device a partly off-screen control is a control that misses.
+         */
+        initial={{ opacity: 1, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 1 }}
+        transition={{ delay: 0.15 }}
       >
         <Shuffle className="w-6 h-6 group-hover:rotate-180 transition-transform duration-500" />
         <span className="absolute -top-2 -left-2 bg-yellow-500 text-black text-[10px] font-bold px-2 py-0.5 rounded-full">

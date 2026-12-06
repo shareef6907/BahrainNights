@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, Suspense } from 'react';
+import { useState, useMemo, useEffect, useRef, Suspense } from 'react';
 import SurfaceSurpriseMe from '@/components/home/SurfaceSurpriseMe';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -12,6 +12,7 @@ import PlaceMapView from '@/components/places/PlaceMapView';
 import TrendingPlaces from '@/components/places/TrendingPlaces';
 import { Place, OpeningHours } from '@/components/places/PlaceCard';
 import type { Venue } from '@/types/database';
+import { PLACES_COUNTRIES, resolvePlacesCountry, venueCountry } from '@/lib/places-country';
 import AdBanner from '@/components/ads/AdBanner';
 import { useTranslation } from '@/lib/i18n';
 
@@ -64,18 +65,38 @@ function venueToPlace(venue: Venue): Place {
     likeCount: venue.like_count || 0,
     is_featured: venue.is_featured || false,
     membership_tier: venue.membership_tier || 'free',
+    country: venueCountry(venue),
   };
 }
 
-function PlacesPageContent() {
+function PlacesPageContent({ initialVenues = [], initialCountryCounts = {} }: { initialVenues?: Venue[]; initialCountryCounts?: Record<string, number> }) {
   const { t } = useTranslation();
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
 
   // State
-  const [venues, setVenues] = useState<Venue[]>([]);
-  const [loading, setLoading] = useState(true);
+  /*
+   * SEEDED FROM THE SERVER.
+   *
+   * These rows arrived with the page, so the grid AND the Surprise Me
+   * control are in the FIRST PAINT. The client fetch below still runs, so
+   * a country change re-reads the list.
+   */
+  const [venues, setVenues] = useState<Venue[]>(initialVenues);
+  /*
+   * LOADING STARTS FALSE WHEN THE SERVER ALREADY SENT THE ROWS.
+   *
+   * The server seeded the grid, so the first paint can show the places.
+   * Starting in the loading state rendered a "Loading venues..." shell
+   * over data that was already in the HTML — the seed was fetched, sent,
+   * and then thrown away behind a spinner.
+   *
+   * With no seed (an error, or a page that could not reach the database)
+   * the loading state is still correct, and the client fetch below sets it
+   * again while it refreshes.
+   */
+  const [loading, setLoading] = useState(initialVenues.length === 0);
   const [error, setError] = useState<string | null>(null);
 
   // Read initial values from URL parameters
@@ -104,11 +125,7 @@ function PlacesPageContent() {
    * an empty page. An empty state behind a prominent filter looks worse
    * than no filter at all.
    */
-  const COUNTRY_OPTIONS = [
-    { name: 'Bahrain', slug: 'bahrain', flag: '🇧🇮' },
-    { name: 'UAE', slug: 'uae', flag: '🇦🇪' },
-    { name: 'Saudi Arabia', slug: 'saudi-arabia', flag: '🇸🇦' },
-  ] as const;
+  const COUNTRY_OPTIONS = PLACES_COUNTRIES;
 
   /*
    * TRUE when the country was chosen — by the visitor, or carried in the
@@ -117,12 +134,8 @@ function PlacesPageContent() {
    */
   const [countryExplicit, setCountryExplicit] = useState<boolean>(() => !!countryParam);
 
-  const [country, setCountry] = useState<string>(() => {
-    if (!countryParam) return 'Bahrain';
-    const match = COUNTRY_OPTIONS.find((c) => c.slug === countryParam.toLowerCase());
-    return match ? match.name : 'Bahrain';
-  });
-  const [countryCounts, setCountryCounts] = useState<Record<string, number>>({});
+  const [country, setCountry] = useState<string>(() => resolvePlacesCountry(countryParam));
+  const [countryCounts, setCountryCounts] = useState<Record<string, number>>(initialCountryCounts);
 
 
   /**
@@ -146,10 +159,21 @@ function PlacesPageContent() {
   });
 
   // Fetch venues from API
+  const firstFetch = useRef(true);
   useEffect(() => {
     async function fetchVenues() {
       try {
-        setLoading(true);
+        /*
+         * THE SPINNER IS ONLY FOR A LIST THAT IS NOT ON SCREEN.
+         *
+         * On the first run the server already sent the rows, so showing
+         * "Loading venues..." would REPLACE real content with a spinner
+         * for the length of one API round-trip. A later country change
+         * does need the spinner — the list on screen is for another
+         * country.
+         */
+        if (!firstFetch.current) setLoading(true);
+        firstFetch.current = false;
         const params = new URLSearchParams({ sortBy: 'likes', limit: '100', includeCounts: 'true' });
         if (country) params.set('country', country);
         const response = await fetch(`/api/public/venues?${params.toString()}`);
@@ -667,7 +691,7 @@ function PlacesPageContent() {
             image: place.images?.[0] || '/images/venue-placeholder.jpg',
             category: place.category || 'Venue',
             href: `/places/${place.slug}`,
-            country: 'Bahrain',
+            country: place.country || 'Bahrain',
           }))}
         />
       </main>
@@ -693,10 +717,10 @@ function PlacesPageLoading() {
   );
 }
 
-export default function PlacesPage() {
+export default function PlacesPage({ initialVenues = [], initialCountryCounts = {} }: { initialVenues?: Venue[]; initialCountryCounts?: Record<string, number> }) {
   return (
     <Suspense fallback={<PlacesPageLoading />}>
-      <PlacesPageContent />
+      <PlacesPageContent initialVenues={initialVenues} initialCountryCounts={initialCountryCounts} />
     </Suspense>
   );
 }
