@@ -3,6 +3,7 @@
  * Generates JSON-LD structured data for event listing pages
  */
 
+import { toSafeJsonLd } from '@/lib/json-ld';
 interface EventItem {
   title: string;
   slug: string;
@@ -60,7 +61,7 @@ export default function EventListSchema({
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: toSafeJsonLd(schema) }}
     />
   );
 }

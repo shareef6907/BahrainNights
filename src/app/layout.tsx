@@ -8,6 +8,7 @@ import { FavoritesProvider } from "@/contexts/FavoritesContext";
 import { PageTracker } from "@/components/analytics/PageTracker";
 import { GoogleAnalytics } from "@/components/analytics/GoogleAnalytics";
 import { ClientComponents } from "@/components/ClientComponents";
+import { toSafeJsonLd } from "@/lib/json-ld";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -133,7 +134,7 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
+            __html: toSafeJsonLd({
               '@context': 'https://schema.org',
               '@graph': [
                 {

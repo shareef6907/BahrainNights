@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { generateEventSlug, isUnusableSlug } from '@/lib/slug';
+import { decodeHtmlEntities } from '@/lib/entities';
 import { resolveEventTimes } from '@/lib/utils/event-times';
 import {
   scrapeAll,
@@ -142,10 +143,23 @@ export async function GET(req: NextRequest) {
 
           const patch: Record<string, any> = {
             // Keep the richer of the two descriptions.
-            description:
+            //
+            // The Platinumlist description can carry HTML entities as
+            // LITERAL characters (`&rsquo;`, `&ldquo;`, `&mdash;`) — they
+            // arrive that way from the feed and are stored that way. When
+            // Platinumlist's copy is the richer one, it wins and the row
+            // KEEPS those entities. Decoding on the way in means the row
+            // heals itself on the next calendar sync instead of relying on
+            // the read layer to paper over it forever.
+            //
+            // `decodeHtmlEntities` is a single pass and leaves `&lt;`/`&gt;`
+            // alone, so it cannot introduce a `<` that would break out of a
+            // JSON-LD block.
+            description: decodeHtmlEntities(
               (cross.description && cross.description.length > (e.description?.length ?? 0))
                 ? cross.description
                 : e.description,
+            ),
             // Fill gaps only — never overwrite Platinumlist's better data.
             venue_name: cross.venue_name || e.venue,
             featured_image: cross.featured_image || e.image,

@@ -3,6 +3,7 @@
  * Generates JSON-LD structured data for tours listing pages
  */
 
+import { toSafeJsonLd } from '@/lib/json-ld';
 interface TourItem {
   id: string;
   name: string;
@@ -62,7 +63,7 @@ export default function TourListSchema({
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: toSafeJsonLd(schema) }}
     />
   );
 }

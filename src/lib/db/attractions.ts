@@ -1,5 +1,18 @@
 import { getAdminClient } from '@/lib/supabase/server';
 import { PUBLIC_ATTRACTION_SELECT } from '@/lib/public-fields';
+import { decodeAttractionRows, decodeAttractionRow } from '@/lib/entities';
+
+/**
+ * THE DESCRIPTIONS CARRY HTML ENTITIES.
+ *
+ * The stored `description` (and `short_description`) contain `&rsquo;` and
+ * friends as literal characters. React escapes them on render, so the
+ * reader sees the six characters "&rsquo;" instead of an apostrophe.
+ *
+ * The decode happens HERE, in the data layer, so that every consumer of
+ * this module — the listing page, the detail page, the similar-attractions
+ * rail — gets decoded text without each one having to remember.
+ */
 
 // Attraction interface
 export interface Attraction {
@@ -158,7 +171,7 @@ export async function getAttractions(filters: AttractionFilters = {}): Promise<A
     throw new Error(`Failed to fetch attractions: ${error.message}`);
   }
 
-  return (data || []) as Attraction[];
+  return decodeAttractionRows(data) as Attraction[];
 }
 
 // Get attraction by ID
@@ -179,7 +192,7 @@ export async function getAttractionById(id: string): Promise<Attraction | null> 
     throw new Error('Failed to fetch attraction');
   }
 
-  return data as Attraction;
+  return decodeAttractionRow(data) as Attraction;
 }
 
 // Get attraction by slug
@@ -201,7 +214,7 @@ export async function getAttractionBySlug(slug: string): Promise<Attraction | nu
     throw new Error('Failed to fetch attraction');
   }
 
-  return data as Attraction;
+  return decodeAttractionRow(data) as Attraction;
 }
 
 // Get similar attractions (same category, excluding current)
@@ -222,7 +235,7 @@ export async function getSimilarAttractions(category: string, excludeId: string,
     return [];
   }
 
-  return (data || []) as Attraction[];
+  return decodeAttractionRows(data) as Attraction[];
 }
 
 // Create attraction

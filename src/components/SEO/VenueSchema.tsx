@@ -3,6 +3,7 @@
  * Generates JSON-LD structured data for venue/place pages
  */
 
+import { toSafeJsonLd } from '@/lib/json-ld';
 interface VenueSchemaProps {
   venue: {
     name: string;
@@ -73,7 +74,7 @@ export default function VenueSchema({ venue }: VenueSchemaProps) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: toSafeJsonLd(schema) }}
     />
   );
 }

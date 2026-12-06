@@ -3,6 +3,7 @@ import { Metadata } from 'next';
 // Static page with ISR - revalidate every hour
 export const revalidate = 3600;
 import Link from 'next/link';
+import { toSafeJsonLd } from '@/lib/json-ld';
 import { 
   Coffee, MapPin, Star, Wifi, BookOpen, Camera, Clock,
   Laptop, Heart, Sparkles, Users, Sun, Music, Leaf
@@ -495,7 +496,7 @@ export default function CafesBahrainPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(generateSchema()) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(generateSchema()) }}
       />
       
       <main className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-900 to-black text-white">

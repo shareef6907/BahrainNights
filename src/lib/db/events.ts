@@ -1,5 +1,23 @@
 import { getAdminClient } from '@/lib/supabase/server';
+import { decodeEventRows, decodeEventRow } from '@/lib/entities';
 import type { Event, EventInsert, EventUpdate, EventWithVenue } from '@/types/database';
+
+/**
+ * THE DESCRIPTIONS CARRY HTML ENTITIES.
+ *
+ * The stored `description` contains `&rsquo;` and friends as literal
+ * characters. React escapes them on render, so the reader sees the six
+ * characters "&rsquo;" instead of an apostrophe.
+ *
+ * The decode happens HERE, in the data layer, rather than in each page.
+ * That is deliberate: this file is the single read path for the events
+ * table through `lib/db`, and a decode at the data layer cannot be
+ * forgotten by a page that renders `event.description`.
+ *
+ * The direct `supabase.from('events')` queries in the pages are a SEPARATE
+ * set of read paths and each one decodes explicitly — see the comment in
+ * `src/app/events/page.tsx`.
+ */
 
 export interface EventFilters {
   status?: Event['status'] | 'all';
@@ -66,7 +84,7 @@ export async function getEvents(filters: EventFilters = {}): Promise<Event[]> {
     throw new Error('Failed to fetch events');
   }
 
-  return data || [];
+  return decodeEventRows(data) as Event[];
 }
 
 // Get published events with venue info
@@ -117,7 +135,7 @@ export async function getPublishedEventsWithVenue(filters: Omit<EventFilters, 's
     throw new Error('Failed to fetch events');
   }
 
-  return (data || []) as EventWithVenue[];
+  return decodeEventRows(data) as EventWithVenue[];
 }
 
 // Get event by slug
@@ -138,7 +156,7 @@ export async function getEventBySlug(slug: string): Promise<Event | null> {
     throw new Error('Failed to fetch event');
   }
 
-  return data;
+  return decodeEventRow(data) as Event;
 }
 
 // Get event by slug with venue
@@ -162,7 +180,7 @@ export async function getEventBySlugWithVenue(slug: string): Promise<EventWithVe
     throw new Error('Failed to fetch event');
   }
 
-  return data as EventWithVenue;
+  return decodeEventRow(data) as EventWithVenue;
 }
 
 // Get event by ID
@@ -183,7 +201,7 @@ export async function getEventById(id: string): Promise<Event | null> {
     throw new Error('Failed to fetch event');
   }
 
-  return data;
+  return decodeEventRow(data) as Event;
 }
 
 // Get events by venue
@@ -207,7 +225,7 @@ export async function getEventsByVenue(venueId: string, status?: Event['status']
     throw new Error('Failed to fetch events');
   }
 
-  return data || [];
+  return decodeEventRows(data) as Event[];
 }
 
 // Get today's events
@@ -406,5 +424,7 @@ export async function getEventsForCalendar(month: number, year: number): Promise
     return [];
   }
 
-  return data || [];
+  // Decoded here for the same reason as every other read path: the stored
+  // description carries HTML entities as literal characters.
+  return decodeEventRows(data) as Event[];
 }

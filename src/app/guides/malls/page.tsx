@@ -6,6 +6,7 @@ import {
   ArrowRight, DollarSign, Car
 } from 'lucide-react';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 export const metadata: Metadata = {
   title: 'Best Malls in Bahrain 2026 | Shopping Guide & Mall Directory',
@@ -512,7 +513,7 @@ export default function MallsPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'Article',
             headline: 'Best Malls in Bahrain 2026 | Shopping Guide & Mall Directory',
@@ -540,7 +541,7 @@ export default function MallsPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'FAQPage',
             mainEntity: [

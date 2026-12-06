@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { createClient } from '@supabase/supabase-js';
 import { endAtAfterNow } from '@/lib/utils/event-filter';
 import InternalLinks, { exploreLinks } from '@/components/SEO/InternalLinks';
+import { toSafeJsonLd } from '@/lib/json-ld';
 import { 
   MapPin, Calendar, Utensils, Music, Film, Users, 
   Sun, Moon, ShoppingBag, Landmark, Waves, Car,
@@ -318,7 +319,7 @@ export default async function ThingsToDoPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(generateSchema()) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(generateSchema()) }}
       />
       
       <main className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-900 to-black text-white">

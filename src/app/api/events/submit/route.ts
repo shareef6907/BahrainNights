@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { resolveEventTimes } from '@/lib/utils/event-times';
+import { decodeHtmlEntities } from '@/lib/entities';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,10 @@ function generateSlug(title: string): string {
 // Sanitize input to prevent XSS
 function sanitize(str: string | undefined | null): string | null {
   if (!str) return null;
-  return str
+  // Decode the entities BEFORE the tag strip, so `&lt;b&gt;` becomes the
+  // text `<b>` and is then removed as a tag rather than surviving as
+  // literal angle brackets in the stored description.
+  return decodeHtmlEntities(str)
     .trim()
     .replace(/<[^>]*>/g, '') // Remove HTML tags
     .replace(/[<>'\"]/g, ''); // Remove special characters

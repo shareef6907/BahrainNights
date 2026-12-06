@@ -1,5 +1,6 @@
 import { EVENT_CATEGORY_MAP, ATTRACTION_CATEGORY_MAP } from './types.js';
 import { generateEventSlug } from '../../src/lib/slug.js';
+import { decodeHtmlEntities } from '../../src/lib/entities.js';
 
 // Platinumlist API Configuration
 export const PLATINUMLIST_API_BASE = 'https://api.platinumlist.net/v/7';
@@ -83,19 +84,31 @@ export function parseTime(timeStr: string | null | undefined): string | null {
 
 /**
  * Clean and truncate description
+ *
+ * THE TYPGRAPHIC ENTITIES ARE DECODED HERE.
+ *
+ * The Platinumlist feed delivers descriptions that already contain HTML
+ * entities as LITERAL characters — `&rsquo;`, `&ldquo;`, `&mdash;`,
+ * `&eacute;` and dozens more. This function used to decode only six of
+ * them (`&nbsp;`, `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#39;`), so the
+ * typographic set survived into the database and out to the page: a reader
+ * saw "&rsquo;" where an apostrophe belonged, and the JSON-LD shipped the
+ * six characters verbatim to Google.
+ *
+ * The importer is the right place to fix it, because the importer runs
+ * every four hours and rewrites the description of every event it syncs.
+ * Fixing it here means the stored data heals itself as the feed syncs —
+ * no manual repair pass, and no new dirty rows.
+ *
+ * `decodeHtmlEntities` is the SAME decoder the read layer uses
+ * (`src/lib/entities.ts`), so what is written and what is rendered agree.
  */
 export function cleanDescription(desc: string | null | undefined): string | null {
   if (!desc) return null;
   // Remove HTML tags
   let cleaned = desc.replace(/<[^>]*>/g, '');
-  // Decode HTML entities
-  cleaned = cleaned
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
+  // Decode HTML entities (single pass — see `decodeHtmlEntities`)
+  cleaned = decodeHtmlEntities(cleaned);
   // Clean up whitespace
   cleaned = cleaned.replace(/\s+/g, ' ').trim();
   return cleaned || null;

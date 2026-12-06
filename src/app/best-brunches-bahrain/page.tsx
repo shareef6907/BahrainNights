@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
 import InternalLinks from '@/components/SEO/InternalLinks';
+import { toSafeJsonLd } from '@/lib/json-ld';
 import { 
   Coffee, Star, MapPin, Clock, DollarSign, Utensils, Wine,
   Music, Sparkles, Users, Calendar, ChefHat, Cake, Sun
@@ -349,7 +350,7 @@ export default function BrunchesPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(generateSchema()) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(generateSchema()) }}
       />
       
       <main className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-900 to-black text-white">

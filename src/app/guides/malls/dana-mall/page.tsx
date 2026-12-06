@@ -7,6 +7,7 @@ import {
   Film, Store, Ticket
 } from 'lucide-react';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 export const metadata: Metadata = {
   title: 'Dana Mall Sanabis - Shopping & Cinema Guide 2026',
@@ -513,7 +514,7 @@ export default function DanaMallPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'ShoppingCenter',
             name: 'Dana Mall',
@@ -554,7 +555,7 @@ export default function DanaMallPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'FAQPage',
             mainEntity: faqs.map((faq) => ({

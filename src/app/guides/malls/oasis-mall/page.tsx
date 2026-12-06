@@ -7,6 +7,7 @@ import {
   Dumbbell, Baby, Star, Coffee
 } from 'lucide-react';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 // Brand page links mapping
 const brandLinks: Record<string, string> = {
@@ -469,7 +470,7 @@ export default function OasisMallPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'ShoppingCenter',
             name: 'Oasis Mall Juffair',
@@ -508,7 +509,7 @@ export default function OasisMallPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'FAQPage',
             mainEntity: faqs.map((faq) => ({

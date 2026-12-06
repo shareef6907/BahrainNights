@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import ToursPageClient, { Tour } from '@/components/tours/ToursPageClient';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
 import TourListSchema from '@/components/SEO/TourListSchema';
+import { decodeHtmlEntities } from '@/lib/entities';
 
 // ISR: revalidate every hour
 export const revalidate = 3600;
@@ -55,12 +56,21 @@ async function getTours(): Promise<Tour[]> {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return data.map((tour: any) => ({
+  return data.map((tour: any) => {
+    // Decoded ONCE, into locals, and the fallback derives from the
+    // DECODED description. The old code fell back to the RAW
+    // `tour.description`, so a tour with no `short_description` showed a
+    // truncated string that still carried `&rsquo;` while the
+    // `description` field beside it was clean — the same field reading
+    // differently depending on which branch produced it.
+    const description = decodeHtmlEntities(tour.description);
+    const shortDescription = decodeHtmlEntities(tour.short_description);
+    return {
     id: tour.id,
     name: tour.name,
     slug: tour.slug || tour.id,
-    description: tour.description || '',
-    shortDescription: tour.short_description || tour.description?.substring(0, 150) + '...' || '',
+    description: description || '',
+    shortDescription: shortDescription || (description ? `${description.substring(0, 150)}...` : ''),
     tourType: tour.tour_type || 'Day Tours',
     category: tour.category || 'Day Tours',
     duration: tour.duration || '2-4 hours',
@@ -92,7 +102,8 @@ async function getTours(): Promise<Tour[]> {
     } : tour.provider_name ? {
       name: tour.provider_name,
     } : null,
-  }));
+    };
+  });
 }
 
 // Server Component

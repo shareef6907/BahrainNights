@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { verifyToken } from '@/lib/auth';
 import { generateEventSlug, isUnusableSlug } from '@/lib/slug';
 import { resolveEventTimes } from '@/lib/utils/event-times';
+import { decodeHtmlEntities } from '@/lib/entities';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes for sync
@@ -60,16 +61,31 @@ function generateAffiliateUrl(originalUrl: string): string {
   return `https://platinumlist.net/aff/?ref=${AFFILIATE_REF}&link=${encodedUrl}`;
 }
 
+/**
+ * Clean and decode the description.
+ *
+ * THE SAME DECODER AS THE IMPORTER AND THE READ LAYER.
+ *
+ * This used to be a third private copy of the entity decoder, and it had
+ * the same defect as the importer's: it decoded six entities and left the
+ * typographic set (`&rsquo;`, `&ldquo;`, `&mdash;`, `&eacute;`) alone, so
+ * the rows it wrote were the dirty rows the read layer then had to clean
+ * up. One decoder now — `src/lib/entities.ts` — used by the importer, this
+ * admin sync, and every read path.
+ *
+ * Note what it does NOT decode: `&lt;` and `&gt;`. This route's output
+ * lands in the `description` column, which is rendered into JSON-LD via
+ * `JSON.stringify(...)` inside `dangerouslySetInnerHTML` — and
+ * `JSON.stringify` does not escape `<`. A decoded `<` there can close the
+ * script block. The decoder refuses those code points.
+ */
 function cleanDescription(desc: string | null | undefined): string | null {
   if (!desc) return null;
+  // Remove HTML tags
   let cleaned = desc.replace(/<[^>]*>/g, '');
-  cleaned = cleaned
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
+  // Decode HTML entities (single pass)
+  cleaned = decodeHtmlEntities(cleaned);
+  // Clean up whitespace
   cleaned = cleaned.replace(/\s+/g, ' ').trim();
   return cleaned || null;
 }

@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { sortEventsWithFeatured } from '@/lib/utils/eventSorting';
 import { PUBLIC_EVENT_SELECT } from '@/lib/public-fields';
 import { todayInBahrain } from '@/lib/utils/date';
+import { decodeEventRows } from '@/lib/entities';
 
 export const dynamic = 'force-dynamic';
 
@@ -98,8 +99,11 @@ export async function GET(request: NextRequest) {
      * so it is not repeated here. Repeating it client-side was what made the
      * comparison UTC-based and dropped today's evening events for three
      * hours a day.
+     *
+     * The rows are DECODED here, at the API boundary, so that every consumer
+     * of this endpoint receives text rather than `&rsquo;`.
      */
-    let filteredEvents = events || [];
+    let filteredEvents = decodeEventRows(events || []);
 
     // Apply the period filter (today / weekend / week / month).
     if (filter && filter !== 'all') {

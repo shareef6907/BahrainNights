@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { jwtVerify } from 'jose';
 import { getAdminClient } from '@/lib/supabase/server';
 import { sendEventSubmissionEmail } from '@/lib/email';
+import { decodeHtmlEntities } from '@/lib/entities';
 
 interface VenueBasicData {
   name: string;
@@ -205,7 +206,10 @@ export async function POST(request: NextRequest) {
       venue_id: venueId,
       title: body.title.trim(),
       slug,
-      description: body.description?.trim() || '',
+      // Decoded on the way in. A venue owner pasting text that carries HTML
+      // entities should see an apostrophe, not the six characters
+      // "&rsquo;", and the description is rendered into the event page.
+      description: decodeHtmlEntities(body.description?.trim() || ''),
       category: body.category,
       date: body.start_date, // Required legacy column
       start_date: body.start_date,

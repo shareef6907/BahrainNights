@@ -15,6 +15,7 @@ import EventModal, { EventData } from '@/components/events/EventModal';
 import { eventDateLabel } from '@/components/events/EventCard';
 import { cardClickHandler } from '@/lib/crawlable-card';
 import SafeImage from '@/components/common/SafeImage';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 // Event interface
 export interface Event {
@@ -453,7 +454,7 @@ export default function EventsPageClient({ initialEvents, familyAttractions = []
       {/* JSON-LD Structured Data for Events */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(eventsJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(eventsJsonLd) }}
       />
 
       <main className="min-h-screen bg-slate-950">

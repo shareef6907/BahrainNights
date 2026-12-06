@@ -3,6 +3,7 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, ShoppingBag, Sparkles, Shirt, Coffee, Home } from 'lucide-react';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 export const metadata: Metadata = {
   title: 'Brand Shopping Guides Bahrain - All Store Locations 2026',
@@ -200,7 +201,7 @@ export default function BrandsIndexPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'CollectionPage',
             name: 'Brand Shopping Guides Bahrain',

@@ -7,6 +7,7 @@ import {
   Baby, Gamepad2, Star, Store
 } from 'lucide-react';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 // Brand page links mapping
 const brandLinks: Record<string, string> = {
@@ -476,7 +477,7 @@ export default function EnmaMallPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'ShoppingCenter',
             name: 'Enma Mall',
@@ -517,7 +518,7 @@ export default function EnmaMallPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'FAQPage',
             mainEntity: faqs.map((faq) => ({

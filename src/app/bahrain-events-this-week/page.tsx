@@ -4,6 +4,7 @@ import { Metadata } from 'next';
 export const revalidate = 3600;
 import Link from 'next/link';
 import InternalLinks from '@/components/SEO/InternalLinks';
+import { toSafeJsonLd } from '@/lib/json-ld';
 import { 
   Calendar, MapPin, Clock, Ticket, Music, Film, Users,
   Sparkles, PartyPopper, Mic2, Trophy, Heart, Star, ExternalLink
@@ -310,7 +311,7 @@ export default function EventsThisWeekPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(generateSchema()) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(generateSchema()) }}
       />
       
       <main className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-900 to-black text-white">

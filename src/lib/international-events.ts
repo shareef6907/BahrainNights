@@ -10,6 +10,7 @@
 
 import { supabaseAdmin } from '@/lib/supabase';
 import { endAtAfterNow } from '@/lib/utils/event-filter';
+import { decodeEventRows } from '@/lib/entities';
 
 // ─── Shared COUNTRY_CONFIG ────────────────────────────────────────────────────
 const COUNTRY_CONFIG: Record<string, { flag: string; code: string }> = {
@@ -202,7 +203,11 @@ async function fetchInternationalEventsCore(
   }
 
   // Final smart sort across all batches
-  return sortByDisplayDate(allRows, today);
+  //
+  // The rows are decoded HERE, once, after the batches are concatenated —
+  // so every consumer of this module (/regional, /international, the
+  // homepage) gets decoded text without each one having to remember.
+  return sortByDisplayDate(decodeEventRows(allRows), today);
 }
 
 // ─── Public API: full events, optional country filter ────────────────────────

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { createClient } from '@supabase/supabase-js';
 import { endAtAfterNow } from '@/lib/utils/event-filter';
+import { toSafeJsonLd } from '@/lib/json-ld';
 import { 
   MapPin, Star, Clock, Music, Wine, Moon, Sparkles,
   Users, Calendar, ArrowRight, Volume2, PartyPopper,
@@ -257,7 +258,7 @@ export default async function NightlifePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(generateSchema()) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(generateSchema()) }}
       />
       
       <main className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-900 to-black text-white">

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { generateEventSlug, isUnusableSlug } from '@/lib/slug';
 import { resolveEventTimes } from '@/lib/utils/event-times';
+import { decodeHtmlEntities } from '@/lib/entities';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes max
@@ -103,10 +104,26 @@ function generateAffiliateUrl(originalUrl: string): string {
   return `https://platinumlist.net/aff/?ref=${AFFILIATE_REF}&link=${encodeURIComponent(originalUrl)}`;
 }
 
+/**
+ * THE TYPGRAPHIC ENTITIES WERE NOT DECODED HERE.
+ *
+ * This used to decode only `&nbsp;`, `&amp;`, `&lt;` and `&gt;`. The
+ * Platinumlist feed also delivers `&rsquo;`, `&ldquo;`, `&eacute;` and
+ * dozens more as LITERAL characters, so every international event this
+ * cron wrote carried them into the database.
+ *
+ * The decoder is now the shared one in `src/lib/entities.ts` — the same
+ * function the read layer and the Platinumlist importer use — so what is
+ * written here, what the importer writes, and what the page renders are
+ * guaranteed to agree.
+ *
+ * Note that `&lt;` and `&gt;` are deliberately NOT decoded by that
+ * decoder; see the comment in `src/lib/entities.ts` for why.
+ */
 function cleanDescription(desc: string | null): string | null {
   if (!desc) return null;
   let cleaned = desc.replace(/<[^>]*>/g, '');
-  cleaned = cleaned.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  cleaned = decodeHtmlEntities(cleaned);
   return cleaned.replace(/\s+/g, ' ').trim() || null;
 }
 

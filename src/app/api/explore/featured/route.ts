@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { decodeHtmlEntities } from '@/lib/entities';
 
 // Category mapping for explore page
 const exploreCategoryMapping: Record<string, string[]> = {
@@ -37,6 +38,18 @@ export async function GET() {
       return NextResponse.json({ error: 'Failed to fetch featured venues' }, { status: 500 });
     }
 
+    // Return both the grouped venues and a flat list
+    //
+    // The venue description is decoded here for the same reason as every
+    // other public read path: the stored text can carry HTML entities as
+    // literal characters. There are no dirty venue rows today, but this is
+    // a PUBLIC endpoint and the description is rendered as a text node —
+    // a dirty row would show "&rsquo;" to the reader.
+    const decodedVenues = (venues || []).map((venue) => ({
+      ...venue,
+      description: decodeHtmlEntities(venue.description),
+    }));
+
     // Group venues by explore category
     const featuredByCategory: Record<string, typeof venues> = {
       hotels: [],
@@ -47,7 +60,7 @@ export async function GET() {
       community: [],
     };
 
-    for (const venue of venues || []) {
+    for (const venue of decodedVenues) {
       const exploreCategory = getExploreCategory(venue.category);
       if (exploreCategory && featuredByCategory[exploreCategory]) {
         featuredByCategory[exploreCategory].push(venue);
@@ -57,7 +70,7 @@ export async function GET() {
     // Return both the grouped venues and a flat list
     return NextResponse.json({
       byCategory: featuredByCategory,
-      all: venues || [],
+      all: decodedVenues,
     });
   } catch (error) {
     console.error('Error in explore featured API:', error);
