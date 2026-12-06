@@ -37,7 +37,15 @@ export type CinemaId = 'cineco' | 'vox' | 'cinepolis' | 'mukta';
 export interface CinemaInfo {
   id: CinemaId;
   name: string;
-  logo: string;
+  /**
+   * There is NO logo field.
+   *
+   * It used to point at '/images/cinemas/cineco.png' and its three
+   * siblings. None of those files exist in /public, and none of them ever
+   * did — the cinemas are rendered as text links, so the path was a
+   * promise nobody kept. It is removed rather than fixed: a field that
+   * is never rendered is a field that will rot.
+   */
   locations: string[];
   /**
    * The cinema's HOMEPAGE.
@@ -56,7 +64,6 @@ export const BAHRAIN_CINEMAS: CinemaInfo[] = [
   {
     id: 'cineco',
     name: 'Cineco',
-    logo: '/images/cinemas/cineco.png',
     locations: ['Seef Mall', 'Saar Mall', 'Oasis Mall', 'Wadi Al Sail'],
     homepage: 'https://bahrain.cineco.net/',
     color: 'from-red-500/20 to-red-600/20',
@@ -66,7 +73,6 @@ export const BAHRAIN_CINEMAS: CinemaInfo[] = [
   {
     id: 'vox',
     name: 'VOX Cinemas',
-    logo: '/images/cinemas/vox.png',
     locations: ['City Centre', 'The Avenues'],
     homepage: 'https://bhr.voxcinemas.com/',
     color: 'from-purple-500/20 to-purple-600/20',
@@ -76,7 +82,6 @@ export const BAHRAIN_CINEMAS: CinemaInfo[] = [
   {
     id: 'cinepolis',
     name: 'Cinépolis',
-    logo: '/images/cinemas/cinepolis.png',
     locations: ['Wadi Al Sail'],
     homepage: 'https://bahrain.cinepolisgulf.com/',
     color: 'from-blue-500/20 to-blue-600/20',
@@ -86,7 +91,6 @@ export const BAHRAIN_CINEMAS: CinemaInfo[] = [
   {
     id: 'mukta',
     name: 'Mukta A2 Cinemas',
-    logo: '/images/cinemas/mukta.png',
     locations: ['Juffair'],
     homepage: 'https://www.muktaa2cinemas.com/bahrain',
     color: 'from-amber-500/20 to-amber-600/20',

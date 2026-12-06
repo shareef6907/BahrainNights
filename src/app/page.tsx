@@ -192,7 +192,7 @@ async function getSurpriseData() {
     id: e.id,
     title: e.title,
     slug: e.slug,
-    image: e.cover_url || '/images/event-placeholder.jpg',
+    image: e.cover_url || '/images/event-placeholder.svg',
     venue: e.venue_name,
     category: e.category || 'Event',
     time: e.time,
@@ -205,7 +205,7 @@ async function getSurpriseData() {
     id: v.id,
     title: v.name,
     slug: v.slug,
-    image: v.cover_url || '/images/venue-placeholder.jpg',
+    image: v.cover_url || '/images/venue-placeholder.svg',
     category: v.category || 'Venue',
     // NOT /venues/<slug>: there is no [slug] route under /venues, so EVERY
     // place "surprise" was a 404. The Places detail route is /places/<slug>.
@@ -218,7 +218,7 @@ async function getSurpriseData() {
     id: a.id,
     title: a.name,
     slug: a.slug,
-    image: a.featured_image || '/images/attraction-placeholder.jpg',
+    image: a.featured_image || '/images/attraction-placeholder.svg',
     category: a.category || 'Attraction',
     href: `/attractions/${a.slug}`,
     country: 'Bahrain',

@@ -468,7 +468,7 @@ export default function AttractionsPageClient({
           id: attraction.id,
           title: attraction.title,
           slug: attraction.slug,
-          image: attraction.cover_url || attraction.image_url || '/images/attraction-placeholder.jpg',
+          image: attraction.cover_url || attraction.image_url || '',
           venue: attraction.venue || attraction.location || undefined,
           category: attraction.category || 'Attraction',
           href: `/attractions/${attraction.slug}`,

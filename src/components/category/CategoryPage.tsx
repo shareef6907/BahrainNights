@@ -42,8 +42,8 @@ function venueToPlace(venue: Venue): Place {
     features: venue.features || [],
     images: venue.cover_image_url
       ? [venue.cover_image_url, ...(venue.gallery || [])]
-      : (venue.gallery || ['/images/placeholder-venue.jpg']),
-    logo: venue.logo_url || '/images/placeholder-logo.png',
+      : (venue.gallery || ['/images/venue-placeholder.svg']),
+    logo: venue.logo_url || '/images/placeholder-logo.svg',
     upcomingEventsCount: 0,
     likeCount: venue.like_count || 0,
     is_featured: venue.is_featured || false,

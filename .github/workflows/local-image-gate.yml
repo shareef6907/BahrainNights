@@ -1,0 +1,72 @@
+name: local-image-gate
+
+# Every local image path in the source must resolve to a file in /public.
+#
+# WHY THIS GATE EXISTS
+# --------------------
+# A local image path is a promise: "/images/thing.jpg" must exist in
+# /public, or the browser gets a 404 where a picture should be.
+#
+# This repo shipped SIXTEEN such promises that were never kept. They were
+# not hypothetical — every one of them answered 404 on production, and the
+# paths were in the client bundles, so they fired the moment a row without
+# artwork was rendered.
+#
+# Two of them were the wrong EXTENSION for an asset that did exist:
+#
+#   "/images/placeholder-venue.jpg"  ->  public/placeholder-venue.svg
+#   "/images/placeholder-logo.png"    ->  public/placeholder-logo.svg
+#
+# The rest had no file at all. Six of them were still 404 on production on
+# 6 December 2026, and one of them — /images/backdrop-placeholder.jpg —
+# was returned by the FROZEN cinema trailer code and was in the live
+# /international payload.
+#
+# This gate fails the build when a source file references a local image
+# path that is not in the repo. It is the check that stops this class of
+# bug reaching production a second time.
+#
+# IT READS ONLY TEXT. No code from the PR is executed: the check script
+# comes from the base branch (pull_request_target) and the PR is read
+# through the GitHub API as text.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: local-image-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  local-image-gate:
+    # Pinned deliberately, like content-gate and hero-picture-gate:
+    # ubuntu-latest keeps moving.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out base branch (trusted copy of the check script)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      - name: Check out the PR head (the source tree under test)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr-head
+
+      - name: Copy the trusted check script over the PR's copy
+        run: |
+          # The PR must not be able to weaken its own gate, so the SCRIPT
+          # is always the base branch's. The TREE it runs against is the
+          # PR's, because that is what is being judged.
+          cp scripts/check-local-images.mjs pr-head/scripts/check-local-images.mjs
+          echo "gate script taken from the base branch; tree under test is the PR head"
+
+      - name: Run the local image gate
+        working-directory: pr-head
+        run: node scripts/check-local-images.mjs

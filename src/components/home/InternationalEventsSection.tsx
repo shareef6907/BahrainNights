@@ -178,7 +178,7 @@ export default function InternationalEventsSection({ events }: Props) {
             >
               <div className="relative h-72 overflow-hidden">
                 <SafeImage
-                  src={event.featured_image || event.cover_url || '/images/event-placeholder.jpg'}
+                  src={event.featured_image || event.cover_url || ''}
                   alt={event.title}
                   title={event.title}
                   fill

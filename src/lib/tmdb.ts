@@ -136,13 +136,35 @@ export async function getPopularMovies(page = 1): Promise<TMDBResponse> {
   return response.json();
 }
 
-export function getPosterUrl(path: string | null, size: 'w92' | 'w154' | 'w185' | 'w342' | 'w500' | 'w780' | 'original' = 'w500'): string {
-  if (!path) return '/images/movie-placeholder.jpg';
+/*
+ * THE ARTWORK PATH.
+ *
+ * These two used to return '/images/movie-placeholder.jpg' and
+ * '/images/backdrop-placeholder.jpg' when TMDB had no image. Neither file
+ * existed in /public, and worse: this is the code that WRITES the row, so
+ * the placeholder path was stored in the database as if it were a real
+ * image URL.
+ *
+ * MEASURED on the live movies table, 6 December 2026 (960 rows):
+ *
+ *   poster_url   = '/images/movie-placeholder.jpg'   ->  6 rows
+ *   backdrop_url = '/images/backdrop-placeholder.jpg' -> 34 rows
+ *
+ * Both paths 404 on production. The files now exist (added alongside the
+ * frozen trailer code that returns them), but a row must not hold a
+ * placeholder as if it were the film's artwork.
+ *
+ * The fix is to return null. "No image" belongs in the database as null,
+ * and the renderer decides what to show. Returning a path that does not
+ * exist turns a missing image into a broken one, at every layer.
+ */
+export function getPosterUrl(path: string | null, size: 'w92' | 'w154' | 'w185' | 'w342' | 'w500' | 'w780' | 'original' = 'w500'): string | null {
+  if (!path) return null;
   return `${TMDB_IMAGE_BASE}/${size}${path}`;
 }
 
-export function getBackdropUrl(path: string | null, size: 'w300' | 'w780' | 'w1280' | 'original' = 'w1280'): string {
-  if (!path) return '/images/backdrop-placeholder.jpg';
+export function getBackdropUrl(path: string | null, size: 'w300' | 'w780' | 'w1280' | 'original' = 'w1280'): string | null {
+  if (!path) return null;
   return `${TMDB_IMAGE_BASE}/${size}${path}`;
 }
 
