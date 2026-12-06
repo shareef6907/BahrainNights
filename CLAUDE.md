@@ -1138,5 +1138,5 @@ permitted in `MovieModal.tsx` / `MovieCard.tsx`. Their trailer blocks may not ch
 > Explore by Category and Trending This Week were removed by Shareef's decision on
 > 3 Dec 2026. Do not reinstate them during SEO or engagement work.
 
-Full detail: `PROTECTED-CODE.md` in the repo root.
+Full detail: `docs/agents/PROTECTED-CODE.md` (with the agent briefs).
 
