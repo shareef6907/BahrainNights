@@ -57,6 +57,16 @@ export interface SafeImageProps {
   priority?: boolean;
   /** Test id on the placeholder. Movie posters keep their historic id. */
   placeholderTestId?: string;
+  /**
+   * A custom placeholder, rendered instead of the default "BN" tile when
+   * there is no image.
+   *
+   * The default tile is deliberately plain: it is site-wide, and a
+   * listing that cannot be judged without a photograph should not carry
+   * a strong design. A surface that KNOWS what it is showing - an
+   * event, with a category - can pass a designed fallback instead.
+   */
+  placeholder?: React.ReactNode;
   /** next/image loading hint. */
   loading?: 'lazy' | 'eager';
   /** next/image quality. */
@@ -122,6 +132,7 @@ export default function SafeImage({
   unoptimized = false,
   priority = false,
   placeholderTestId = 'safe-image-placeholder',
+  placeholder,
   loading,
   quality,
   style,
@@ -133,7 +144,10 @@ export default function SafeImage({
   // anything else is served raw rather than risking a render-time throw.
   const optimize = !unoptimized && canOptimize(resolved);
 
-  const placeholder = (
+  // A custom placeholder replaces the default tile entirely.
+  const placeholderNode = placeholder ? (
+    placeholder
+  ) : (
     <div
       data-testid={placeholderTestId}
       className={`absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 px-3 text-center ${placeholderClassName}`}
@@ -167,7 +181,7 @@ export default function SafeImage({
         style={!className && width && height ? { width, height } : undefined}
       >
         {showPlaceholder ? (
-          placeholder
+          placeholderNode
         ) : (
           <Image
             src={resolved}
@@ -188,7 +202,7 @@ export default function SafeImage({
   }
 
   return showPlaceholder ? (
-    placeholder
+    placeholderNode
   ) : (
     <Image
       src={resolved}

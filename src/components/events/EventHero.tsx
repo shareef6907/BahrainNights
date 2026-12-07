@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { MapPin, Calendar, Clock, Share2 } from 'lucide-react';
 import SafeImage from '@/components/common/SafeImage';
+import EventCategoryFallback from '@/components/events/EventCategoryFallback';
 
 interface EventHeroProps {
   title: string;
@@ -54,6 +55,9 @@ export default function EventHero({
           imageClassName="object-cover object-top"
           priority
           sizes="100vw"
+          placeholder={
+            <EventCategoryFallback category={category} title={title} />
+          }
         />
       </motion.div>
 

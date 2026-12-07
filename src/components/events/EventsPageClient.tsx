@@ -15,6 +15,7 @@ import EventModal, { EventData } from '@/components/events/EventModal';
 import { eventDateLabel } from '@/components/events/EventCard';
 import { cardClickHandler } from '@/lib/crawlable-card';
 import SafeImage from '@/components/common/SafeImage';
+import EventCategoryFallback from '@/components/events/EventCategoryFallback';
 
 // Event interface
 export interface Event {
@@ -780,6 +781,12 @@ export default function EventsPageClient({ initialEvents, familyAttractions = []
                           fill
                           imageClassName="object-cover object-top group-hover:scale-105 transition-transform duration-300"
                           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          placeholder={
+                            <EventCategoryFallback
+                              category={event.category}
+                              title={event.title}
+                            />
+                          }
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
                         <div className={`absolute top-3 left-3 px-3 py-1 ${event.categoryColor} text-white text-xs font-bold rounded-full capitalize`}>
