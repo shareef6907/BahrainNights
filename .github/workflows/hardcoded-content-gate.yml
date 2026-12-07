@@ -1,0 +1,125 @@
+name: hardcoded-content-gate
+
+# A content page that renders named venues, events, attractions, prices,
+# times, ratings or capacities, and never reaches a data layer, is
+# publishing hardcoded content.
+#
+# WHEN THAT CONTENT IS INVENTED, PEOPLE ACT ON IT.
+#
+# On 6 December 2026 /ladies-night-bahrain was ranking at or near the
+# first position for "ladies night bahrain" and was listing seventeen
+# venues against seven days of the week, with offers, times and prices
+# that had never been confirmed with a venue. Some of those venues had
+# closed. The same false data was on four more URLs.
+#
+# The same class of defect was then found on /best-cafes-bahrain,
+# /best-restaurants-bahrain and /best-brunches-bahrain, each with an
+# invented rating on every venue and an invented price range.
+#
+# THIS GATE STOPS IT RECURRING.
+#
+# WHY DIFF MODE
+# -------------
+# The gate judges the routes a PR TOUCHES, not every route in the repo.
+#
+# There are 44 routes that still hardcode entity data, and they are
+# tracked as a list to triage, not as a broken build. A gate that fails
+# on a pre-existing defect a PR did not cause is a gate that gets
+# disabled - which is exactly what happened to the local-image gate on
+# 7 December, when it failed Premiera's PR #163 for a defect inherited
+# from a stale base branch.
+#
+# So: a PR that touches a route must not leave that route hardcoded. A PR
+# that touches no route is unaffected.
+#
+# The whole-repo scan runs as a separate, non-blocking job so the list
+# stays visible and does not rot.
+
+on:
+  push:
+    branches:
+      - main
+      - 'max/**'
+      - 'nova/**'
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  hardcoded-content:
+    name: No hardcoded entity data in the routes this PR touches
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the trusted copy
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+
+      - name: Check out the tree under test
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: pr-head
+          fetch-depth: 0
+
+      - name: Take the check script from the trusted copy
+        run: |
+          # The gate script is taken from the trusted copy on main, so a PR
+          # cannot weaken the gate that judges it.
+          #
+          # On the PR that INTRODUCES the gate, main does not have it yet.
+          # That is the same chicken-and-egg the local-image gate had, and
+          # it is resolved the same way: fall back to the PR head for that
+          # one run. From the next PR onward, main has the script and the
+          # trusted copy is always used.
+          if [ -f trusted/scripts/check-hardcoded-content.mjs ]; then
+            cp trusted/scripts/check-hardcoded-content.mjs pr-head/scripts/check-hardcoded-content.mjs
+            echo "gate script taken from the trusted copy on main; tree under test is the PR head"
+          else
+            echo "main does not have the gate script yet (this PR introduces it); using the PR head copy"
+            echo "gate script taken from the PR head; tree under test is the PR head"
+          fi
+
+      - name: Get the diff
+        if: github.event_name == 'pull_request_target'
+        run: |
+          cd pr-head
+          git fetch origin main
+          git diff origin/main...HEAD > /tmp/pr.diff
+          wc -l /tmp/pr.diff
+
+      - name: Make a diff for a push
+        if: github.event_name == 'push'
+        run: |
+          cd pr-head
+          git fetch origin main
+          if git diff --quiet origin/main...HEAD; then
+            echo "no diff against main"
+            git diff HEAD~1 HEAD > /tmp/pr.diff || true
+          else
+            git diff origin/main...HEAD > /tmp/pr.diff
+          fi
+          wc -l /tmp/pr.diff
+
+      - name: Run the hardcoded content gate
+        working-directory: pr-head
+        run: |
+          node scripts/check-hardcoded-content.mjs --mode=diff --diff=/tmp/pr.diff
+
+  full-scan:
+    name: Whole-repo scan (report only, does not fail the build)
+    runs-on: ubuntu-latest
+    needs: hardcoded-content
+    continue-on-error: true
+    steps:
+      - name: Check out the tree
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Scan every route
+        run: |
+          node scripts/check-hardcoded-content.mjs --mode=tree || true
