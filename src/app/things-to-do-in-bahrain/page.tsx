@@ -253,7 +253,7 @@ const activities = [
       { num: 25, name: 'Street Food Tour', desc: 'Shawarma, falafel, and samosas in Manama. Authentic flavors at local prices.', link: '/best-restaurants-bahrain' },
       { num: 26, name: 'High-End Dining', desc: 'Michelin-quality restaurants at Four Seasons, Ritz-Carlton, and Gulf Hotel.', link: '/restaurants' },
       { num: 27, name: 'Shisha Experience', desc: 'Relax with flavored tobacco at traditional cafes. A quintessential Gulf experience.', link: '/best-restaurants-bahrain' },
-      { num: 28, name: 'Specialty Coffee', desc: 'Third-wave coffee scene is booming. Visit 198 Cafe, Crust & Crema, and more.', link: '/best-cafes-bahrain' },
+      { num: 28, name: 'Specialty Coffee', desc: 'Third-wave coffee scene is booming. See the cafes we have listed.', link: '/best-cafes-bahrain' },
     ]
   },
   {
