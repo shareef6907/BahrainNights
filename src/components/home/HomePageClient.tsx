@@ -13,6 +13,7 @@ import GlobalSearch from '@/components/search/GlobalSearch';
 import { useTranslation } from '@/lib/i18n/TranslationContext';
 import type { InternationalCountrySummary } from '@/lib/international-events';
 import { cardClickHandler } from '@/lib/crawlable-card';
+import { COUNTRY_FLAGS } from '@/lib/country-flags';
 import { Movie } from '@/components/cinema/MovieCard';
 import HeroVideo from '@/components/home/HeroVideo';
 import Deferred from '@/components/common/Deferred';
@@ -887,7 +888,8 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
             className="inline-block mb-6 px-6 py-3 bg-white/5 backdrop-blur-sm rounded-full border border-white/10 hover:border-orange-400/50 transition-colors hero-enter"
           >
             <span className="text-sm text-gray-300 flex items-center gap-2">
-              <span className="text-xl">🇧🇭</span>
+              {/* Sourced from the shared map - see @/lib/country-flags. */}
+              <span className="text-xl">{COUNTRY_FLAGS.BH}</span>
               {t.home.hero.tagline}
             </span>
           </div>
@@ -1045,6 +1047,19 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-between mb-10">
             <h2 className="text-3xl md:text-5xl font-bold flex items-center gap-3">
+              {/*
+               * THE FLAG COMES FROM THE SHARED MAP.
+               *
+               * Not a hand-typed emoji. The flag of Bahrain was once
+               * typed as U+1F1E7 U+1F1EE - B + I, the flag of BURUNDI -
+               * and every visitor to /places saw it. A hand-typed emoji
+               * is invisible to the compiler, to ESLint and to every
+               * other tool in the build.
+               *
+               * So it is derived from the country code, from the same
+               * registry the /places chip uses. One map, one answer.
+               */}
+              <span aria-hidden="true">{COUNTRY_FLAGS.BH}</span>
               🔥 {t.home.sections.upcomingEvents || 'Upcoming Local Events'}
             </h2>
             <Link href="/events" className="text-yellow-500 hover:text-yellow-400 flex items-center space-x-2 transition-colors group">
@@ -1193,7 +1208,7 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
             {[
               { title: t.footer.events, links: [{ name: t.footer.todaysEvents, href: '/events?filter=today' }, { name: t.footer.thisWeekend, href: '/events?filter=weekend' }, { name: t.footer.concerts, href: '/events?category=concerts' }, { name: 'Sports', href: '/events?category=sports' }, { name: 'Family & Kids', href: '/events?category=family' }, { name: t.footer.fullCalendar, href: '/events/calendar' }] },
               { title: t.footer.dining, links: [{ name: t.footer.restaurants, href: '/places?category=restaurant' }, { name: t.footer.cafes, href: '/places?category=cafe' }, { name: t.footer.nightlife, href: '/places?category=nightclub' }, { name: t.footer.viewAll, href: '/places' }] },
-              { title: 'Explore', links: [{ name: 'Blog & Guides', href: '/blogs' }, { name: 'Family & Kids', href: '/family-kids' }, { name: 'Regional Events', href: '/regional' }, { name: '🇧🇭 Bahrain', href: '/regional/places-to-go/bahrain' }, { name: '🇦🇪 UAE', href: '/regional/places-to-go/uae' }, { name: '🇸🇦 Saudi Arabia', href: '/regional/places-to-go/saudi-arabia' }, { name: '🎥 Premiera Live', href: 'https://www.premieralive.com', external: true }] },
+              { title: 'Explore', links: [{ name: 'Blog & Guides', href: '/blogs' }, { name: 'Family & Kids', href: '/family-kids' }, { name: 'Regional Events', href: '/regional' }, { name: `${COUNTRY_FLAGS.BH} Bahrain`, href: '/regional/places-to-go/bahrain' }, { name: '🇦🇪 UAE', href: '/regional/places-to-go/uae' }, { name: '🇸🇦 Saudi Arabia', href: '/regional/places-to-go/saudi-arabia' }, { name: '🎥 Premiera Live', href: 'https://www.premieralive.com', external: true }] },
               { title: t.footer.forBusinesses, links: [{ name: t.footer.registerYourVenue, href: '/register-venue' }, { name: t.footer.venueLogin, href: '/venue-portal/login' }, { name: t.footer.listYourEvent, href: '/list-event' }, { name: t.footer.advertise, href: '/advertise' }, { name: t.footer.contact, href: '/contact' }] }
             ].map(section => (
               <div key={section.title}>
