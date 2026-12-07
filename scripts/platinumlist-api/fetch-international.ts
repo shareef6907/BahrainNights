@@ -24,6 +24,7 @@ import {
   getInternationalCountries,
 } from './utils.js';
 import { fetchPlatinumlistFeed } from './feed.js';
+import { classifyEvent } from '@/lib/events/category';
 
 // Initialize Supabase client
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -63,29 +64,14 @@ function unixToTime(timestamp: number, timezone: string = 'Asia/Dubai'): string 
 /**
  * Detect category from event name/description
  */
-function detectCategory(name: string, description: string): string {
-  const text = `${name} ${description}`.toLowerCase();
-
-  if (text.includes('concert') || text.includes('music') || text.includes('live band')) {
-    return 'concerts';
-  }
-  if (text.includes('comedy') || text.includes('stand-up') || text.includes('standup')) {
-    return 'comedy';
-  }
-  if (text.includes('club') || text.includes('party') || text.includes('dj') || text.includes('nightlife')) {
-    return 'nightlife';
-  }
-  if (text.includes('sport') || text.includes('football') || text.includes('racing') || text.includes('match')) {
-    return 'sports';
-  }
-  if (text.includes('theatre') || text.includes('theater') || text.includes('play') || text.includes('drama') || text.includes('musical')) {
-    return 'cultural';
-  }
-  if (text.includes('family') || text.includes('kids') || text.includes('children')) {
-    return 'family';
-  }
-
-  return 'events';
+/*
+ * THE CATEGORY.
+ *
+ * The shared mapper, so every adapter classifies an event the same way.
+ * There is NO fallback: an unmapped event is UNCATEGORISED, never a guess.
+ */
+function detectCategory(name: string, description: string): string | null {
+  return classifyEvent(name, description).category;
 }
 
 /**

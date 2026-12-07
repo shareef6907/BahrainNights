@@ -38,6 +38,8 @@
  *   scripts/sync-bahrain-calendar.ts             (the CLI: dry runs, the parity gate)
  */
 
+import { classifyEvent, CATEGORY_ALIASES, KNOWN_EVENT_CATEGORIES } from '@/lib/events/category';
+
 export const SOURCE_BASE = 'https://www.bahrain.com';
 export const LISTING_API = `${SOURCE_BASE}/api/dynamicloading/allevents`;
 export const ICS_API = `${SOURCE_BASE}/en/Category/getICSFile`;
@@ -492,17 +494,40 @@ export function normaliseVenue(venue: string | null): string {
     .trim();
 }
 
-export function detectCategory(name: string, description: string): string {
-  const text = `${name} ${description}`.toLowerCase();
-  if (/concert|music|band|singer|orchestra|choir/.test(text)) return 'Concerts';
-  if (/comedy|stand.?up|standup/.test(text)) return 'Comedy';
-  if (/theatre|theater|musical|play|drama/.test(text)) return 'Theatre';
-  if (/festival/.test(text)) return 'Festivals';
-  if (/sport|race|marathon|football|cricket|triathlon|ironman/.test(text)) return 'Sports';
-  if (/exhibition|expo|museum/.test(text)) return 'Exhibitions';
-  if (/food|restaurant|dining|buffet|iftar|brunch|breakfast|dinner/.test(text)) return 'Food & Dining';
-  if (/family|kid|children/.test(text)) return 'Family';
-  return 'Entertainment';
+/*
+ * THE CATEGORY.
+ *
+ * The old version was a keyword match with a fallback:
+ *
+ *   if (/concert|music|band|.../.test(text)) return 'Concerts';
+ *   ...
+ *   return 'Entertainment';
+ *
+ * So every event the keywords did not cover became "Entertainment" - a
+ * guess, and it is why the bahrain_calendar rows carried capitalised
+ * categories the site's own filters do not recognise.
+ *
+ * The mapper now lives in src/lib/events/category.ts, the most specific
+ * pattern wins, and there is NO fallback: an unmapped event is
+ * UNCATEGORISED, never a guess.
+ *
+ * The source's OWN category label is preferred when it has one - the
+ * Bahrain calendar categorises its own listings, and that is a better
+ * signal than a keyword match over the copy.
+ */
+export function detectCategory(
+  name: string,
+  description: string,
+  sourceCategory?: string | null
+): string | null {
+  // The source's own label, normalised to the site's vocabulary.
+  if (sourceCategory) {
+    const alias = CATEGORY_ALIASES[sourceCategory];
+    if (alias) return alias;
+    const lowered = sourceCategory.trim().toLowerCase();
+    if (KNOWN_EVENT_CATEGORIES.includes(lowered)) return lowered;
+  }
+  return classifyEvent(name, description).category;
 }
 
 /**

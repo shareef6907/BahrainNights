@@ -75,7 +75,10 @@ if (!enabled && !force) {
 }
 
 function buildDbRow(e: ScrapedEvent): Record<string, any> {
-  const category = detectCategory(e.title, e.description || '');
+  // The source's OWN category label is passed in, because the Bahrain
+  // calendar categorises its own listings and that is a better signal
+  // than a keyword match over the copy.
+  const category = detectCategory(e.title, e.description || '', e.category);
   // `starts_at` and `end_at` are NOT NULL. `resolveEventTimes` is the repo's
   // own answer: a Bahrain-local instant as a UTC ISO string, with a FIXED
   // +03:00 offset (Bahrain has no DST), plus the site's own rules for an
