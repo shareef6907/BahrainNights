@@ -251,14 +251,42 @@ export function recencyWindowDates(
   if (filter === 'today') return [todayStr];
 
   if (filter === 'weekend') {
-    // 0 = Sunday ... 6 = Saturday
-    const dayOfWeek = today.getUTCDay();
-    const daysUntilSaturday = (6 - dayOfWeek + 7) % 7 || 7;
-    const saturday = new Date(today);
-    saturday.setUTCDate(today.getUTCDate() + daysUntilSaturday);
-    const sunday = new Date(saturday);
-    sunday.setUTCDate(saturday.getUTCDate() + 1);
-    return [iso(saturday), iso(sunday)];
+    /*
+     * THE BAHRAIN WEEKEND IS THURSDAY TO SATURDAY.
+     *
+     * Not Saturday to Sunday. In Bahrain the weekend runs Thursday
+     * through Saturday, and the client-side chip has always used that
+     * - while the server used Saturday to Sunday. So the same chip
+     * selected a different three days on each side.
+     *
+     * The rule:
+     *
+     *   Saturday   -> the weekend that has already started: Thu-Sat
+     *   Friday     -> Thu-Sat, finishing tomorrow
+     *   Thursday   -> Thu-Sat, starting today
+     *   Sun-Wed    -> the NEXT Thu-Sat
+     */
+    const dayOfWeek = today.getUTCDay(); // 0 = Sunday ... 6 = Saturday
+    const start = new Date(today);
+
+    if (dayOfWeek === 6) {
+      // Saturday - the weekend is Thu-Sat and it is nearly over.
+      start.setUTCDate(today.getUTCDate() - 2);
+    } else if (dayOfWeek === 5) {
+      // Friday - the weekend is Thu-Sat.
+      start.setUTCDate(today.getUTCDate() - 1);
+    } else if (dayOfWeek === 4) {
+      // Thursday - the weekend starts today.
+      start.setUTCDate(today.getUTCDate());
+    } else {
+      // Sunday to Wednesday - the next Thu-Sat.
+      const daysUntilThursday = (4 - dayOfWeek + 7) % 7 || 7;
+      start.setUTCDate(today.getUTCDate() + daysUntilThursday);
+    }
+
+    const saturday = new Date(start);
+    saturday.setUTCDate(start.getUTCDate() + 2);
+    return [iso(start), iso(saturday)];
   }
 
   if (filter === 'week') {
