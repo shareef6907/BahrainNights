@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { createClient } from '@supabase/supabase-js';
 import { endAtAfterNow } from '@/lib/utils/event-filter';
+import { COUNTRY_FLAGS } from '@/lib/country-flags';
 import InternalLinks, { exploreLinks } from '@/components/SEO/InternalLinks';
 import { 
   MapPin, Calendar, Utensils, Music, Film, Users, 
@@ -454,6 +455,15 @@ export default async function ThingsToDoPage() {
             <div className="max-w-6xl mx-auto">
               <div className="flex items-center justify-between mb-8">
                 <h2 className="text-3xl font-bold text-white flex items-center gap-3">
+                  {/*
+                   * THE FLAG COMES FROM THE SHARED MAP.
+                   *
+                   * src/lib/country-flags.ts derives every flag from its
+                   * ISO 3166-1 alpha-2 code, so a hand-typed emoji cannot
+                   * be wrong here. The flag of Bahrain was once typed as
+                   * B + I - the flag of BURUNDI.
+                   */}
+                  <span aria-hidden="true">{COUNTRY_FLAGS.BH}</span>
                   <Calendar className="w-8 h-8 text-purple-400" />
                   Upcoming Events in Bahrain
                 </h2>
