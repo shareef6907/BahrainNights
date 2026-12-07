@@ -21,13 +21,37 @@
  * ONE RESOLVER, USED BY BOTH. The server asks "which country does this
  * URL mean?", gets a canonical name, and uses it for both the row filter
  * and the cache key.
+ *
+ * THE FLAGS ARE DERIVED, NOT TYPED
+ *
+ * This list used to carry hand-typed flag emoji:
+ *
+ *     { name: 'Bahrain', slug: 'bahrain', flag: '🇧🇮' }
+ *
+ * That '🇧🇮' is the flag of BURUNDI (U+1F1E7 U+1F1EE = B + I). Bahrain is
+ * B + H = U+1F1E7 U+1F1ED. The /places country chip showed the flag of
+ * the wrong country to every visitor, and nothing in the build noticed.
+ *
+ * The fix is that the emoji is no longer typed at all. Each entry carries
+ * its ISO 3166-1 alpha-2 code, and the flag is computed from that code by
+ * `flagFromCountryCode` in ./country-flags. A typo in the flag is now
+ * impossible; the only thing that can be wrong is the code, and
+ * tests/unit/country-flags.test.ts asserts the code for every country in
+ * the site against the expected flag.
+ *
+ * The `flag` property is kept on each entry, so every consumer of this
+ * map — the chip on /places, and anything else that reads
+ * PLACES_COUNTRIES — is corrected by this one change, with no change to
+ * the call sites.
  */
+
+import { COUNTRY_FLAGS } from './country-flags';
 
 /** The countries Places offers, in the order the chips show them. */
 export const PLACES_COUNTRIES = [
-  { name: 'Bahrain', slug: 'bahrain', flag: '🇧🇮' },
-  { name: 'UAE', slug: 'uae', flag: '🇦🇪' },
-  { name: 'Saudi Arabia', slug: 'saudi-arabia', flag: '🇸🇦' },
+  { name: 'Bahrain', slug: 'bahrain', code: 'BH', flag: COUNTRY_FLAGS.BH },
+  { name: 'UAE', slug: 'uae', code: 'AE', flag: COUNTRY_FLAGS.AE },
+  { name: 'Saudi Arabia', slug: 'saudi-arabia', code: 'SA', flag: COUNTRY_FLAGS.SA },
 ] as const;
 
 export type PlacesCountryName = (typeof PLACES_COUNTRIES)[number]['name'];
