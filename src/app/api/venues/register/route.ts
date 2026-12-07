@@ -243,6 +243,23 @@ export async function POST(request: NextRequest) {
       name: venueName,
       slug,
       cr_number: crNumber,
+      /*
+       * THE COUNTRY IS SET AT REGISTRATION.
+       *
+       * It used to be omitted, so the column was NULL. And a NULL
+       * country is silently dropped by the public venues API, which
+       * filters on `country = 'Bahrain'` - an exact equality, and
+       * `country = NULL` is never true.
+       *
+       * So a venue could register, be approved, upload its photos, and
+       * never appear on /places, with no error anywhere. That is what
+       * happened to Nebo's Lounge.
+       *
+       * This is a Bahrain site and the registration form is the Bahrain
+       * form, so the country is Bahrain. It is set explicitly so the
+       * row is complete from the moment it is written.
+       */
+      country: 'Bahrain',
       description: description || null,
       category,
       area,
