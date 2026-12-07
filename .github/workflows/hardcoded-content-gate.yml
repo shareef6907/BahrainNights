@@ -67,8 +67,21 @@ jobs:
 
       - name: Take the check script from the trusted copy
         run: |
-          echo "gate script taken from the trusted copy; tree under test is the PR head"
-          cp trusted/scripts/check-hardcoded-content.mjs pr-head/scripts/check-hardcoded-content.mjs
+          # The gate script is taken from the trusted copy on main, so a PR
+          # cannot weaken the gate that judges it.
+          #
+          # On the PR that INTRODUCES the gate, main does not have it yet.
+          # That is the same chicken-and-egg the local-image gate had, and
+          # it is resolved the same way: fall back to the PR head for that
+          # one run. From the next PR onward, main has the script and the
+          # trusted copy is always used.
+          if [ -f trusted/scripts/check-hardcoded-content.mjs ]; then
+            cp trusted/scripts/check-hardcoded-content.mjs pr-head/scripts/check-hardcoded-content.mjs
+            echo "gate script taken from the trusted copy on main; tree under test is the PR head"
+          else
+            echo "main does not have the gate script yet (this PR introduces it); using the PR head copy"
+            echo "gate script taken from the PR head; tree under test is the PR head"
+          fi
 
       - name: Get the diff
         if: github.event_name == 'pull_request_target'
