@@ -222,7 +222,7 @@ const activities = [
     items: [
       { num: 9, name: 'Al Dar Islands', desc: 'Take a boat to this private island paradise. Crystal clear waters, beach activities, and dolphin watching.', link: '/attractions' },
       { num: 10, name: 'Amwaj Islands Beach', desc: 'Beautiful public beach with water sports. Jet skiing, kayaking, and beachside cafes.', link: '/attractions' },
-      { num: 11, name: 'Coral Bay Beach Club', desc: 'Family-friendly beach resort with pools, slides, and beach access. Great for a day trip.', link: '/attractions' },
+      { num: 11, name: 'Beach Clubs', desc: 'Family-friendly beach resorts with pools, slides, and beach access. Great for a day trip.', link: '/attractions' },
       { num: 12, name: 'Jet Ski Adventure', desc: 'Rent a jet ski at Amwaj or hire a tour. Thrilling way to explore Bahrain\'s coastline.', link: '/attractions' },
       { num: 13, name: 'Scuba Diving', desc: 'Explore underwater wrecks and coral reefs. Multiple dive centers offer courses and trips.', link: '/attractions' },
       { num: 14, name: 'Fishing Trip', desc: 'Traditional dhow fishing or modern sport fishing. Catch hammour, king fish, and more.', link: '/attractions' },
@@ -236,10 +236,10 @@ const activities = [
     items: [
       { num: 16, name: 'Juffair Nightlife', desc: 'Bahrain\'s party district. Multiple clubs, lounges, and late-night venues. Something for everyone.', link: '/nightlife-bahrain' },
       { num: 17, name: 'Adliya Nightlife', desc: 'Trendy neighborhood with cocktail lounges, live music venues, and art galleries.', link: '/nightlife-bahrain' },
-      { num: 18, name: 'Rooftop Lounges', desc: 'Stunning city views with premium drinks. CUT, Hazel Rooftop, and more.', link: '/places?category=lounge' },
+      { num: 18, name: 'Rooftop Lounges', desc: 'Stunning city views with premium drinks. See the venues we have listed and verified.', link: '/places?category=lounge' },
       { num: 19, name: 'Live Music Venues', desc: 'Jazz clubs, rock lounges, and Filipino bands. Live entertainment every night of the week.', link: '/events?category=music' },
-      { num: 20, name: 'Ladies Night', desc: 'Free drinks and entry for ladies at top venues. Every night has a ladies night somewhere!', link: '/ladies-night-bahrain' },
-      { num: 21, name: 'Beach Club Party', desc: 'Daytime parties with pools, DJs, and cocktails. Coral Bay and Jumeirah lead the scene.', link: '/attractions' },
+      { num: 20, name: 'Ladies Night', desc: 'Our ladies\' nights listings are being rebuilt for 2027, with every venue confirmed directly.', link: '/ladies-night-bahrain' },
+      { num: 21, name: 'Beach Club Party', desc: 'Daytime parties with pools, DJs, and cocktails. See the attractions we have listed and verified.', link: '/attractions' },
     ]
   },
   {
