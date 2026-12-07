@@ -4,6 +4,14 @@ import { createClient } from '@supabase/supabase-js';
 import { verifyToken } from '@/lib/auth';
 import { generateEventSlug, isUnusableSlug } from '@/lib/slug';
 import { resolveEventTimes } from '@/lib/utils/event-times';
+import {
+  assessRecurrence,
+  deriveRecurrenceRule,
+  MAX_UNCONFIRMED_RANGE_DAYS,
+  daysBetween,
+} from '@/lib/events/recurrence';
+import { classifyEvent } from '@/lib/events/category';
+import { parseSourceTime, sanitiseVenue } from '@/lib/events/field-sanitiser';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes for sync
@@ -74,15 +82,24 @@ function cleanDescription(desc: string | null | undefined): string | null {
   return cleaned || null;
 }
 
-function detectCategory(name: string, description: string): string {
-  const text = `${name} ${description}`.toLowerCase();
-  if (text.includes('concert') || text.includes('music') || text.includes('live band')) return 'concerts';
-  if (text.includes('comedy') || text.includes('stand-up')) return 'comedy';
-  if (text.includes('club') || text.includes('party') || text.includes('dj')) return 'nightlife';
-  if (text.includes('sport') || text.includes('football') || text.includes('racing')) return 'sports';
-  if (text.includes('theatre') || text.includes('theater')) return 'cultural';
-  if (text.includes('family') || text.includes('kids')) return 'family';
-  return 'events';
+/*
+ * THE CATEGORY.
+ *
+ * The old version was a loose keyword match with a fallback:
+ *
+ *   if (text.includes('concert') || text.includes('music') || ...) return 'concerts';
+ *   ...
+ *   return 'events';
+ *
+ * So a brunch, a steak night and a horse race were all tagged Concerts,
+ * because the copy mentioned "live" or "night" somewhere.
+ *
+ * The mapper now lives in src/lib/events/category.ts, the most specific
+ * pattern wins, and there is NO fallback: an unmapped event is
+ * UNCATEGORISED, never a guess.
+ */
+function detectCategory(name: string, description: string): string | null {
+  return classifyEvent(name, description).category;
 }
 
 function isBahrainEvent(event: PlatinumlistEvent): boolean {
@@ -90,9 +107,21 @@ function isBahrainEvent(event: PlatinumlistEvent): boolean {
   return url.includes('manama.platinumlist.net') || url.includes('bahrain.platinumlist.net');
 }
 
+/*
+ * THE VENUE.
+ *
+ * The old version took everything after the word "at" in the title:
+ *
+ *   "National Bash in Bahrain"       -> "National Bash in Bahrain"
+ *   "Belle - Your Wednesday, Curated" -> "Belle - Your Wednesday, Curated"
+ *
+ * Both are event names or taglines, not places. The venue field is now
+ * either a real venue or it is empty. See
+ * src/lib/events/field-sanitiser.ts.
+ */
 function extractVenueFromName(name: string): string | null {
   const nameMatch = name.match(/at\s+(.+)$/i);
-  return nameMatch ? nameMatch[1].trim() : null;
+  return sanitiseVenue(nameMatch ? nameMatch[1] : null);
 }
 
 interface PlatinumlistResponse {
@@ -264,12 +293,41 @@ export async function POST(request: NextRequest) {
          * agrees with the backfill and with the card. The shared resolver
          * is the single source of truth for the rule.
          */
+        const endDate = unixToDate(event.end, timezone);
+        const category = detectCategory(event.name, event.description || '');
+
+        /*
+         * THE RECURRENCE.
+         *
+         * A weekly venue night was being written as ONE row spanning
+         * months, because the source's start/end are the SEASON bounds
+         * for a recurring listing. The row then matched every date in
+         * the range, so it rendered on /today and /this-weekend every
+         * single day, forever.
+         *
+         * The rule comes from what the SOURCE STATES, and it is never
+         * invented. When the source states no pattern and the range is
+         * over 14 days, the row is QUARANTINED: it stays in the database,
+         * unpublished, with the reason recorded, for a human to confirm.
+         *
+         * An invented recurrence is the same failure as an invented event.
+         */
+        const assessment = assessRecurrence({
+          startDate,
+          endDate,
+          sourceText: event.description || event.name,
+          time: startTime,
+        });
+
+        const isQuarantined = assessment.state === 'long_range';
+        const isRecurring = assessment.state === 'confirmed' && !!assessment.rule;
+
         const resolved = resolveEventTimes({
           start_date: startDate,
-          end_date: unixToDate(event.end, timezone),
+          end_date: endDate,
           start_time: startTime,
           end_time: unixToTime(event.end, timezone),
-          category: detectCategory(event.name, event.description || ''),
+          category: category || '',
         });
         const isOvernight = resolved.is_overnight;
 
@@ -277,14 +335,52 @@ export async function POST(request: NextRequest) {
           title: event.name,
           slug: generateSlug(event.name, event.id),
           description: cleanDescription(event.description),
-          category: detectCategory(event.name, event.description || ''),
+          /*
+           * THE CATEGORY, OR UNCATEGORISED.
+           *
+           * `category` is null when the source does not say what the
+           * event is. It is never defaulted to 'concerts' or 'events'.
+           */
+          category: category,
           venue_name: extractVenueFromName(event.name),
           date: startDate,
           time: startTime,
           start_date: startDate,
-          end_date: unixToDate(event.end, timezone),
+          /*
+           * THE END DATE.
+           *
+           * For a CONFIRMED recurrence the range is the rule's window,
+           * and the occurrences are computed from the rule. For a
+           * QUARANTINED row the range is kept, because a human needs to
+           * see it to confirm it.
+           */
+          end_date: endDate,
           start_time: startTime,
           end_time: unixToTime(event.end, timezone),
+          /*
+           * THE RECURRENCE RULE.
+           *
+           * `recurrence_pattern` holds the rule, `recurrence_days` the
+           * ISO days it runs on. `is_recurring` is true only for a rule
+           * we actually derived from the source.
+           */
+          is_recurring: isRecurring,
+          recurrence_pattern: assessment.rule
+            ? JSON.stringify({
+                frequency: assessment.rule.frequency,
+                interval: assessment.rule.interval,
+                byDay: assessment.rule.byDay,
+                dtstart: assessment.rule.dtstart,
+                until: assessment.rule.until,
+                time: assessment.rule.time,
+              })
+            : null,
+          // `recurrence_days` is a POSTGRES ARRAY column, so it takes
+          // ['5'] and not '5'. Writing a string raises 22P02.
+          recurrence_days:
+            assessment.rule && assessment.rule.byDay.length
+              ? assessment.rule.byDay.map((d) => String(d))
+              : null,
           price: price && price > 0 ? `${price}` : null,
           price_currency: currency,
           featured_image: event.image_full?.src || event.image_big?.src || null,
@@ -294,10 +390,19 @@ export async function POST(request: NextRequest) {
           source_name: 'platinumlist',
           source_url: event.url,
           source_event_id: String(event.id),
-          status: 'published',
+          /*
+           * THE STATUS.
+           *
+           * A QUARANTINED row is UNPUBLISHED. It stays in the database so
+           * a human can see it and confirm it, but it does not render on
+           * any page, and in particular it does not render on a recency
+           * page.
+           */
+          status: isQuarantined ? 'draft' : 'published',
+          rejection_reason: isQuarantined ? assessment.reason : null,
           is_featured: false,
-          is_active: true,
-          is_hidden: false,
+          is_active: !isQuarantined,
+          is_hidden: isQuarantined,
           country: 'Bahrain',
           /*
            * THE REAL INSTANTS.
