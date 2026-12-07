@@ -48,6 +48,13 @@ const ONLY_SOURCE = sourceArg ? sourceArg.split('=')[1] : null;
 
 function loadEnv() {
   const env = {};
+  // The ENVIRONMENT first, so the script runs on a CI runner where there
+  // is no .env.local. The local file is the fallback.
+  for (const key of ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SERVICE_KEY']) {
+    if (process.env[key]) env[key] = process.env[key];
+  }
+  if (env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) return env;
+
   const raw = fs.readFileSync(path.join(ROOT, '.env.local'), 'utf8');
   for (const line of raw.split('\n')) {
     const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);

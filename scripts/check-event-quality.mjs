@@ -59,8 +59,19 @@ const CLOCK = /^([01]?\d|2[0-3]):[0-5]\d$/;
  */
 const FORBIDDEN_CATEGORIES = new Set(['Concerts', 'Events', 'events']);
 
+/**
+ * The credentials.
+ *
+ * The ENVIRONMENT first, because CI passes them as secrets and there is
+ * no .env.local on a runner. The local file is the fallback.
+ */
 function loadEnv() {
   const env = {};
+  for (const key of ['NEXT_PUBLIC_SUPABASE_URL', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SERVICE_KEY']) {
+    if (process.env[key]) env[key] = process.env[key];
+  }
+  if (env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) return env;
+
   try {
     const raw = fs.readFileSync(path.join(ROOT, '.env.local'), 'utf8');
     for (const line of raw.split('\n')) {
