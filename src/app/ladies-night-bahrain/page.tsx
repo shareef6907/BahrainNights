@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import Link from 'next/link';
+import PageBeingRebuilt from '@/components/common/PageBeingRebuilt';
 
 /**
  * LADIES' NIGHTS — A HONEST PLACEHOLDER.
@@ -93,55 +93,21 @@ export const metadata: Metadata = {
 
 export default function LadiesNightPage() {
   return (
-    <article className="max-w-3xl mx-auto px-4 py-20">
-      <h1 className="text-4xl md:text-5xl font-bold text-white mb-8">
-        Ladies&rsquo; Nights in Bahrain
-      </h1>
-
-      <p className="text-lg text-gray-300 mb-6">
-        We have taken this page down to its foundations.
-      </p>
-
-      <p className="text-lg text-gray-300 mb-6">
-        The listings that were here had gone out of date — some of the
-        venues have closed, and the details we were showing were no longer
-        accurate. Rather than leave them up, we removed them.
-      </p>
-
-      <p className="text-lg text-gray-300 mb-6">
-        We are rebuilding this page from scratch for 2027, confirming every
-        venue, night and offer directly with the venue before it goes up.
-        Nothing will appear here that we have not checked ourselves.
-      </p>
-
-      <p className="text-lg text-gray-300 mb-8">In the meantime:</p>
-
-      <ul className="space-y-3">
-        <li>
-          <Link
-            href="/events"
-            className="text-purple-400 hover:text-purple-300 underline"
-          >
-            What&rsquo;s on in Bahrain this week
-          </Link>
-        </li>
-        <li>
-          <Link
-            href="/cinema"
-            className="text-purple-400 hover:text-purple-300 underline"
-          >
-            Cinema showtimes
-          </Link>
-        </li>
-        <li>
-          <Link
-            href="/places"
-            className="text-purple-400 hover:text-purple-300 underline"
-          >
-            Venues
-          </Link>
-        </li>
-      </ul>
-    </article>
+    <PageBeingRebuilt
+      heading={'Ladies\u2019 Nights in Bahrain'}
+      path="/ladies-night-bahrain"
+      eyebrow="Being rebuilt for 2027"
+      leadIn="In the meantime:"
+      paragraphs={[
+        'We have taken this page down to its foundations.',
+        'The listings that were here had gone out of date — some of the venues have closed, and the details we were showing were no longer accurate. Rather than leave them up, we removed them.',
+        'We are rebuilding this page from scratch for 2027, confirming every venue, night and offer directly with the venue before it goes up. Nothing will appear here that we have not checked ourselves.',
+      ]}
+      links={[
+        { title: 'What\u2019s on in Bahrain this week', href: '/events' },
+        { title: 'Cinema showtimes', href: '/cinema' },
+        { title: 'Venues', href: '/places' },
+      ]}
+    />
   );
 }
