@@ -8,7 +8,7 @@ import {
 // SEO Optimized Metadata
 export const metadata: Metadata = {
   title: 'Nightlife in Bahrain 2026 | Clubs & Lounges',
-  description: 'A complete guide to Bahrain nightlife in 2026: the best nightclubs and lounges in Adliya, Juffair and Seef, plus ladies nights and dress codes.',
+  description: 'A complete guide to Bahrain nightlife in 2026: the best nightclubs and lounges in Adliya, Juffair and Seef, plus dress codes and practical tips.',
   keywords: [
     'Bahrain nightlife', 'lounges in Bahrain', 'clubs in Bahrain', 'nightclubs Bahrain',
     'Adliya nightlife', 'Juffair lounges', 'Seef nightlife', 'lounges Bahrain',
@@ -72,19 +72,18 @@ function generateSchema() {
         datePublished: '2026-01-15',
         dateModified: new Date().toISOString().split('T')[0],
       },
-      {
-        '@type': 'ItemList',
-        name: 'Best Nightlife Venues in Bahrain',
-        itemListOrder: 'https://schema.org/ItemListOrderDescending',
-        numberOfItems: 20,
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Coda Jazz Lounge', description: 'Live jazz and sophisticated cocktails at Premier Hotel, Juffair' },
-          { '@type': 'ListItem', position: 2, name: 'The Meat Company', description: 'Upscale lounge and grill in Adliya' },
-          { '@type': 'ListItem', position: 3, name: 'JJ\'s Irish Pub', description: 'Legendary expat lounge' },
-          { '@type': 'ListItem', position: 4, name: 'Trader Vic\'s', description: 'Tiki cocktails at Ritz-Carlton' },
-          { '@type': 'ListItem', position: 5, name: 'Block 338', description: 'Trendy destination with multiple venues' },
-        ]
-      },
+      /*
+       * THERE IS NO ItemList HERE, AND THERE DELIBERATELY IS NOT ONE.
+       *
+       * It used to name five venues with descriptions - Coda Jazz Lounge,
+       * The Meat Company, JJ's Irish Pub, Trader Vic's and Block 338 - as
+       * the "Best Nightlife Venues in Bahrain". Coda Jazz Lounge was
+       * confirmed shut down in the February 2026 audit and was removed
+       * from the blog then, but it stayed here.
+       *
+       * An ItemList is a claim that these are the best, and that they
+       * exist. We do not publish that without checking.
+       */
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
@@ -124,7 +123,7 @@ function generateSchema() {
             name: 'When is ladies night in Bahrain?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Ladies nights in Bahrain typically run on Tuesdays, Wednesdays, and Thursdays. Women receive free entry and complimentary drinks at participating venues. Check individual venues for current offers as they change regularly.'
+              text: 'Ladies nights are a regular part of the nightlife scene in Bahrain, but the days, the venues and the offers change often, and some venues have closed. We do not publish a schedule of offers we have not confirmed with the venue. Check directly with the venue, and see our events listing for what has been published by organisers.'
             }
           },
           {
@@ -141,6 +140,31 @@ function generateSchema() {
   };
 }
 
+/*
+ * THE VENUE CARDS THAT WERE HERE HAVE BEEN REMOVED.
+ *
+ * This array listed nineteen venues across five areas, each with a
+ * description, an opening-hours string and a "vibe":
+ *
+ *   Block 338, The Meat Company, Gaucho, Segafredo, Coco's,
+ *   JJ's Irish Pub, Diggers, Club Wahoo, Bangkok Garden, Wrangler's,
+ *   Coda Jazz Lounge, Trader Vic's, CUT Lounge, re/Asian,
+ *   Sheraton Lobby Lounge, Piano Piano, Typhoon, Mezzanine,
+ *   Bushido Lounge
+ *
+ * None of it was confirmed with the venue. Coda Jazz Lounge was
+ * confirmed SHUT DOWN in the February 2026 audit and was removed from the
+ * blog then, and it stayed here. An opening-hours string and a vibe are
+ * claims about how a business actually behaves, and venues close, move
+ * and change their hours without telling us.
+ *
+ * What remains is the AREA and what it is - Adliya is the nightlife
+ * quarter, Juffair is the expat side, the hotel lounges are the premium
+ * end, and so on. That is geography, and it does not go out of date the
+ * way a venue's trading status does.
+ *
+ * The pages that carry verified content are linked instead.
+ */
 const nightlifeAreas = [
   {
     name: 'Adliya',
@@ -148,13 +172,7 @@ const nightlifeAreas = [
     icon: Flame,
     color: 'from-red-500 to-orange-600',
     overview: 'Adliya is the undisputed nightlife capital of Bahrain. This trendy neighborhood is packed with lounges, restaurants, and clubs, making it the go-to destination for a night out. The famous Block 338 and surrounding streets come alive after sunset with a mix of upscale lounges, casual pubs, and everything in between.',
-    venues: [
-      { name: 'Block 338', type: 'Entertainment Complex', description: 'Multiple venues under one roof including restaurants, lounges, and nightclubs. The heart of Adliya nightlife.', hours: '5PM - 2AM', vibe: 'Trendy & Diverse', link: '/venues' },
-      { name: 'The Meat Company', type: 'Lounge & Grill', description: 'Upscale South African steakhouse with excellent cocktails and wine selection. Great for dinner and drinks.', hours: '12PM - 1AM', vibe: 'Sophisticated', link: '/venues' },
-      { name: 'Gaucho', type: 'Lounge & Restaurant', description: 'Argentinian grill with vibrant lounge scene. Live music on weekends and great sangria.', hours: '12PM - 1AM', vibe: 'Lively', link: '/venues' },
-      { name: 'Segafredo', type: 'Café Lounge', description: 'Italian café that transforms into a bustling lounge at night. Perfect for people-watching on the terrace.', hours: '8AM - 12AM', vibe: 'Casual', link: '/venues' },
-      { name: 'Coco\'s', type: 'Lounge', description: 'Chic lounge with creative cocktails and shisha. Popular with the fashion-forward crowd.', hours: '6PM - 2AM', vibe: 'Trendy', link: '/venues' },
-    ]
+    venues: [],
   },
   {
     name: 'Juffair',
@@ -162,13 +180,7 @@ const nightlifeAreas = [
     icon: PartyPopper,
     color: 'from-purple-500 to-pink-600',
     overview: 'Juffair is home to many expats and offers a more casual, international nightlife scene. You\'ll find everything from American sports lounges to karaoke lounges and nightclubs. It\'s generally more affordable than hotel venues and has a relaxed, friendly atmosphere. Great for pub crawls with friends.',
-    venues: [
-      { name: 'JJ\'s Irish Pub', type: 'Pub', description: 'Legendary Irish pub that\'s been a Bahrain institution for years. Live sports, cold beer, and friendly atmosphere.', hours: '11AM - 2AM', vibe: 'Classic Pub', link: '/venues' },
-      { name: 'Diggers', type: 'Sports Lounge', description: 'Australian sports lounge with great food, pool tables, and multiple screens. Popular with the Aussie crowd.', hours: '11AM - 2AM', vibe: 'Casual', link: '/venues' },
-      { name: 'Club Wahoo', type: 'Nightclub', description: 'Popular nightclub with DJs spinning commercial hits. Gets packed on weekends.', hours: '10PM - 3AM', vibe: 'Party', link: '/venues' },
-      { name: 'Bangkok Garden', type: 'Lounge & Restaurant', description: 'Thai restaurant with lively lounge upstairs. Known for affordable drinks and karaoke.', hours: '12PM - 2AM', vibe: 'Fun & Casual', link: '/venues' },
-      { name: 'Wrangler\'s', type: 'Nightclub', description: 'R&B and hip-hop club at Juffair Grand Hotel with DJs, live performances, and late-night dancing. A Bahrain institution since 1999.', hours: '8PM - 2AM', vibe: 'R&B / Hip-Hop', link: '/venues' },
-    ]
+    venues: [],
   },
   {
     name: 'Hotel Lounges',
@@ -176,14 +188,7 @@ const nightlifeAreas = [
     icon: Crown,
     color: 'from-amber-500 to-yellow-600',
     overview: 'Bahrain\'s luxury hotels house some of the most sophisticated lounges in the Gulf. From jazz clubs to rooftop terraces, these venues offer premium service, top-shelf spirits, and elegant atmospheres. Perfect for special occasions, business entertaining, or when you want a more refined experience.',
-    venues: [
-      { name: 'Coda Jazz Lounge', type: 'Jazz Club', hotel: 'Premier Hotel, Juffair', description: 'Intimate jazz club with live performances nightly. Excellent whiskey selection and Cuban cigars.', hours: '7PM - 2AM', vibe: 'Sophisticated', link: '/places?category=lounge' },
-      { name: 'Trader Vic\'s', type: 'Tiki Lounge', hotel: 'Ritz-Carlton', description: 'Legendary tiki lounge with tropical cocktails and Polynesian bites. Fun, colorful atmosphere.', hours: '6PM - 2AM', vibe: 'Tropical Fun', link: '/venues' },
-      { name: 'CUT Lounge', type: 'Cocktail Lounge', hotel: 'Four Seasons', description: 'Sleek lounge attached to Wolfgang Puck\'s steakhouse. Craft cocktails and stunning views.', hours: '6PM - 1AM', vibe: 'Upscale', link: '/venues' },
-      { name: 're/Asian', type: 'Lounge', hotel: 'Four Seasons', description: 'Modern Asian lounge with creative cocktails and small plates. Chic, contemporary design.', hours: '6PM - 1AM', vibe: 'Modern Chic', link: '/venues' },
-      { name: 'Sheraton Lobby Lounge', type: 'Lounge', hotel: 'Sheraton', description: 'Classic hotel lounge with live entertainment. Great for after-work drinks.', hours: '5PM - 1AM', vibe: 'Classic', link: '/venues' },
-      { name: 'Piano Piano', type: 'Piano Lounge', hotel: 'Gulf Hotel', description: 'Classic piano lounge with live entertainment nightly. Old-school elegance.', hours: '7PM - 1AM', vibe: 'Classic', link: '/venues' },
-    ]
+    venues: [],
   },
   {
     name: 'Seef & City Centre',
@@ -191,21 +196,30 @@ const nightlifeAreas = [
     icon: Sparkles,
     color: 'from-cyan-500 to-blue-600',
     overview: 'The Seef area is primarily known for shopping, but it hides some excellent lounges, particularly in hotel properties. The area tends to be more family-oriented during the day but offers sophisticated evening options. Great for combining shopping with dinner and drinks.',
-    venues: [
-      { name: 'Typhoon', type: 'Lounge', hotel: 'Gulf Hotel Bahrain', description: 'Popular lounge with live music and diverse crowd. Regular theme nights and promotions.', hours: '6PM - 2AM', vibe: 'Lively', link: '/venues' },
-      { name: 'Mezzanine', type: 'Lounge', hotel: 'The Westin Bahrain City Centre', description: 'Stylish lounge with creative cocktails. Good for pre-dinner drinks.', hours: '5PM - 1AM', vibe: 'Chic', link: '/venues' },
-      { name: 'Bushido Lounge', type: 'Japanese Lounge', hotel: 'Ritz-Carlton', description: 'Sake and Japanese whisky lounge with modern izakaya vibes.', hours: '6PM - 12AM', vibe: 'Contemporary', link: '/venues' },
-    ]
-  }
+    venues: [],
+  },
 ];
 
-const ladiesNightVenues = [
-  { name: 'Trader Vic\'s', day: 'Tuesday', offer: 'Free drinks for ladies 8PM-12AM', venue: 'Ritz-Carlton' },
-  { name: 'CUT Lounge', day: 'Wednesday', offer: '3 complimentary drinks for ladies', venue: 'Four Seasons' },
-  { name: 'Typhoon', day: 'Tuesday', offer: 'Free entry + 3 drinks', venue: 'Gulf Hotel Bahrain' },
-  { name: 'JJ\'s Irish Pub', day: 'Thursday', offer: 'Ladies drink free all night', venue: 'Road 3827, Block 338, Adliya' },
-  { name: 'Club Wahoo', day: 'Wednesday', offer: 'Free entry and drinks until 12AM', venue: 'Juffair' },
-];
+
+/*
+ * THE LADIES-NIGHT TABLE THAT WAS HERE HAS BEEN REMOVED.
+ *
+ * It listed five venues against specific days with specific offers:
+ *
+ *   Trader Vic's    Tuesday    'Free drinks for ladies 8PM-12AM'  Ritz-Carlton
+ *   CUT Lounge      Wednesday  '3 complimentary drinks for ladies' Four Seasons
+ *   Typhoon         Tuesday    'Free entry + 3 drinks'             Gulf Hotel Bahrain
+ *   JJ's Irish Pub  Thursday   'Ladies drink free all night'       Block 338, Adliya
+ *   Club Wahoo      Wednesday  'Free entry and drinks until 12AM'   Juffair
+ *
+ * None of it was verified with the venue. Some of those venues have
+ * closed. It was the same false data as /ladies-night-bahrain, on a
+ * second URL, and people were acting on it.
+ *
+ * The section now says plainly that we do not publish unverified offers,
+ * and points at the pages that carry verified content. Nothing about a
+ * venue, a night or an offer is asserted here.
+ */
 
 const nightlifeTips = [
   {
@@ -221,7 +235,7 @@ const nightlifeTips = [
   {
     icon: Heart,
     title: 'Ladies Nights',
-    tip: 'Tuesday-Thursday typically have ladies\' nights with free drinks. Great way to explore different venues.'
+    tip: 'Ask a venue directly what it is running this week. Offers change often, and we only publish ones we have confirmed.'
   },
   {
     icon: Wine,
@@ -345,35 +359,30 @@ export default function NightlifePage() {
               <p className="text-gray-300 leading-relaxed mb-8 max-w-4xl">{area.overview}</p>
               
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {area.venues.map((venue) => (
-                  <div 
-                    key={venue.name} 
-                    className="p-6 bg-gray-800/50 rounded-2xl border border-gray-700 hover:border-gray-600 transition-all"
+                {/*
+                 * THE VENUE CARDS ARE GONE. See the note on
+                 * `nightlifeAreas` above: nineteen venues with
+                 * descriptions, opening hours and vibes, none of it
+                 * confirmed with the venue, and one of them confirmed
+                 * shut down in February 2026 and still listed.
+                 *
+                 * What we can stand behind is the AREA, and the pages
+                 * whose content comes from the database.
+                 */}
+                <div className="max-w-2xl">
+                  <Link
+                    href="/places"
+                    className="inline-flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-purple-600 to-pink-600 rounded-lg text-white font-semibold hover:opacity-90 transition"
                   >
-                    <div className="flex justify-between items-start mb-3">
-                      <div>
-                        <h3 className="text-xl font-semibold text-white">
-                          {venue.name}
-                        </h3>
-                        <div className="text-sm text-purple-400">{venue.type}</div>
-                        {'hotel' in venue && (
-                          <div className="text-xs text-gray-500 mt-1">{venue.hotel}</div>
-                        )}
-                      </div>
-                    </div>
-                    
-                    <p className="text-gray-400 text-sm leading-relaxed mb-4">{venue.description}</p>
-                    
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="flex items-center gap-1 text-gray-400">
-                        <Clock className="w-4 h-4" /> {venue.hours}
-                      </span>
-                      <span className="px-2 py-1 bg-gray-700/50 rounded-full text-xs text-purple-300">
-                        {venue.vibe}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                    Venues we have verified
+                  </Link>
+                  <Link
+                    href="/events"
+                    className="ml-3 inline-flex items-center gap-2 px-5 py-3 border border-gray-700 rounded-lg text-gray-200 font-semibold hover:border-purple-500 transition"
+                  >
+                    What&apos;s on
+                  </Link>
+                </div>
               </div>
             </div>
           </section>
@@ -385,28 +394,24 @@ export default function NightlifePage() {
             <div className="text-center mb-10">
               <Heart className="w-12 h-12 text-pink-400 mx-auto mb-4" />
               <h2 className="text-3xl font-bold text-white mb-3">Ladies Night in Bahrain</h2>
-              <p className="text-gray-400">Free drinks and entry at the best venues. Check our dedicated <Link href="/ladies-night-bahrain" className="text-pink-400 hover:text-pink-300">Ladies Night Guide</Link> for the latest offers.</p>
+              <p className="text-gray-400">Our <Link href="/ladies-night-bahrain" className="text-pink-400 hover:text-pink-300">Ladies Night page</Link> explains why we are not listing offers here yet.</p>
             </div>
             
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {ladiesNightVenues.map((venue) => (
-                <div key={venue.name} className="p-4 bg-gray-800/50 rounded-xl border border-pink-900/30">
-                  <div className="flex justify-between items-start mb-2">
-                    <h3 className="font-semibold text-white">{venue.name}</h3>
-                    <span className="px-2 py-1 bg-pink-500/20 rounded-full text-xs text-pink-300">{venue.day}</span>
-                  </div>
-                  <p className="text-sm text-gray-400">{venue.offer}</p>
-                  <p className="text-xs text-gray-500 mt-2">{venue.venue}</p>
-                </div>
-              ))}
+            <div className="max-w-2xl mx-auto text-center">
+              <p className="text-gray-300">
+                We do not publish ladies-night offers we have not confirmed
+                directly with the venue. The listings that used to be here
+                had not been checked, and some of the venues have closed, so
+                we removed them rather than leave them up.
+              </p>
             </div>
             
             <div className="text-center mt-8">
-              <Link 
+              <Link
                 href="/ladies-night-bahrain"
                 className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-pink-600 to-purple-600 rounded-full text-white font-semibold hover:opacity-90 transition"
               >
-                View All Ladies Nights
+                Read why we removed these listings
               </Link>
             </div>
           </div>
@@ -457,7 +462,7 @@ export default function NightlifePage() {
                 <h3 className="text-xl font-semibold text-white mb-3">Are there cover charges at Bahrain clubs?</h3>
                 <p className="text-gray-300">
                   Most lounges don't have cover charges. Nightclubs may charge 10-20 BHD on busy nights, often 
-                  including a drink. Ladies frequently get free entry, especially on designated ladies' nights. 
+                  including a drink. Some venues run ladies' nights on particular days, and those offers change often. 
                   Hotel venues rarely charge covers.
                 </p>
               </div>
