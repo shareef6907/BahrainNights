@@ -7,6 +7,7 @@ import { useTranslation } from '@/lib/i18n';
 import EventModal, { EventData } from '@/components/events/EventModal';
 import { cardClickHandler } from '@/lib/crawlable-card';
 import SafeImage from '@/components/common/SafeImage';
+import EventCategoryFallback from '@/components/events/EventCategoryFallback';
 
 interface InternationalEvent {
   id: string;
@@ -363,6 +364,12 @@ export default function InternationalEventsSection({ events, eventsByCountry, co
                       title={event.title}
                       fill
                       imageClassName="object-cover group-hover:scale-105 transition-transform duration-500"
+                      placeholder={
+                        <EventCategoryFallback
+                          category={event.category}
+                          title={event.title}
+                        />
+                      }
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-transparent to-transparent" />
                     
