@@ -31,7 +31,26 @@ const brandCategories = [
       { name: 'H&M', slug: 'hm', emoji: '👕' },
       { name: 'Nike', slug: 'nike', emoji: '👟' },
       { name: 'Adidas', slug: 'adidas', emoji: '👟' },
-      { name: 'Uniqlo', slug: 'uniqlo', emoji: '🧥' },
+      /*
+       * UNIQLO IS QUARANTINED - 8 December 2026.
+       *
+       * There is no Uniqlo in Bahrain to list. The brand's own Bahrain
+       * country site, uniqlo.com/bh/en/, answers HTTP 404, and
+       * Google Maps places the three branches the guide page names
+       * outside the country:
+       *
+       *     Uniqlo The Dubai Mall      25.197, 55.279   DUBAI
+       *     Uniqlo Abu Dhabi Mall     24.495, 54.383   ABU DHABI
+       *     Mall of the Emirates      25.205, 55.258   DUBAI
+       *
+       * Bahrain is 25.7-26.4 N, 50.3-50.8 E. A search for "UNIQLO
+       * Bahrain" on Google Maps returns Jeans Corner, LC WAIKIKI,
+       * Fashions campus, AR Fabric Fashion Trade and Kenzo - and no
+       * Uniqlo.
+       *
+       * It is removed from this page rather than left up on a hunch.
+       * It goes back on the day Uniqlo opens in Bahrain.
+       */
     ],
   },
   {
@@ -41,7 +60,25 @@ const brandCategories = [
     bgColor: 'bg-blue-500/10',
     textColor: 'text-blue-400',
     brands: [
-      { name: 'Apple', slug: 'apple', emoji: '📱' },
+      /*
+       * APPLE - THE NAME IS THE RESELLERS.
+       *
+       * Apple does not run its own stores in Bahrain. Its Bahrain
+       * country site, apple.com/bh, is live and its footer carries
+       * "Find a retailer", but the store pages under it answer HTTP
+       * 404. The two retailers the guide page names both resolve to
+       * Bahrain places on Google Maps:
+       *
+       *     iMachines  City Centre Bahrain   26.2335, 50.5553
+       *     iMachines  Seef Mall Bahrain     26.2327, 50.5354
+       *     iWorld     The Avenues Bahrain   26.2451, 50.5845
+       *     iWorld     City Centre Bahrain   26.2339, 50.5559
+       *
+       * So the brand is real here - through its authorised resellers -
+       * and the card names them, so a visitor is not sent looking for an
+       * Apple Store that does not exist.
+       */
+      { name: 'Apple (iMachines, iWorld)', slug: 'apple', emoji: '📱' },
       { name: 'IKEA', slug: 'ikea', emoji: '🛋️' },
       { name: 'Sephora', slug: 'sephora', emoji: '💄' },
       { name: 'Bath & Body Works', slug: 'bath-body-works', emoji: '🧴' },
