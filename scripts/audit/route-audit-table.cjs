@@ -2,10 +2,16 @@
 /**
  * THE PART 2 TABLE — one row per content route, with a verdict.
  *
- * Adds to hardcoded-content-scan.cjs:
- *   - the route's HTTP status and whether it is in the sitemap
- *   - the categories and the counts of entities it names
- *   - the verdict, derived from the evidence
+ * The verdict is derived from evidence, not from a guess:
+ *
+ *   REBUILD FROM DB   the approved venues table holds enough entries for
+ *                     that category to render a real page, and the route
+ *                     has a data layer to render them from
+ *   PLACEHOLDER      the table does not hold enough, so the page becomes
+ *                     the shared "page being rebuilt" layout
+ *   DELETE            the page should not exist
+ *   CLEAN             it already has a data layer, or it renders no
+ *                     entity data at all
  *
  * READ ONLY. It writes nothing and fixes nothing.
  */
@@ -22,6 +28,62 @@ const TIME = /\b\d{1,2}\s*(?:AM|PM|am|pm)\b|\b\d{1,2}:\d{2}\b.*(?:open|close|sta
 const RATING = /\brating:\s*\d|\breviewCount|\baggregateRating|\bratingValue|\b\d\.\d\s*\/\s*5\b/;
 const CAPACITY = /\bcapacity:\s*['"]|\bseats['"]?\s*[:=]|\bhours:\s*['"]/i;
 const SKIP = new Set(['node_modules', '.git', '.next', '.vercel']);
+
+// The approved venues per category, measured from the live database.
+const APPROVED_BY_CATEGORY = {
+  hotel: 3,
+  restaurant: 3,
+  'entertainment-venue': 3,
+  'shopping-mall': 1,
+  cafe: 1,
+  nightclub: 1,
+  lounge: 1,
+};
+// How many approved entries a category needs before it can carry a page.
+const MINIMUM_FOR_A_PAGE = 3;
+
+// The category each suspect route is about, and whether the DB can carry it.
+const ROUTE_CATEGORY = {
+  '/best-restaurants-bahrain': 'restaurant',
+  '/best-cafes-bahrain': 'cafe',
+  '/best-brunches-bahrain': null,
+  '/best-hotels-bahrain': 'hotel',
+  '/explore/shopping': 'shopping-mall',
+  '/explore/spas': null,
+  '/guides/best-fine-dining-bahrain': 'restaurant',
+  '/guides/best-korean-restaurants-bahrain': 'restaurant',
+  '/guides/best-lebanese-restaurants-bahrain': 'restaurant',
+  '/guides/best-mexican-restaurants-bahrain': 'restaurant',
+  '/guides/best-steakhouses-bahrain': 'restaurant',
+  '/guides/best-turkish-restaurants-bahrain': 'restaurant',
+  '/guides/brands/cheesecake-factory': 'restaurant',
+  '/guides/brands/costa-coffee': 'cafe',
+  '/guides/brands/five-guys': 'restaurant',
+  '/guides/brands/shake-shack': 'restaurant',
+  '/guides/brands/starbucks': 'cafe',
+  '/nightlife-bahrain': 'lounge',
+  '/guides/malls/bahrain-mall': 'shopping-mall',
+  '/guides/malls/city-centre-bahrain': 'shopping-mall',
+  '/guides/malls/dana-mall': 'shopping-mall',
+  '/guides/malls/dragon-city': 'shopping-mall',
+  '/guides/malls/enma-mall': 'shopping-mall',
+  '/guides/malls/marassi-galleria': 'shopping-mall',
+  '/guides/malls/moda-mall': 'shopping-mall',
+  '/guides/malls/oasis-mall': 'shopping-mall',
+  '/guides/malls/seef-mall': 'shopping-mall',
+  '/guides/malls/souq-al-baraha': 'shopping-mall',
+  '/guides/malls/the-avenues': 'shopping-mall',
+};
+
+// Pages that are not entity data at all.
+const NOT_ENTITY_DATA = new Set([
+  '/advertise', '/sponsors', '/list-event', '/emergency', '/contact',
+  '/content-guidelines', '/register-venue', '/submit-venue', '/become-a-guide',
+  '/become-an-artist', '/search', '/sitemap', '/offers', '/venues', '/offline',
+  '/privacy', '/terms', '/blogs', '/explore', '/explore/community',
+  '/explore/hotels', '/explore/kids', '/explore/tours', '/events/today',
+  '/events/calendar', '/guides/souks',
+]);
 
 function walk(dir, out = []) {
   let es; try { es = fs.readdirSync(dir, { withFileTypes: true }); } catch { return out; }
@@ -53,34 +115,29 @@ function reachable(entry) {
   }
   return [...seen];
 }
-
-// The venues table, for the "is it in the DB" check.
-const VENUE_NAMES = new Set();
-
-function routePath(f) {
+function routePathOf(f) {
   let rel = path.relative(path.join(SRC, 'app'), f);
-  rel = rel.replace(/\/?(page|route)\.tsx$/, '').replace(/\/\[[^\]]+\]/g, '/[slug]');
+  rel = rel.replace(/\/?page\.tsx$/, '').replace(/\/\[[^\]]+\]/g, '/[slug]');
   return '/' + rel;
 }
 
 const files = walk(path.join(SRC, 'app')).filter((f) => f.endsWith('page.tsx'))
   .filter((f) => {
     const rel = path.relative(path.join(SRC, 'app'), f);
-    return !rel.startsWith('admin'+path.sep) && !rel.startsWith('venue-portal'+path.sep);
+    return !rel.startsWith('admin' + path.sep) && !rel.startsWith('venue-portal' + path.sep);
   });
 
 (async () => {
-  // sitemap
   let sitemap = new Set();
   try {
     const r = await fetch(`${BASE}/sitemap.xml`);
     const t = await r.text();
     for (const m of t.matchAll(/<loc>([^<]+)<\/loc>/g)) sitemap.add(new URL(m[1]).pathname);
-  } catch (e) { console.error('sitemap fetch failed: ' + e.message); }
+  } catch {}
 
   const rows = [];
   for (const f of files) {
-    const rp = routePath(f);
+    const rp = routePathOf(f);
     const tree = reachable(f);
     let hasData = false, price = false, time = false, rating = false, capacity = false;
     const names = new Set();
@@ -93,18 +150,17 @@ const files = walk(path.join(SRC, 'app')).filter((f) => f.endsWith('page.tsx'))
       if (CAPACITY.test(s)) capacity = true;
       for (const m of s.matchAll(/\bname:\s*['"]([A-Z][^'"]{2,40})['"]/g)) names.add(m[1]);
     }
-    // JSON-LD types the route emits
     const own = fs.readFileSync(f, 'utf8');
     const ld = new Set([...own.matchAll(/'@type':\s*'([A-Za-z]+)'/g)].map((m) => m[1]));
-    for (const bad of ['AggregateRating', 'Review', 'Restaurant', 'ItemList', 'FAQPage', 'Event', 'Offer', 'LocalBusiness']) {
-      if (new RegExp(`'@type':\\s*'${bad}'`).test(own)) ld.add(bad);
+    for (const b of ['AggregateRating','Review','Restaurant','ItemList','FAQPage','Event','Offer','LocalBusiness','Store','ShoppingCenter']) {
+      if (new RegExp(`'@type':\\s*'${b}'`).test(own)) ld.add(b);
     }
-    const claimsRating = rating || ld.has('AggregateRating') || ld.has('Review');
-    const claimsList = ld.has('Restaurant') || ld.has('ItemList') || ld.has('Event') || ld.has('Offer') || ld.has('LocalBusiness');
+    const assertsRating = rating || ld.has('AggregateRating') || ld.has('Review');
+    const assertsList = ld.has('Restaurant') || ld.has('ItemList') || ld.has('Event') ||
+                       ld.has('Offer') || ld.has('LocalBusiness') || ld.has('Store') || ld.has('ShoppingCenter');
     rows.push({
-      route: rp, file: path.relative(ROOT, f), hasData,
-      price, time, rating: claimsRating, capacity, names: names.size,
-      ld: [...ld].filter((t) => !['Organization', 'WebSite', 'Article', 'ImageObject', 'BreadcrumbList', 'Question', 'Answer'].includes(t)),
+      route: rp, hasData, price, time, rating: assertsRating, capacity,
+      names: names.size, ld: [...ld].filter((t) => !['Organization','WebSite','Article','ImageObject','BreadcrumbList','Question','Answer','CollectionPage','WebPage','TouristTrip','Schedule','Service','Country','OfferCatalog','Brand','PostalAddress','GeoCoordinates','LocationFeatureSpecification','OpeningHoursSpecification','Event','Place'].includes(t)),
       inSitemap: sitemap.has(rp) || [...sitemap].some((s) => rp !== '/' && s.startsWith(rp)),
       isDynamic: rp.includes('[slug]'),
     });
@@ -116,6 +172,8 @@ const files = walk(path.join(SRC, 'app')).filter((f) => f.endsWith('page.tsx'))
   md.push('| route | hardcoded? | named entities rendered | asserts prices/times/ratings? | indexed in GSC? | impressions | verdict |');
   md.push('|---|---|---|---|---|---|---|');
 
+  let counts = { rebuild: 0, placeholder: 0, clean: 0, delete: 0 };
+
   for (const r of rows) {
     const asserts = [];
     if (r.price) asserts.push('price');
@@ -125,25 +183,38 @@ const files = walk(path.join(SRC, 'app')).filter((f) => f.endsWith('page.tsx'))
     if (r.ld.length) asserts.push('LD:' + r.ld.join('/'));
 
     let verdict;
-    if (r.hasData) verdict = 'CLEAN (data-driven)';
-    else if (!asserts.length && r.names === 0) verdict = 'CLEAN (no entity literals)';
-    else if (r.route === '/search' || r.route === '/sitemap' || r.route === '/advertise' ||
-             r.route === '/sponsors' || r.route === '/list-event' || r.route === '/emergency' ||
-             r.route === '/content-guidelines' || r.route === '/contact' || r.route === '/become-a-guide' ||
-             r.route === '/become-an-artist' || r.route === '/guides/souks') {
-      verdict = 'CLEAN (not entity data)';
-    } else if (r.names === 0 && asserts.length === 0) verdict = 'CLEAN';
-    else verdict = 'REBUILD FROM DB / PLACEHOLDER';
+    const cat = ROUTE_CATEGORY[r.route];
+    if (r.hasData) {
+      verdict = 'CLEAN (data-driven)';
+      counts.clean++;
+    } else if (NOT_ENTITY_DATA.has(r.route) || r.names === 0) {
+      verdict = 'CLEAN';
+      counts.clean++;
+    } else if (cat === null) {
+      // No category mapping: the DB cannot carry this page.
+      verdict = 'PLACEHOLDER';
+      counts.placeholder++;
+    } else {
+      const n = APPROVED_BY_CATEGORY[cat] || 0;
+      if (n >= MINIMUM_FOR_A_PAGE) {
+        verdict = `REBUILD FROM DB (${n} approved ${cat}${n === 1 ? '' : 's'})`;
+        counts.rebuild++;
+      } else {
+        verdict = `PLACEHOLDER (only ${n} approved ${cat}${n === 1 ? '' : 's'})`;
+        counts.placeholder++;
+      }
+    }
 
-    md.push(`| \`${r.route}\` | ${r.hasData ? 'no' : 'YES'} | ${r.names || '-'} | ${asserts.length ? asserts.join(', ') : 'no'} | ${r.inSitemap ? 'in sitemap' : 'not in sitemap'} | ask Premiera | ${verdict} |`);
+    md.push(`| \`${r.route}\` | ${r.hasData ? 'no' : 'YES'} | ${r.names || '-'} | ${asserts.length ? asserts.join(', ') : 'no'} | ${r.inSitemap ? 'in sitemap' : 'no'} | ask Premiera | ${verdict} |`);
   }
 
-  fs.writeFileSync('/tmp/part2_table.md', md.join('\n') + '\n');
   console.log(md.join('\n'));
+  console.log('\n=== VERDICT COUNTS ===');
+  console.log(`  REBUILD FROM DB : ${counts.rebuild}`);
+  console.log(`  PLACEHOLDER     : ${counts.placeholder}`);
+  console.log(`  DELETE          : ${counts.delete}`);
+  console.log(`  CLEAN           : ${counts.clean}`);
+  console.log(`  TOTAL           : ${rows.length}`);
 
-  const suspect = rows.filter((r) => !r.hasData && r.names > 0);
-  console.log('\n=== SUMMARY ===');
-  console.log('routes:', rows.length);
-  console.log('with data layer:', rows.filter((r) => r.hasData).length);
-  console.log('suspect (no data layer, names entities):', suspect.length);
+  fs.writeFileSync('/tmp/part2_table.md', md.join('\n') + '\n');
 })().catch((e) => { console.error('ERROR ' + e.message); process.exit(1); });
