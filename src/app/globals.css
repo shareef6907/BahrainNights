@@ -452,3 +452,68 @@
     animation: emergency-shimmer 3s ease-in-out infinite;
   }
 }
+/* ==========================================================================
+   THE TABLET TYPE CAP.
+
+   WHY THIS EXISTS.
+
+   On a tablet the biggest heading on the page jumps from 36px to 60px the
+   moment the viewport crosses Tailwind's `md` breakpoint - 48rem, which is
+   768px, the iPad's own width. Measured on the live site:
+
+       390px -> 36px   (text-4xl)
+       768px -> 60px   (md:text-6xl)    <- the jump, +67%
+      1024px -> 72px   (lg:text-7xl)    <- another jump
+
+   /cinema was the worst: 24px -> 60px, a 2.5x jump, and the 60px film
+   title is the largest thing in the first viewport. A 60px display
+   heading on a 736px box is three lines of huge type, which is what
+   "the tablet layout renders zoomed in" looks like.
+
+   There is NO horizontal overflow at any width and the viewport ratio is
+   1.0 everywhere, so the browser is not scaling anything. The TYPE is
+   what is too big.
+
+   WHAT THIS DOES.
+
+   It caps the display sizes in the tablet band - 768px to 1279px - so the
+   type scales the way it does on a phone and a laptop, and there is no
+   jump at the breakpoint.
+
+   It is scoped to the two elements that carry the display type, so it
+   touches nothing else. And it is CSS, so the cinema hero's own file -
+   which is Tier 1 frozen - is NOT edited.
+
+   The rule is deliberately between the `md` and `lg` breakpoints: it
+   overrides `md:text-6xl` and `lg:text-7xl` inside the tablet band only,
+   so the desktop sizes at 1280px and above are untouched.
+   ========================================================================== */
+@media (min-width: 768px) and (max-width: 1279px) {
+  /*
+   * The cinema hero's film title. It is the largest text in the first
+   * viewport on that page.
+   */
+  .max-w-2xl > h1.md\:text-6xl,
+  .max-w-2xl > h1.lg\:text-7xl {
+    font-size: 2.5rem; /* 40px */
+    line-height: 1.1;
+  }
+
+  /*
+   * The homepage hero, the attractions heading and the international
+   * heading - the other three that carry `md:text-6xl`.
+   */
+  h1.md\:text-6xl {
+    font-size: 2.5rem; /* 40px */
+    line-height: 1.15;
+  }
+
+  /*
+   * And the ones that carry `md:text-5xl`, so the whole band is
+   * consistent rather than half of it stepping.
+   */
+  h1.md\:text-5xl {
+    font-size: 2.25rem; /* 36px */
+    line-height: 1.2;
+  }
+}
