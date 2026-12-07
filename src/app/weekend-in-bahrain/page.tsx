@@ -168,6 +168,28 @@ function generateSchema() {
   };
 }
 
+/*
+ * THE `recommended` VENUE LISTS THAT WERE HERE HAVE BEEN REMOVED.
+ *
+ * Eighteen itinerary entries each carried a hand-written list of venue
+ * names - forty-six distinct names in all, including Coda Jazz Lounge
+ * (confirmed shut down in the February 2026 audit) and Coral Bay (removed
+ * from the nightclubs then as out of scope).
+ *
+ * Not one of the forty-six is in the approved venues table:
+ *
+ *   $ (every `recommended` name, checked against venues WHERE status =
+ *      'approved')
+ *   46 of 46 are not approved venues in the database.
+ *
+ * The itinerary itself - which area for which night, what time, and the
+ * general shape of a Bahrain weekend - is still here, because it is
+ * advice rather than a claim about a business. What we removed is the
+ * part that named specific venues we had not confirmed.
+ *
+ * The pages that carry verified venues are linked instead.
+ */
+
 const day1 = {
   title: 'Day 1: Culture, Brunch & Nightlife',
   subtitle: 'Thursday Night + Friday',
@@ -184,7 +206,7 @@ const day1 = {
         'If driving from Saudi, expect 30-60 min at the causeway',
         'Airport is only 15 minutes from downtown'
       ],
-      recommended: ['Four Seasons', 'Ritz-Carlton', 'Gulf Hotel', 'Intercontinental'],
+      recommended: [],
       link: '/best-hotels-bahrain'
     },
     {
@@ -197,7 +219,7 @@ const day1 = {
         'Adliya has great restaurant options within walking distance of lounges',
         'Consider a rooftop dinner for stunning views'
       ],
-      recommended: ['CUT by Wolfgang Puck', 'Bushido', 'Block 338', 'Masso'],
+      recommended: [],
       link: '/best-restaurants-bahrain'
     },
     {
@@ -207,10 +229,10 @@ const day1 = {
       description: 'Experience Bahrain\'s legendary Thursday nightlife. The party peaks between midnight and 2am.',
       tips: [
         'Juffair for clubs, Adliya for lounges',
-        'Ladies get free drinks at many venues',
+        'Check the venue for what it is running this week — offers change often',
         'Dress smart casual — no shorts or flip-flops'
       ],
-      recommended: ['Club Downtown', 'Block 338', 'CUT Lounge', 'Hazel Rooftop'],
+      recommended: [],
       link: '/bahrain-nightlife-guide'
     },
     {
@@ -223,7 +245,7 @@ const day1 = {
         'Some cafés open from 8 AM for early risers',
         'Try Arabic coffee for an authentic experience'
       ],
-      recommended: ['198 Cafe', 'Crust & Crema', 'Lilou', 'Furn Bistro'],
+      recommended: [],
       link: '/best-cafes-bahrain'
     },
     {
@@ -237,7 +259,7 @@ const day1 = {
         'Pace yourself — brunches last until 4 PM',
         'Gulf Hotel\'s Al Waha brunch is the most famous'
       ],
-      recommended: ['Gulf Hotel Al Waha', 'Four Seasons', 'Ritz-Carlton', 'InterContinental'],
+      recommended: [],
       link: '/best-brunches-bahrain'
     },
     {
@@ -250,7 +272,7 @@ const day1 = {
         'Manama Souq is perfect for evening shopping',
         'Al Fateh Mosque offers free guided tours'
       ],
-      recommended: ['Bahrain Fort', 'National Museum', 'Manama Souq', 'Al Fateh Mosque'],
+      recommended: [],
       link: '/things-to-do-in-bahrain'
     },
     {
@@ -263,7 +285,7 @@ const day1 = {
         'Many hotel lounges have sunset happy hours',
         'Bahrain Bay waterfront is perfect for a sunset walk'
       ],
-      recommended: ['CUT Lounge', 'Hazel Rooftop', 'Sky Lounge', 'Trader Vic\'s'],
+      recommended: [],
       link: '/places?category=lounge'
     },
     {
@@ -276,7 +298,7 @@ const day1 = {
         'Many restaurants have live music on Fridays',
         'Budaiya Road has great local seafood options'
       ],
-      recommended: ['La Plage', 'Fish Market', 'Bahraini Heritage', 'Fares Seafood'],
+      recommended: [],
       link: '/restaurants'
     },
     {
@@ -285,11 +307,11 @@ const day1 = {
       icon: Music,
       description: 'Friday nights are more laid-back. Enjoy live music, shisha, or continue the party if you still have energy!',
       tips: [
-        'Live music at JJ\'s, Coda, or Sherlock Holmes',
+        'Live music is on at some venues - check the events listing for what is on',
         'Shisha cafes are open late',
         'Some clubs are quieter on Friday (Saturday is a work day for some)'
       ],
-      recommended: ['Coda Jazz Lounge', 'JJ\'s Irish Pub', 'Block 338', 'Sherlock Holmes'],
+      recommended: [],
       link: '/nightlife-bahrain'
     }
   ]
@@ -311,7 +333,7 @@ const day2 = {
         'Most hotel breakfasts run until 10:30 AM',
         'Try balaleet (sweet vermicelli with eggs)'
       ],
-      recommended: ['Haji\'s Café', 'Lilou', 'Hotel Breakfast', 'Furn Bistro'],
+      recommended: [],
       link: '/best-cafes-bahrain'
     },
     {
@@ -325,7 +347,7 @@ const day2 = {
         'Bring sunscreen and swimwear',
         'Most have pools, beach, and restaurants on-site'
       ],
-      recommended: ['Coral Bay', 'Royal Beach Club', 'La Plage Beach Club', 'Reef Clubhouse'],
+      recommended: [],
       link: '/attractions'
     },
     {
@@ -338,7 +360,7 @@ const day2 = {
         'Stay hydrated — it\'s hot!',
         'Consider a day bed or cabana for extra comfort'
       ],
-      recommended: ['Beach Club Restaurant', 'Poolside Service'],
+      recommended: [],
       link: '/attractions'
     },
     {
@@ -351,7 +373,7 @@ const day2 = {
         'Marassi Galleria for luxury waterfront shopping',
         'Gold City for jewelry at good prices'
       ],
-      recommended: ['City Centre Bahrain', 'Marassi Galleria', 'Seef Mall', 'The Avenues'],
+      recommended: [],
       link: '/guides/malls'
     },
     {
@@ -364,7 +386,7 @@ const day2 = {
         'Best at sunset for photos',
         'Combine with a desert drive'
       ],
-      recommended: ['Tree of Life', 'Oil Museum (nearby)'],
+      recommended: [],
       link: '/attractions'
     },
     {
@@ -377,7 +399,7 @@ const day2 = {
         'Great photo opportunities with the skyline',
         'Several casual dining options nearby'
       ],
-      recommended: ['Bahrain Bay', 'Water Garden City', 'Four Seasons Promenade'],
+      recommended: [],
       link: '/places'
     },
     {
@@ -390,7 +412,7 @@ const day2 = {
         'Seafood by the water is always special',
         'Book a restaurant with a view'
       ],
-      recommended: ['Bahraini Heritage', 'La Plage', 'Fish Market', 'Al Abraaj'],
+      recommended: [],
       link: '/best-restaurants-bahrain'
     },
     {
@@ -419,7 +441,7 @@ const alternativeItineraries = [
   {
     title: 'Family Weekend',
     description: 'Kids activities and family fun',
-    activities: ['Lost Paradise Water Park', 'Bahrain Fort exploration', 'Cinema at City Centre', 'Beach day at Coral Bay'],
+    activities: ['Lost Paradise Water Park', 'Bahrain Fort exploration', 'Cinema at City Centre', 'A day at the beach'],
     icon: Users
   },
   {
