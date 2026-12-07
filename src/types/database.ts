@@ -78,6 +78,13 @@ export interface Database {
           features: string[] | null;
           status: 'pending' | 'approved' | 'rejected' | 'suspended';
           rejection_reason: string | null;
+          /*
+           * The venue's country. Nullable in the database, but the
+           * shared rule (src/lib/places-country.ts) treats a row with no
+           * country as Bahrain, and the public listing MUST apply the
+           * same rule - a `country = NULL` row is otherwise dropped.
+           */
+          country: string | null;
           is_verified: boolean;
           is_featured: boolean;
           view_count: number;
@@ -130,6 +137,7 @@ export interface Database {
           features?: string[] | null;
           status?: 'pending' | 'approved' | 'rejected' | 'suspended';
           rejection_reason?: string | null;
+          country?: string | null;
           is_verified?: boolean;
           is_featured?: boolean;
           view_count?: number;
@@ -182,6 +190,7 @@ export interface Database {
           features?: string[] | null;
           status?: 'pending' | 'approved' | 'rejected' | 'suspended';
           rejection_reason?: string | null;
+          country?: string | null;
           is_verified?: boolean;
           is_featured?: boolean;
           view_count?: number;

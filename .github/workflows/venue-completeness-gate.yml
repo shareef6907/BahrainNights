@@ -1,0 +1,51 @@
+name: venue-completeness-gate
+
+# A venue with no country is invisible.
+#
+# The public venues API filters on `country = 'Bahrain'` - an exact SQL
+# equality - and `country = NULL` is never true. So a venue registered
+# without a country is SILENTLY DROPPED from /places, with no error
+# anywhere.
+#
+# That is not hypothetical. Nebo's Lounge registered with `country =
+# NULL`, was approved, uploaded its photos, and did not appear on
+# /places while the client stood next to Shareef. The row was in the
+# database the whole time.
+#
+# The gate:
+#   1. asserts no venue exists without a country
+#   2. asserts every approved, visible venue is complete
+#   3. approves a venue the way the admin does, asserts the row CHANGED
+#      IN THE DATABASE, and asserts it appears in the /places query
+#
+# It runs on every push. It touches the database, so it needs the
+# service key - which is already in the repository secrets.
+
+on:
+  push:
+    branches:
+      - main
+      - 'max/**'
+      - 'nova/**'
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  venue-completeness:
+    name: Every approved venue is complete and appears in the listing
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the tree
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Run the venue completeness gate
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node scripts/check-venue-completeness.mjs
