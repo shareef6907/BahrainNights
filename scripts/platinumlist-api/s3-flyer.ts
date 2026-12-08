@@ -185,6 +185,7 @@ export async function uploadEventFlyer(
   }
 
   try {
+    const downloadStart = Date.now();
     const response = await fetch(imageUrl, {
       headers: { 'User-Agent': UA, Accept: 'image/*' },
       signal: AbortSignal.timeout(30000),
@@ -192,7 +193,19 @@ export async function uploadEventFlyer(
     if (!response.ok) return null;
 
     const buf = Buffer.from(await response.arrayBuffer());
+    const downloadMs = Date.now() - downloadStart;
     if (buf.length < 1000) return null;
+
+    /*
+     * THE TWO STEPS ARE TIMED SEPARATELY.
+     *
+     * The upload does two round trips - a download from the source's
+     * CDN and a PUT to our bucket - and they fail for completely
+     * different reasons. A single "TimeoutError" for the whole thing
+     * cannot tell them apart, and that is how a wrong-region PUT was
+     * mistaken for a slow download for hours.
+     */
+    const uploadStart = Date.now();
 
     // The header is the CDN's opinion; the BYTES are the truth.
     const mime = imageMime(buf);
@@ -216,6 +229,10 @@ export async function uploadEventFlyer(
     await s3.send(
       new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: buf, ContentType: mime })
     );
+    const uploadMs = Date.now() - uploadStart;
+    console.log(
+      `[flyer] uploaded ${key}  the download ${downloadMs}ms  the PUT ${uploadMs}ms  ${buf.length}B`
+    );
     return `${PUBLIC_URL}/${folder}/${filename}`;
   } catch (error) {
     /*
@@ -233,7 +250,7 @@ export async function uploadEventFlyer(
     console.warn(
       `[flyer] the upload failed for ${imageUrl}: ${String(
         (error as Error)?.message || error
-      ).slice(0, 160)} (bucket ${BUCKET} / ${REGION})`
+      ).slice(0, 120)} (bucket ${BUCKET} / ${REGION})`
     );
     return null;
   }
