@@ -4,7 +4,6 @@ import { Metadata } from 'next';
 export const revalidate = 3600;
 import Link from 'next/link';
 import InternalLinks from '@/components/SEO/InternalLinks';
-import { toSafeJsonLd } from '@/lib/json-ld';
 import { 
   Building2, MapPin, Star, Wifi, Waves, Utensils, Dumbbell,
   Sparkles, Crown, Gem, Wallet, Users, Car, Coffee, Wine
@@ -419,7 +418,7 @@ export default function HotelsBahrainPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(generateSchema()) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(generateSchema()) }}
       />
       
       <main className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-900 to-black text-white">
