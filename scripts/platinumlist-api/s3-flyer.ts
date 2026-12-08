@@ -38,8 +38,12 @@ import { S3Client, PutObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
+const BUCKET =
+  process.env.BAHRAINNIGHTS_S3_BUCKET || process.env.AWS_S3_BUCKET || 'bahrainnights-production';
+const REGION = process.env.BAHRAINNIGHTS_AWS_REGION || process.env.AWS_REGION || 'me-south-1';
+
 const s3 = new S3Client({
-  region: process.env.BAHRAINNIGHTS_AWS_REGION || process.env.AWS_REGION || 'me-south-1',
+  region: REGION,
   credentials: {
     accessKeyId: process.env.BAHRAINNIGHTS_AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID || '',
     secretAccessKey:
@@ -47,12 +51,23 @@ const s3 = new S3Client({
   },
 });
 
-const BUCKET =
-  process.env.BAHRAINNIGHTS_S3_BUCKET || process.env.AWS_S3_BUCKET || 'bahrainnights-production';
-const PUBLIC_URL =
-  process.env.NEXT_PUBLIC_S3_URL ||
-  process.env.NEXT_PUBLIC_CDN_URL ||
-  `https://${BUCKET}.s3.me-south-1.amazonaws.com/processed`;
+/*
+ * THE PUBLIC URL IS BUILT FROM THE BUCKET WE UPLOAD TO.
+ *
+ * It used to prefer NEXT_PUBLIC_S3_URL, which is a DIFFERENT bucket in
+ * some environments - the local .env.local points it at
+ * bahrainnights-production-us while production is
+ * bahrainnights-production in me-south-1. A url that names a bucket we
+ * did not upload to serves a 404, so the two have to be derived from
+ * the same place.
+ *
+ * The site's existing 5 uploaded event posters are at:
+ *
+ *   https://bahrainnights-production.s3.me-south-1.amazonaws.com/processed/...
+ *
+ * so that is the shape.
+ */
+const PUBLIC_URL = `https://${BUCKET}.s3.${REGION}.amazonaws.com/processed`;
 
 /** The image type, from the magic bytes. */
 function imageMime(buf: Buffer): string | null {
