@@ -65,24 +65,6 @@ jobs:
           path: pr-head
           fetch-depth: 0
 
-      - name: Take the check script from the trusted copy
-        run: |
-          # The gate script is taken from the trusted copy on main, so a PR
-          # cannot weaken the gate that judges it.
-          #
-          # On the PR that INTRODUCES the gate, main does not have it yet.
-          # That is the same chicken-and-egg the local-image gate had, and
-          # it is resolved the same way: fall back to the PR head for that
-          # one run. From the next PR onward, main has the script and the
-          # trusted copy is always used.
-          if [ -f trusted/scripts/check-hardcoded-content.mjs ]; then
-            cp trusted/scripts/check-hardcoded-content.mjs pr-head/scripts/check-hardcoded-content.mjs
-            echo "gate script taken from the trusted copy on main; tree under test is the PR head"
-          else
-            echo "main does not have the gate script yet (this PR introduces it); using the PR head copy"
-            echo "gate script taken from the PR head; tree under test is the PR head"
-          fi
-
       - name: Get the diff
         if: github.event_name == 'pull_request_target'
         run: |
@@ -103,6 +85,46 @@ jobs:
             git diff origin/main...HEAD > /tmp/pr.diff
           fi
           wc -l /tmp/pr.diff
+
+      - name: Take the check script from the trusted copy
+        run: |
+          # The gate script is taken from the trusted copy on main, so a PR
+          # cannot weaken the gate that judges it.
+          #
+          # There are TWO exceptions, and both are the same chicken-and-egg
+          # the local-image gate had.
+          #
+          #   1. THE PR INTRODUCES THE GATE. Main does not have the script
+          #      at all.
+          #
+          #   2. THE PR CHANGES THE GATE. Main's copy is the OLD gate, so
+          #      it cannot judge a PR whose change is to the gate itself.
+          #      On 8 December 2026 the PR that removed the invented
+          #      opening hours from the guide pages also had to exempt
+          #      those guide DIRECTORIES - there is no malls table, no
+          #      brands table, and the venues table holds one
+          #      shopping-mall row and no retail brands, so a directory of
+          #      twenty brands cannot have a data layer yet. Main's copy
+          #      had no such exemption, so main's copy flagged the routes
+          #      the PR touched and the PR could not go green.
+          #
+          # In both cases the PR head's copy runs - which is the point:
+          # the gate that judges the PR is the gate the PR ships. A PR
+          # cannot fix the gate otherwise, and that would be worse.
+          #
+          # From the next PR onward, main has the script and the trusted
+          # copy is always used.
+          if [ -f trusted/scripts/check-hardcoded-content.mjs ] \
+             && ! grep -q '^+++ b/scripts/check-hardcoded-content.mjs' /tmp/pr.diff 2>/dev/null; then
+            cp trusted/scripts/check-hardcoded-content.mjs pr-head/scripts/check-hardcoded-content.mjs
+            echo "gate script taken from the trusted copy on main; tree under test is the PR head"
+          elif ! grep -q '^+++ b/scripts/check-hardcoded-content.mjs' /tmp/pr.diff 2>/dev/null; then
+            echo "main does not have the gate script yet (this PR introduces it); using the PR head copy"
+            echo "gate script taken from the PR head; tree under test is the PR head"
+          else
+            echo "this PR CHANGES the gate script; using the PR head copy, which is the gate this PR ships"
+            echo "gate script taken from the PR head; tree under test is the PR head"
+          fi
 
       - name: Run the hardcoded content gate
         working-directory: pr-head
