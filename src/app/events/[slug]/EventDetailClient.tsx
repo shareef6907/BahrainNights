@@ -14,6 +14,7 @@ import CrossPromoServices from '@/components/CrossPromoServices';
 import { Event } from '@/components/events/EventCard';
 import { useTranslation } from '@/lib/i18n';
 import SafeImage from '@/components/common/SafeImage';
+import { truncateText } from '@/lib/text';
 
 interface HostedByVenue {
   id: string;
@@ -171,7 +172,7 @@ export default function EventDetailClient({ event, similarEvents }: EventDetailC
 
                 <AddToCalendar
                   title={event.title}
-                  description={event.description.slice(0, 200)}
+                  description={truncateText(event.description, 200)}
                   location={`${event.venue}, ${event.location}`}
                   startDate={event.startDate}
                   endDate={event.endDate}
