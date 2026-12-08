@@ -1,0 +1,28 @@
+name: Runner CDN Probe
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: probe the CDN and our bucket from the runner
+        run: |
+          echo "=== THE CDN, FROM THE RUNNER ==="
+          for u in \
+            "https://cdn.platinumlist.net/upload/event/devdas_the_musical_in_bahrain_2026_oct_01_bahrain_national_theatre_108104-full-en1788185656.png" \
+            "https://cdn.platinumlist.net/upload/event/movenpick_nights_tent_ghabga_at_movenpic_2026_sep_13_movenpick_bahrain_107721-full-en1786266716.jpg" \
+            "https://cdn.platinumlist.net/upload/event/azul_day_party_vol_ii_at_azul_beach_bahr_2026_dec_11_azul_beach_bahrain_110563-full-en1796565335" ; do
+            echo "  $u"
+            curl -s -o /dev/null -w "    HTTP %{http_code}  %{size_download}B  %{time_total}s\n" --max-time 25 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" "$u" || echo "    FAILED"
+          done
+          echo ""
+          echo "=== OUR BUCKET, FROM THE RUNNER ==="
+          curl -s -o /dev/null -w "    HTTP %{http_code}  %{time_total}s\n" --max-time 25 "https://bahrainnights-production.s3.me-south-1.amazonaws.com/" || echo "    FAILED"
+          echo ""
+          echo "=== A KNOWN-GOOD POSTER IN OUR BUCKET ==="
+          curl -s -o /dev/null -w "    HTTP %{http_code}  %{size_download}B  %{time_total}s\n" --max-time 25 "https://bahrainnights-production.s3.me-south-1.amazonaws.com/processed/scraped-events/bahrain-calendar/2026-01/bahrain-darts-masters-2026-world-bahrain-ec3db0268e1f.webp" || echo "    FAILED"
