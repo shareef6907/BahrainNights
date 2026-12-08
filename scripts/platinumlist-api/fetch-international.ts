@@ -26,6 +26,7 @@ import {
 import { fetchPlatinumlistFeed } from './feed.js';
 import { classifyEvent, releaseStaleSourceUrl } from './shared.js';
 import { uploadEventFlyer } from './s3-flyer.js';
+import { mapWithConcurrency, FLYER_UPLOAD_CONCURRENCY } from './bounded-map.js';
 
 // Initialize Supabase client
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -391,9 +392,29 @@ export async function fetchInternationalEvents(): Promise<void> {
 
       // Step 2: Transform events
       log('Transforming events...', 'info');
-      // The transform is ASYNC because it uploads the flyer to our own
-      // S3 bucket before the row is written.
-      const dbEvents = await Promise.all(apiEvents.map(transformEvent));
+      /*
+       * THE TRANSFORMS RUN A FEW AT A TIME.
+       *
+       * The transform uploads the flyer to our own S3 bucket, so it does
+       * two network round trips per event. Running them all at once
+       * opened 615 simultaneous downloads AND 615 simultaneous PUTs on
+       * the international sync, swamped the connection pool, and every
+       * one of them timed out:
+       *
+       *     [flyer] the upload failed for ...: TimeoutError
+       *
+       * 485 of them, in the same few milliseconds. And because the
+       * uploader falls back to the source url on failure, the sync still
+       * reported success - with every flyer still hot linked.
+       *
+       * A small worker pool keeps the pool healthy and each request
+       * gets the connection to itself.
+       */
+      const dbEvents = await mapWithConcurrency(
+        apiEvents,
+        FLYER_UPLOAD_CONCURRENCY,
+        transformEvent
+      );
       log(`Transformed ${dbEvents.length} events`, 'success');
 
       // Step 3: Upsert to database
