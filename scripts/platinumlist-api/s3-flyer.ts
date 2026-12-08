@@ -77,24 +77,51 @@ function fromUrl(url: string | undefined): { bucket: string; region: string } | 
 }
 
 /**
- * THE CDN URL AND THE S3 URL ARE BOTH CANDIDATES.
+ * THE SAME BUCKET AS THE SITE'S OWN S3 MODULE.
  *
- * NEXT_PUBLIC_CDN_URL is the one the site serves its images from, and
- * it names the production bucket in me-south-1. NEXT_PUBLIC_S3_URL is
- * the older US bucket in some environments.
+ * src/lib/s3.ts is the code that runs on Vercel, and it reads:
  *
- * So the CDN url wins: it is the one the LIVE SITE reads, which makes
- * it the one that has to be right.
+ *     const BUCKET = process.env.BAHRAINNIGHTS_S3_BUCKET || process.env.AWS_S3_BUCKET || 'bahrainnights-production-us';
+ *     const REGION = process.env.BAHRAINNIGHTS_AWS_REGION || process.env.AWS_REGION || 'us-east-1';
+ *
+ * So the site's images live in bahrainnights-production-us in us-east-1,
+ * and the uploader has to write to exactly that - the same bucket the
+ * site reads its images from, and the same one the admin upload route
+ * writes to.
+ *
+ * NEXT_PUBLIC_CDN_URL is a DIFFERENT bucket (bahrainnights-production
+ * in me-south-1). It holds 5 bahrain-calendar event posters and
+ * nothing else the site serves. The venue images - the 32 on
+ * /places - are all in the US bucket.
+ *
+ * AND THE REGIONAL ENDPOINT MATTERS.
+ * -------------------------------
+ * Every me-south-1 endpoint timed out from the GitHub runner AND from
+ * this machine, while the US bucket answers in 0.28 seconds:
+ *
+ *     the CDN from the runner:   HTTP 200  199149B  0.100650s
+ *     our me-south-1 bucket:     HTTP 000  0B       25.002069s
+ *
+ * So writing to a bucket the site does not read is not only wrong, it
+ * is also the one that cannot be reached.
+ *
+ * When a url names the bucket, it wins - it is the same string the
+ * site serves its images from, so the bucket and the region can never
+ * disagree.
  */
-const target =
-  fromUrl(process.env.NEXT_PUBLIC_CDN_URL) ||
-  fromUrl(process.env.NEXT_PUBLIC_S3_URL) ||
-  fromUrl(process.env.NEXT_PUBLIC_S3_PUBLIC_URL) || {
+const target = (() => {
+  const fromSettings = {
     bucket:
-      process.env.BAHRAINNIGHTS_S3_BUCKET || process.env.AWS_S3_BUCKET || 'bahrainnights-production',
+      process.env.BAHRAINNIGHTS_S3_BUCKET ||
+      process.env.AWS_S3_BUCKET ||
+      'bahrainnights-production-us',
     region:
-      process.env.BAHRAINNIGHTS_AWS_REGION || process.env.AWS_REGION || 'me-south-1',
+      process.env.BAHRAINNIGHTS_AWS_REGION || process.env.AWS_REGION || 'us-east-1',
   };
+
+  const fromTheSite = fromUrl(process.env.NEXT_PUBLIC_S3_URL);
+  return fromTheSite || fromSettings;
+})();
 
 const BUCKET = target.bucket;
 const REGION = target.region;
