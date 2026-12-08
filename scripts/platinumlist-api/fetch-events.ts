@@ -250,6 +250,38 @@ async function upsertEvents(events: DbEvent[]): Promise<{ inserted: number; upda
         .not('source_name', 'is', null)
         .limit(1)
         .maybeSingle();
+/*
+       * RELEASE THE URL, IF THE SOURCE GAVE IT TO SOMEBODY ELSE.
+       *
+       * Platinumlist points an old listing's URL at the NEW event when it
+       * renames one, so a URL can already belong to a DIFFERENT
+       * source_event_id than the one we are writing. The write then fails
+       * on a unique constraint and the event never reaches the site.
+       *
+       * THE URL BELONGS TO THE EVENT THAT OWNS IT UPSTREAM.
+       *
+       *   - if the other row has FINISHED, its URL is cleared. It keeps
+       *     its page - it is hidden and inactive - but it no longer claims
+       *     a URL that belongs to somebody else.
+       *   - if the other row is still UPCOMING, it is left alone and the
+       *     conflict is reported. Two live events cannot share one URL,
+       *     and which of them the organiser means is not ours to guess.
+       *
+       * IT RUNS BEFORE BOTH THE UPDATE AND THE INSERT.
+       *
+       * The conflict is with a row that has a DIFFERENT source_event_id,
+       * so the row we are writing may not exist yet at all - and then the
+       * insert is the path that collides. Releasing only on the update
+       * path left every INSERT failing on a recycled URL.
+       */
+      await releaseStaleSourceUrl(
+        supabase,
+        event.source_url,
+        existing?.id ?? null,
+        new Date().toISOString().slice(0, 10)
+      );
+
+
 
       if (existing) {
         // KEEP THE ORIGINAL SLUG.
@@ -272,26 +304,6 @@ async function upsertEvents(events: DbEvent[]): Promise<{ inserted: number; upda
         // old "--108813" shape produced by fully non-Latin titles). Those are
         // worth nothing as they stand, so they are regenerated.
         const slugToWrite = resolveSlugForUpsert(existing.slug, event.slug);
-
-        /*
-         * RELEASE THE URL, IF THE SOURCE GAVE IT TO SOMEBODY ELSE.
-         *
-         * Platinumlist points an old listing's URL at the NEW event when
-         * it renames one, so a URL can already belong to a different
-         * source_event_id than the one we are writing. The write then
-         * fails on a unique constraint and the event never reaches the
-         * site.
-         *
-         * The URL belongs to the event that owns it upstream, so the
-         * other row gives it up - if it has finished. If it is still
-         * upcoming, the conflict is reported and nothing is changed.
-         */
-        await releaseStaleSourceUrl(
-          supabase,
-          event.source_url,
-          existing.id,
-          new Date().toISOString().slice(0, 10)
-        );
 
         // Update existing event
         const { error } = await supabase
