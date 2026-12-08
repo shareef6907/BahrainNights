@@ -110,7 +110,13 @@ function fromUrl(url: string | undefined): { bucket: string; region: string } | 
  * site serves its images from, so the bucket and the region can never
  * disagree.
  */
-const target = (() => {
+/**
+ * THE BUCKET AND THE REGION, RESOLVED LAZILY.
+ *
+ * The same reason as the client: the env is not loaded yet when this
+ * module is evaluated.
+ */
+const resolveTarget = (): { bucket: string; region: string } => {
   const fromSettings = {
     bucket:
       process.env.BAHRAINNIGHTS_S3_BUCKET ||
@@ -122,21 +128,74 @@ const target = (() => {
 
   const fromTheSite = fromUrl(process.env.NEXT_PUBLIC_S3_URL);
   return fromTheSite || fromSettings;
-})();
+};
 
-const BUCKET = target.bucket;
-const REGION = target.region;
+let BUCKET = '';
+let REGION = '';
+let PUBLIC_URL = '';
 
-const s3 = new S3Client({
-  region: REGION,
-  credentials: {
-    accessKeyId: process.env.BAHRAINNIGHTS_AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID || '',
-    secretAccessKey:
-      process.env.BAHRAINNIGHTS_AWS_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY || '',
-  },
-});
+/*
+ * THE CLIENT IS CREATED LAZILY.
+ *
+ * NOT AT MODULE SCOPE.
+ *
+ * In ESM every import is EVALUATED BEFORE ANY MODULE BODY RUNS. So
+ * `import { uploadEventFlyer } from './s3-flyer.js'` in the sync script
+ * evaluates s3-flyer.ts - and a module-scope `new S3Client(...)` - and
+ * that happens BEFORE the sync script's own `dotenv.config()` line
+ * runs. The credentials are read at that moment, and at that moment
+ * process.env is still empty.
+ *
+ * So the client was built with an empty access key, and every upload
+ * failed with:
+ *
+ *     The authorization header is malformed; a non-empty Access Key
+ *     (AKID) must be provided in the credential.
+ *
+ * The bucket and the region were RIGHT - the error says so - and the
+ * credential was empty. The failure looked like a permissions problem
+ * and it was a module-load-order problem.
+ *
+ * So the client is built on first use, by which time the env is
+ * loaded.
+ */
+/**
+ * RESOLVE THE BUCKET, THE REGION AND THE PUBLIC URL, ONCE.
+ *
+ * Called on first use, by which time the env is loaded.
+ */
+let targetResolved = false;
 
-const PUBLIC_URL = `https://${BUCKET}.s3.${REGION}.amazonaws.com/processed`;
+function ensureTarget(): void {
+  if (targetResolved) return;
+  const t = resolveTarget();
+  BUCKET = t.bucket;
+  REGION = t.region;
+  PUBLIC_URL = `https://${BUCKET}.s3.${REGION}.amazonaws.com/processed`;
+  targetResolved = true;
+}
+
+let client: S3Client | null = null;
+
+function getClient(): S3Client {
+  ensureTarget();
+  if (!client) {
+    client = new S3Client({
+      region: REGION,
+      credentials: {
+        accessKeyId:
+          process.env.BAHRAINNIGHTS_AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID || '',
+        secretAccessKey:
+          process.env.BAHRAINNIGHTS_AWS_SECRET_ACCESS_KEY ||
+          process.env.AWS_SECRET_ACCESS_KEY ||
+          '',
+      },
+    });
+  }
+  return client;
+}
+
+
 
 /**
  * THE DOWNLOAD, OVER NODE'S NATIVE https.
@@ -242,6 +301,8 @@ export async function uploadEventFlyer(
 ): Promise<string | null> {
   if (!imageUrl || !imageUrl.startsWith('http')) return null;
 
+  ensureTarget();
+
   const hasCredentials =
     (process.env.BAHRAINNIGHTS_AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID) &&
     (process.env.BAHRAINNIGHTS_AWS_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY);
@@ -282,13 +343,13 @@ export async function uploadEventFlyer(
 
     // Already there?
     try {
-      await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: key }));
+      await getClient().send(new HeadObjectCommand({ Bucket: BUCKET, Key: key }));
       return `${PUBLIC_URL}/${folder}/${filename}`;
     } catch {
       /* not there yet */
     }
 
-    await s3.send(
+    await getClient().send(
       new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: buf, ContentType: mime })
     );
     const uploadMs = Date.now() - uploadStart;
