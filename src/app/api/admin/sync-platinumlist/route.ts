@@ -12,6 +12,7 @@ import {
 } from '@/lib/events/recurrence';
 import { classifyEvent } from '@/lib/events/category';
 import { parseSourceTime, sanitiseVenue } from '@/lib/events/field-sanitiser';
+import { processEventImage } from '../../../../../scrapers/events/utils/image-processor';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes for sync
@@ -137,7 +138,27 @@ interface PlatinumlistResponse {
   };
 }
 
-async function fetchFromPlatinumlist(endpoint: string): Promise<PlatinumlistResponse | null> {
+/**
+ * Fetch from the Platinumlist API.
+ *
+ * THE 404 IS REPORTED DISTINCTLY.
+ *
+ * A null return means "the API did not give us an event". That covers
+ * two different things, and the caller has to be able to tell them
+ * apart:
+ *
+ *     HTTP 404  the event is GONE - deleted or cancelled
+ *     HTTP 403  the event EXISTS, our affiliate account cannot see it
+ *
+ * So a 404 returns the marker `{ notFound: true }` rather than null,
+ * and a 403 returns null - the same as any other unusable answer.
+ * Without that distinction a caller cannot tell a cancelled event from
+ * an event it is simply not allowed to read, and would deactivate live,
+ * sellable events.
+ */
+async function fetchFromPlatinumlist(
+  endpoint: string
+): Promise<PlatinumlistResponse | { notFound: true } | null> {
   const url = `${PLATINUMLIST_API_BASE}${endpoint}&scope=affiliate.show.events&include=price`;
   try {
     const response = await fetch(url, {
@@ -148,9 +169,156 @@ async function fetchFromPlatinumlist(endpoint: string): Promise<PlatinumlistResp
         'price_scope': 'price',
       },
     });
+    if (response.status === 404) return { notFound: true };
     if (!response.ok) return null;
     return await response.json();
   } catch {
+    return null;
+  }
+}
+
+/**
+ * Deactivate the Platinumlist events that were CANCELLED.
+ *
+ * A cancelled event is DELETED from the Platinumlist API - the API has
+ * no "cancelled" status, only "on sale", "approved" and "sold out" -
+ * so the only signal that an event is cancelled is that it is gone
+ * from the feed AND the API confirms it with a 404.
+ *
+ * The sync used to update what was in the feed and insert what was
+ * new, but never deactivate what had gone. The result was that "Max
+ * Amini live in Bahrain" stayed published on the site with its old
+ * date, and the booking link took the visitor to a page that said the
+ * event was taken down.
+ *
+ * The attractions sync has always done this. The events sync did not.
+ *
+ * ABSENCE ALONE IS NOT ENOUGH.
+ * ------------------------------
+ * A row that is not in the feed is not necessarily cancelled. The API
+ * answers two different things for a row that is missing:
+ *
+ *     HTTP 404  "Event not found"     DELETED or CANCELLED
+ *     HTTP 403  "You have no access"   EXISTS, and is ON SALE - our
+ *                                      affiliate account cannot see
+ *                                      it. "Friday - Cielo Oriental
+ *                                      Night" is one of these: a live
+ *                                      Bahrain weekly night, marked
+ *                                      Exclusive on Platinumlist.
+ *
+ * Measured on the live API, 24 upcoming rows were missing from the
+ * feed: 4 were 404, 19 were 403 and 1 was simply missing from a feed
+ * page. Deactivating on absence alone would have taken 19 live,
+ * sellable events off the site.
+ *
+ * So every candidate is CONFIRMED against the API before it is
+ * touched, and only a 404 deactivates it.
+ *
+ * ONLY THE UPCOMING ONES.
+ * -----------------------
+ * A finished event is left exactly as it is. It keeps its page,
+ * because Google has indexed it, and hiding it turns an indexed URL
+ * into a 404 that keeps earning impressions and clicks. This is the
+ * same rule the events sync already applies to past events - see
+ * cleanupPastEvents in scripts/platinumlist-api/fetch-events.ts.
+ */
+async function deactivateCancelledEvents(
+  supabase: any,
+  sourceIdsInFeed: string[]
+): Promise<number> {
+  if (sourceIdsInFeed.length === 0) return 0;
+
+  const { data: candidates, error } = await supabase
+    .from('events')
+    .select('id, source_event_id, start_date, end_date')
+    .eq('source_name', 'platinumlist')
+    .eq('is_active', true);
+
+  if (error) {
+    console.error('Error fetching events to deactivate:', error.message);
+    return 0;
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  // The rows that are missing from the feed AND still upcoming.
+  const missing = (candidates || []).filter((e: any) => {
+    if (sourceIdsInFeed.includes(String(e.source_event_id))) return false;
+    const endsOn = e.end_date || e.start_date;
+    if (!endsOn || endsOn < today) return false;
+    return true;
+  });
+
+  if (missing.length === 0) return 0;
+
+  // CONFIRM each one against the API. Only a 404 is a cancellation.
+  const idsToDeactivate: string[] = [];
+  for (const e of missing) {
+    const res = await fetchFromPlatinumlist(
+      `/events/${e.source_event_id}`
+    );
+
+    // A 404 - the event is gone, deleted or cancelled. This is the
+    // ONLY thing that deactivates a row.
+    if (res && 'notFound' in res) {
+      idsToDeactivate.push(e.id);
+      continue;
+    }
+
+    // Anything else - it exists, or we could not tell. Either way it is
+    // not proof of a cancellation, so the row is left alone.
+  }
+
+  if (idsToDeactivate.length === 0) return 0;
+
+  const { error: updateError } = await supabase
+    .from('events')
+    .update({
+      is_active: false,
+      status: 'draft',
+      is_hidden: true,
+      rejection_reason:
+        'Cancelled or removed by the organiser - no longer in the Platinumlist feed.',
+      updated_at: new Date().toISOString(),
+    })
+    .in('id', idsToDeactivate);
+
+  if (updateError) {
+    console.error('Error deactivating cancelled events:', updateError.message);
+    return 0;
+  }
+
+  return idsToDeactivate.length;
+}
+
+/**
+ * Upload an event flyer to Bahrain Nights' own S3 bucket.
+ *
+ * 999 platinumlist rows hot-linked to cdn.platinumlist.net. A hot link
+ * to somebody else's CDN is not ours: it can be slow, it can 404, and
+ * it disappears with their infrastructure.
+ *
+ * The uploader already exists in the repo -
+ * scrapers/events/utils/image-processor.ts - and it converts the flyer
+ * to WebP and puts it in our own bucket:
+ *
+ *     processed/scraped-events/platinumlist/2026-01/<slug>-<hash>.webp
+ *
+ * Returns the S3 URL, or null if the upload could not be done. A null
+ * is not a failure of the sync - the caller keeps the source URL, and
+ * the next sync tries again.
+ */
+async function uploadEventFlyer(
+  imageUrl: string | null,
+  eventSlug: string,
+  sourceName: string
+): Promise<string | null> {
+  if (!imageUrl) return null;
+  try {
+    const url = await processEventImage(imageUrl, eventSlug, sourceName);
+    return url || null;
+  } catch (error) {
+    console.error('[platinumlist] flyer upload failed:', error);
     return null;
   }
 }
@@ -184,7 +352,7 @@ export async function POST(request: NextRequest) {
     }
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    const stats = { fetched: 0, inserted: 0, updated: 0, errors: 0 };
+    const stats = { fetched: 0, inserted: 0, updated: 0, deactivated: 0, errors: 0 };
     const allEvents: PlatinumlistEvent[] = [];
     let pagesFetched = 0;
     let totalEventsInFeed = 0;
@@ -210,12 +378,17 @@ export async function POST(request: NextRequest) {
     const MAX_PAGES = 200; // safety net against a runaway loop
     let hasMore = true;
     let totalPages: number | null = null;
+    // The source_event_id of every event in the feed. A row whose id is
+    // NOT in here has left the feed.
+    const sourceIdsInFeed: string[] = [];
 
     while (hasMore && page <= MAX_PAGES) {
       const response = await fetchFromPlatinumlist(
         `/events?page=${page}&per_page=${perPage}&sort=-start`
       );
-      if (!response?.data?.length) {
+      // The feed page. A 404 here would mean the feed itself is gone,
+      // which is not a per-event answer, so it ends the walk.
+      if (!response || 'notFound' in response || !response.data?.length) {
         hasMore = false;
         break;
       }
@@ -227,6 +400,14 @@ export async function POST(request: NextRequest) {
       
       allEvents.push(...bahrainEvents);
       totalEventsInFeed += response.data.length;
+
+      // Record what this page holds, for the deactivation step.
+      for (const e of response.data) {
+        if (typeof e.start === 'number' && e.start > newestEventStart) {
+          newestEventStart = e.start;
+        }
+        sourceIdsInFeed.push(String(e.id));
+      }
 
       // Track the newest event seen in the feed so a future truncation is
       // visible in the logs instead of silently dropping upcoming events.
@@ -331,9 +512,24 @@ export async function POST(request: NextRequest) {
         });
         const isOvernight = resolved.is_overnight;
 
+        /*
+         * THE FLYER, UPLOADED TO OUR OWN S3.
+         *
+         * The source's flyer is downloaded, converted to WebP and put in
+         * Bahrain Nights' own bucket before the row is written, so the
+         * row carries an S3 URL rather than a hot link to somebody
+         * else's CDN.
+         */
+        const sourceFlyer = event.image_full?.src || event.image_big?.src || null;
+        const eventSlug = generateSlug(event.name, event.id);
+        const uploadedFlyer = sourceFlyer
+          ? await uploadEventFlyer(sourceFlyer, eventSlug, 'platinumlist')
+          : null;
+        const flyerUrl = uploadedFlyer || sourceFlyer;
+
         const dbEvent = {
           title: event.name,
-          slug: generateSlug(event.name, event.id),
+          slug: eventSlug,
           description: cleanDescription(event.description),
           /*
            * THE CATEGORY, OR UNCATEGORISED.
@@ -383,8 +579,26 @@ export async function POST(request: NextRequest) {
               : null,
           price: price && price > 0 ? `${price}` : null,
           price_currency: currency,
-          featured_image: event.image_full?.src || event.image_big?.src || null,
-          cover_url: event.image_full?.src || event.image_big?.src || null,
+          /*
+           * THE FLYER GOES INTO BAHRAIN NIGHTS' OWN S3 BUCKET.
+           *
+           * The row used to carry the source's own CDN URL, which is a
+           * hot link to somebody else's server. 999 platinumlist rows
+           * did. A hot link can be slow, it can 404, and it disappears
+           * with their CDN.
+           *
+           * The uploader already exists in the repo -
+           * scrapers/events/utils/image-processor.ts - and it converts
+           * the flyer to WebP and puts it in our own bucket:
+           *
+           *     processed/scraped-events/platinumlist/2026-01/<slug>-<hash>.webp
+           *
+           * If the upload fails, the source URL is kept rather than
+           * nothing - a remote image beats no image, and the next sync
+           * tries again.
+           */
+          featured_image: flyerUrl,
+          cover_url: flyerUrl,
           booking_url: event.url,
           affiliate_url: generateAffiliateUrl(event.url),
           source_name: 'platinumlist',
@@ -470,10 +684,24 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    /*
+     * DEACTIVATE WHAT LEFT THE FEED.
+     *
+     * A cancelled event is deleted from the Platinumlist API, so its
+     * absence from the feed is the only signal that it is cancelled.
+     * Without this step it stayed published on the site with its old
+     * date, and the booking link went to a dead page.
+     */
+    const deactivated = await deactivateCancelledEvents(
+      supabase,
+      sourceIdsInFeed
+    );
+    stats.deactivated = deactivated;
+
     return NextResponse.json({
       success: true,
       stats,
-      message: `Synced ${stats.fetched} events: ${stats.inserted} inserted, ${stats.updated} updated, ${stats.errors} errors`,
+      message: `Synced ${stats.fetched} events: ${stats.inserted} inserted, ${stats.updated} updated, ${deactivated} deactivated, ${stats.errors} errors`,
     });
   } catch (error) {
     console.error('Sync error:', error);

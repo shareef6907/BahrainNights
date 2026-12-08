@@ -39,6 +39,7 @@
  */
 
 import { classifyEvent, CATEGORY_ALIASES, KNOWN_EVENT_CATEGORIES } from '@/lib/events/category';
+import { isImageBytes } from '@/lib/images/image-type';
 
 export const SOURCE_BASE = 'https://www.bahrain.com';
 export const LISTING_API = `${SOURCE_BASE}/api/dynamicloading/allevents`;
@@ -403,17 +404,44 @@ export async function validateImageUrl(url: string | null): Promise<string | nul
       if (!res.ok) continue;
       const type = (res.headers.get('content-type') || '').toLowerCase();
       if (type.startsWith('image/')) return absolute;
+
       // Some CDNs answer HEAD with a generic type but serve the image fine
       // on GET. One GET with a Range request settles it without pulling the
       // whole file.
-      if (!type || type === 'application/octet-stream') {
+      //
+      // AND THEN: the CONTENT-TYPE CAN BE WRONG ON THE GET TOO.
+      //
+      // tourismbh.com - the host bahrain.com serves its flyers from -
+      // answers every request with `application/octet-stream`, even for a
+      // perfectly good 21KB WebP. So both header checks failed, the flyer
+      // was thrown away, and 16 of the 19 bahrain.com events went live
+      // with no poster at all:
+      //
+      //   HEAD  content-type: application/octet-stream
+      //   GET   content-type: application/octet-stream
+      //         the bytes:      524946462653000057454250 -> RIFF  (WEBP)
+      //
+      // The header is the CDN's opinion. The BYTES are the truth, and
+      // every image format has a magic number at a fixed offset. So the
+      // bytes are read, and the file is accepted when they say image -
+      // even when the header says octet-stream.
+      //
+      // This still rejects what it must: an HTML error page served with
+      // a 200 has no magic number, so it is rejected.
+      if (!type || type === 'application/octet-stream' || type === 'binary/octet-stream') {
         const get = await fetch(absolute, {
           method: 'GET',
-          headers: { Range: 'bytes=0-31' },
+          headers: { Range: 'bytes=0-63' },
           signal: AbortSignal.timeout(15000),
         });
-        const getType = (get.headers.get('content-type') || '').toLowerCase();
-        if (get.ok && getType.startsWith('image/')) return absolute;
+        if (get.ok) {
+          const getType = (get.headers.get('content-type') || '').toLowerCase();
+          if (getType.startsWith('image/')) return absolute;
+
+          // The header says octet-stream. Read the bytes.
+          const buf = Buffer.from(await get.arrayBuffer());
+          if (isImageBytes(buf)) return absolute;
+        }
       }
     } catch {
       /* retry once */
