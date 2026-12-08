@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { generateEventSlug, isUnusableSlug } from '@/lib/slug';
 import { resolveEventTimes } from '@/lib/utils/event-times';
+import { processEventImage } from '../../../../../scrapers/events/utils/image-processor';
 import {
   scrapeAll,
   buildParityGate,
@@ -24,6 +25,32 @@ import {
  */
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
+
+/**
+ * Upload an event poster to Bahrain Nights' own S3 bucket.
+ *
+ * Returns the S3 URL, or null if the upload could not be done. A null
+ * is not a failure of the sync - the caller keeps the source URL, and
+ * the next sync tries again.
+ *
+ * The uploader itself is scrapers/events/utils/image-processor.ts, which
+ * is the same one the other scrapers use, so the folder layout and the
+ * WebP conversion are identical.
+ */
+async function uploadEventPoster(
+  imageUrl: string | null,
+  eventSlug: string,
+  sourceName: string
+): Promise<string | null> {
+  if (!imageUrl) return null;
+  try {
+    const url = await processEventImage(imageUrl, eventSlug, sourceName);
+    return url || null;
+  } catch (error) {
+    console.error('[bahrain-calendar] poster upload failed:', error);
+    return null;
+  }
+}
 
 export async function GET(req: NextRequest) {
   const startedAt = Date.now();
@@ -98,7 +125,7 @@ export async function GET(req: NextRequest) {
 
     for (const e of events) {
       try {
-        const row = buildDbRow(e);
+        const row = await buildDbRow(e);
 
         if (dryRun) continue;
 
@@ -214,7 +241,13 @@ export async function GET(req: NextRequest) {
 }
 
 /** Build the DB row for one scraped event. */
-function buildDbRow(e: ScrapedEvent): Record<string, any> {
+/*
+ * THE ROW.
+ *
+ * It is ASYNC because the poster is uploaded to our own S3 bucket
+ * before the row is written - see the note on the upload below.
+ */
+async function buildDbRow(e: ScrapedEvent): Promise<Record<string, any>> {
   // The source's OWN category label is passed in, because the Bahrain
   // calendar categorises its own listings and that is a better signal
   // than a keyword match over the copy.
@@ -238,6 +271,35 @@ function buildDbRow(e: ScrapedEvent): Record<string, any> {
     end_time: e.endTime,
     category,
   });
+  /*
+   * THE POSTER GOES INTO BAHRAIN NIGHTS' OWN S3 BUCKET.
+   *
+   * The row used to carry the source's raw image URL, or nothing at
+   * all - which is why 16 of the 19 bahrain.com events went live with
+   * no poster:
+   *
+   *     featured_image: e.image,
+   *     cover_url: e.image,
+   *
+   * The uploader already exists in the repo -
+   * scrapers/events/utils/image-processor.ts - and it converts the
+   * flyer to WebP and puts it in our own bucket:
+   *
+   *     processed/scraped-events/bahrain-calendar/2026-01/<slug>-<hash>.webp
+   *
+   * A hot link to somebody else's server is not ours. It can 404, it
+   * can be slow, and it disappears with their CDN.
+   *
+   * So the poster is uploaded and the S3 URL is what the row carries.
+   * If the upload fails, the raw source URL is kept rather than
+   * nothing - a remote image is better than no image, and the next
+   * sync will try the upload again.
+   */
+  const uploadedImage = e.image
+    ? await uploadEventPoster(e.image, e.slug, 'bahrain-calendar')
+    : null;
+  const posterUrl = uploadedImage || e.image;
+
   return {
     title: e.title,
     slug: generateEventSlug(e.title, e.slug),
@@ -249,14 +311,18 @@ function buildDbRow(e: ScrapedEvent): Record<string, any> {
     start_date: e.startDate,
     end_date: e.endDate,
     start_time: e.startTime,
+
+
     end_time: e.endTime,
     // NOT NULL columns.
     starts_at: resolved.starts_at ?? e.startDate,
     end_at: resolved.end_at ?? e.endDate,
     country: 'Bahrain',
     city: e.venue,
-    featured_image: e.image,
-    cover_url: e.image,
+
+
+    featured_image: posterUrl,
+    cover_url: posterUrl,
     // WHICH source supplied the poster: 'flyer' | 'og:image' | null.
     image_source: e.imageSource,
     booking_url: e.bookingUrl,
