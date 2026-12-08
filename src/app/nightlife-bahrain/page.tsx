@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
+import { toSafeJsonLd } from '@/lib/json-ld';
 import { 
   Wine, Star, MapPin, Clock, Music, Sparkles, Users, 
   Heart, Martini, Moon, PartyPopper, Flame, Crown
@@ -249,7 +250,7 @@ export default function NightlifePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(generateSchema()) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(generateSchema()) }}
       />
       
       <main className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-900 to-black text-white">

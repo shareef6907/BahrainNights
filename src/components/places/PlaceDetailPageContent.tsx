@@ -8,6 +8,7 @@ import PlaceActionBar from './PlaceActionBar';
 import PlaceInfo from './PlaceInfo';
 import PlaceGallery from './PlaceGallery';
 import PlaceFeatures from './PlaceFeatures';
+import { toSafeJsonLd } from '@/lib/json-ld';
 import PlaceOffers from './PlaceOffers';
 import PlaceHours from './PlaceHours';
 import PlaceEvents from './PlaceEvents';
@@ -191,7 +192,7 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'LocalBusiness',
             name: venue.name,

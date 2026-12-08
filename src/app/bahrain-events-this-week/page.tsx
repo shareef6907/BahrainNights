@@ -2,6 +2,8 @@ import { Metadata } from 'next';
 import { createClient } from '@supabase/supabase-js';
 import Link from 'next/link';
 import InternalLinks from '@/components/SEO/InternalLinks';
+import { toSafeJsonLd } from '@/lib/json-ld';
+import { decodeEventRows } from '@/lib/entities';
 import {
   Calendar, MapPin, Clock, Ticket, Sparkles, ExternalLink
 } from 'lucide-react';
@@ -179,7 +181,10 @@ async function fetchWeekEvents(): Promise<WeekEvent[]> {
     return [];
   }
 
-  const rows = (data || []) as unknown as WeekEvent[];
+  // Decoded at the READ BOUNDARY: the feed delivers HTML entities as
+  // literal characters, so the stored description carries `&rsquo;` and
+  // the reader sees it verbatim. See src/lib/entities.ts.
+  const rows = decodeEventRows((data || []) as unknown as WeekEvent[]);
 
   // Keep only what actually falls inside the seven-day window. The query
   // above is "not finished yet", which includes events further out.
@@ -262,7 +267,7 @@ export default async function EventsThisWeekPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(schema) }}
       />
 
       {/* Hero Section */}

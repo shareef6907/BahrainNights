@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/server';
 import { PUBLIC_VENUE_SELECT } from '@/lib/public-venue-fields';
 import { DEFAULT_PLACES_COUNTRY, resolvePlacesCountry } from '@/lib/places-country';
+import { decodeVenueRows } from '@/lib/entities';
 
 // Get approved venues for public display
 export async function GET(request: NextRequest) {
@@ -243,7 +244,9 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({
-      venues: venues || [],
+      // Decoded here so the description reads the same way on every public
+      // surface that returns a venue.
+      venues: decodeVenueRows(venues || []),
       total: count || 0,
       ...(countryCounts ? { countryCounts } : {}),
       limit,

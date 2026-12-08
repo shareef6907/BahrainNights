@@ -2,6 +2,7 @@ import { OG_IMAGES } from '@/lib/og';
 import { Metadata } from 'next';
 import { getApprovedArtists, countArtistsByCategory } from '@/lib/db/artists';
 import EntertainmentPageClient from '@/components/artists/EntertainmentPageClient';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -68,7 +69,7 @@ function ArtistBookingSchema({ artistCount }: { artistCount: number }) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: toSafeJsonLd(schema) }}
     />
   );
 }

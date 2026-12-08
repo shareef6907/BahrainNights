@@ -8,6 +8,7 @@ import { Search, MapIcon, Grid3X3, X, Loader2 } from 'lucide-react';
 import PlaceCategoryTabs, { PlaceCategory } from '@/components/places/PlaceCategoryTabs';
 import PlaceFilters, { PlaceFiltersState } from '@/components/places/PlaceFilters';
 import PlaceGrid from '@/components/places/PlaceGrid';
+import { toSafeJsonLd } from '@/lib/json-ld';
 import PlaceMapView from '@/components/places/PlaceMapView';
 import TrendingPlaces from '@/components/places/TrendingPlaces';
 import { Place, OpeningHours } from '@/components/places/PlaceCard';
@@ -639,7 +640,7 @@ function PlacesPageContent({ initialVenues = [], initialCountryCounts = {} }: { 
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
-              __html: JSON.stringify({
+              __html: toSafeJsonLd({
                 '@context': 'https://schema.org',
                 '@type': 'WebPage',
                 name: 'Best Restaurants, Lounges & Nightlife in Bahrain',

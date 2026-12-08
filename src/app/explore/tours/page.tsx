@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import ToursExploreClient from './ToursExploreClient';
 import { ExploreItem } from '@/components/explore/ExploreGrid';
 import { PUBLIC_ATTRACTION_SELECT } from '@/lib/public-fields';
+import { decodeAttractionRows } from '@/lib/entities';
 
 // ISR: revalidate every hour
 export const revalidate = 3600;
@@ -44,7 +45,7 @@ async function getTours(): Promise<ExploreItem[]> {
 
   // Map database fields to ExploreItem interface
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return data.map((attraction: any) => {
+  return decodeAttractionRows(data).map((attraction: any) => {
     // Derive type from category or subcategory
     let type = attraction.subcategory || attraction.category || 'Experience';
     if (type === 'Family & Kids') {

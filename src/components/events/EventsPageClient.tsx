@@ -17,6 +17,7 @@ import { cardClickHandler } from '@/lib/crawlable-card';
 import { recencyWindowDates } from '@/lib/events/recency-filter';
 import SafeImage from '@/components/common/SafeImage';
 import EventCategoryFallback from '@/components/events/EventCategoryFallback';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 // Event interface
 export interface Event {
@@ -458,7 +459,7 @@ export default function EventsPageClient({ initialEvents, familyAttractions = []
       {/* JSON-LD Structured Data for Events */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(eventsJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(eventsJsonLd) }}
       />
 
       <main className="min-h-screen bg-slate-950">

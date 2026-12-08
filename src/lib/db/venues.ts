@@ -2,6 +2,7 @@ import { getAdminClient } from '@/lib/supabase/server';
 import { ADMIN_VENUE_SELECT, PUBLIC_VENUE_SELECT } from '@/lib/public-venue-fields';
 import { DEFAULT_PLACES_COUNTRY } from '@/lib/places-country';
 import type { Venue, VenueInsert, VenueUpdate, VenueWithEvents } from '@/types/database';
+import { decodeVenueRow, decodeVenueRows } from '@/lib/entities';
 
 export interface VenueFilters {
   status?: Venue['status'] | 'all';
@@ -63,7 +64,7 @@ export async function getVenues(filters: VenueFilters = {}): Promise<Venue[]> {
     throw new Error(`Failed to fetch venues: ${error.message || error.code || JSON.stringify(error)}`);
   }
 
-  return (data || []) as Venue[];
+  return decodeVenueRows(data || []) as Venue[];
 }
 
 // Get approved venues only (for public pages)
@@ -134,7 +135,7 @@ export async function getApprovedVenues(filters: Omit<VenueFilters, 'status'> = 
     free: 4,
   };
 
-  const venues = (data || []) as Venue[];
+  const venues = decodeVenueRows(data || []) as Venue[];
   venues.sort((a, b) => {
     const tierA = tierOrder[a.membership_tier || 'free'] || 5;
     const tierB = tierOrder[b.membership_tier || 'free'] || 5;
@@ -177,7 +178,7 @@ export async function getVenueBySlug(slug: string): Promise<Venue | null> {
     throw new Error('Failed to fetch venue');
   }
 
-  return data as Venue;
+  return decodeVenueRow(data) as Venue;
 }
 
 // Get venue by ID
@@ -200,7 +201,7 @@ export async function getVenueById(id: string): Promise<Venue | null> {
     throw new Error('Failed to fetch venue');
   }
 
-  return data as Venue;
+  return decodeVenueRow(data) as Venue;
 }
 
 // Get venue by owner ID
@@ -225,7 +226,7 @@ export async function getVenueByOwnerId(ownerId: string): Promise<Venue | null> 
     throw new Error('Failed to fetch venue');
   }
 
-  return data as Venue;
+  return decodeVenueRow(data) as Venue;
 }
 
 // Get venue with events
@@ -263,7 +264,7 @@ export async function getVenueWithEvents(slug: string): Promise<VenueWithEvents 
     throw new Error('Failed to fetch venue');
   }
 
-  return data as VenueWithEvents;
+  return decodeVenueRow(data) as VenueWithEvents;
 }
 
 // Create venue
@@ -281,7 +282,7 @@ export async function createVenue(venue: VenueInsert): Promise<Venue> {
     throw new Error('Failed to create venue');
   }
 
-  return data as Venue;
+  return decodeVenueRow(data) as Venue;
 }
 
 // Update venue
@@ -300,7 +301,7 @@ export async function updateVenue(id: string, updates: VenueUpdate): Promise<Ven
     throw new Error('Failed to update venue');
   }
 
-  return data as Venue;
+  return decodeVenueRow(data) as Venue;
 }
 
 // Delete venue

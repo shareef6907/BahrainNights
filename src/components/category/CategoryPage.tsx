@@ -8,6 +8,7 @@ import PlaceCard, { Place, OpeningHours } from '@/components/places/PlaceCard';
 import { CategoryConfig, getRelatedCategories } from '@/lib/categories';
 import type { Venue } from '@/types/database';
 import AdBanner from '@/components/ads/AdBanner';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 interface CategoryPageProps {
   config: CategoryConfig;
@@ -329,7 +330,7 @@ export default function CategoryPage({ config, venues, isLoading = false, error 
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
+            __html: toSafeJsonLd({
               '@context': 'https://schema.org',
               '@type': 'WebPage',
               name: config.metaTitle,

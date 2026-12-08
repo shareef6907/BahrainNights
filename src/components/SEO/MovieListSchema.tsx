@@ -3,6 +3,7 @@
  * Generates JSON-LD structured data for movie/cinema listing pages
  */
 
+import { toSafeJsonLd } from '@/lib/json-ld';
 interface MovieItem {
   title: string;
   slug: string;
@@ -63,7 +64,7 @@ export default function MovieListSchema({
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: toSafeJsonLd(schema) }}
     />
   );
 }

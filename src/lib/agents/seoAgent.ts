@@ -1,6 +1,7 @@
 import { getAdminClient } from '@/lib/supabase/server';
 import { SEO_CONFIG } from '@/lib/seo/config';
 import { getSitemapStats } from '@/lib/seo/sitemapGenerator';
+import { decodeHtmlEntities } from '@/lib/entities';
 
 interface SEOAgentResult {
   success: boolean;
@@ -200,8 +201,13 @@ async function optimizeEventSEO(
   event: { id: string; title: string; description?: string; slug: string; venue_id?: string; start_date?: string }
 ) {
   // Generate optimized meta description
+  //
+  // The description is decoded BEFORE it is sliced. The stored description
+  // can carry HTML entities as literal characters, and slicing first can
+  // cut an entity in half ("&rsqu") — which renders as that literal text
+  // in the meta description.
   const metaDescription = event.description
-    ? event.description.slice(0, 155).replace(/\s+/g, ' ').trim() + '...'
+    ? decodeHtmlEntities(event.description).slice(0, 155).replace(/\s+/g, ' ').trim() + '...'
     : `${event.title} in Bahrain. Get event details, tickets, and more on BahrainNights.`;
 
   // Generate keywords based on title
@@ -244,7 +250,7 @@ async function optimizeVenueSEO(
 ) {
   const categoryLabel = getCategoryLabel(venue.category);
   const metaDescription = venue.description
-    ? venue.description.slice(0, 155).replace(/\s+/g, ' ').trim() + '...'
+    ? decodeHtmlEntities(venue.description).slice(0, 155).replace(/\s+/g, ' ').trim() + '...'
     : `${venue.name} - ${categoryLabel} in ${venue.area || 'Bahrain'}. View menu, photos, and book your visit on BahrainNights.`;
 
   const keywords = generateKeywordsFromTitle(venue.name, 'venue', venue.category, venue.area);
@@ -285,7 +291,7 @@ async function optimizeAttractionSEO(
   attraction: { id: string; name: string; description?: string; slug: string; area?: string }
 ) {
   const metaDescription = attraction.description
-    ? attraction.description.slice(0, 155).replace(/\s+/g, ' ').trim() + '...'
+    ? decodeHtmlEntities(attraction.description).slice(0, 155).replace(/\s+/g, ' ').trim() + '...'
     : `Visit ${attraction.name}${attraction.area ? ` in ${attraction.area}` : ''} - one of the top attractions in Bahrain. Get info and visitor tips on BahrainNights.`;
 
   const keywords = generateKeywordsFromTitle(attraction.name, 'attraction', undefined, attraction.area);

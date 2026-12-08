@@ -5,6 +5,7 @@ import PlacesPageClient from './PlacesPageClient';
 import { getAdminClient } from '@/lib/supabase/server';
 import { PUBLIC_VENUE_SELECT } from '@/lib/public-venue-fields';
 import { resolvePlacesCountry, venueCountry } from '@/lib/places-country';
+import { decodeVenueRows } from '@/lib/entities';
 import type { Venue } from '@/types/database';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
 
@@ -60,7 +61,11 @@ async function getPlacesSeed(country: string): Promise<{ venues: Venue[]; counts
     console.error('Places: server venue fetch failed:', error.message);
     return { venues: [], counts: {} };
   }
-  const rows = (data || []) as unknown as (Venue & { country?: string | null })[];
+  // Decoded here, at the read boundary, so the server-rendered grid and the
+  // client-refetched grid show identical text. The venues table is clean
+  // today, but a venue description is free text typed by a venue owner in
+  // the portal, so it can carry entities the day it is typed.
+  const rows = decodeVenueRows(data || []) as unknown as (Venue & { country?: string | null })[];
 
   // The counts the country selector needs, to know which countries can be
   // offered at all. The API computes the same thing on demand.

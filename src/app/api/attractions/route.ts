@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { PUBLIC_ATTRACTION_SELECT } from '@/lib/public-fields';
+import { decodeAttractionRows } from '@/lib/entities';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,7 +65,13 @@ export async function GET(request: NextRequest) {
     }
 
     // Transform for frontend
-    const transformedAttractions = (attractions || []).map((attraction: any) => ({
+    //
+    // The descriptions are decoded HERE, at the API boundary, so that every
+    // consumer of this endpoint — the explore pages, the mobile client, any
+    // third-party integration — receives text rather than entity soup.
+    // `short_description` is decoded too: one row carries `&rsquo;` in it,
+    // and the listing reads `short_description` FIRST.
+    const transformedAttractions = decodeAttractionRows(attractions || []).map((attraction: any) => ({
       id: attraction.id,
       name: attraction.name,
       nameArabic: attraction.name_arabic,

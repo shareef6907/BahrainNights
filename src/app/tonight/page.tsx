@@ -9,6 +9,7 @@ import {
   Tv2, Users, Sparkles
 } from 'lucide-react';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
+import { toSafeJsonLd } from '@/lib/json-ld';
 import { parseDate, toISODateString, BAHRAIN_TIMEZONE } from '@/lib/utils/date';
 
 export const metadata: Metadata = {
@@ -606,7 +607,7 @@ export default async function TonightPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'CollectionPage',
             name: 'Tonight in Bahrain',

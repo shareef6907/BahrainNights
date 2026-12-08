@@ -5,6 +5,7 @@ import InternalLinks from '@/components/SEO/InternalLinks';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { MapPin, Star, DollarSign, Utensils, Flame } from 'lucide-react';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 export const metadata: Metadata = {
   title: 'Best Korean Restaurants in Bahrain 2026 | BBQ, Fried Chicken & More',
@@ -482,7 +483,7 @@ export default function BestKoreanRestaurantsPage() {
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(generateSchema()) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(generateSchema()) }}
       />
     </div>
   );

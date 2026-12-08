@@ -8,6 +8,7 @@ import CategoryPageClient from './CategoryPageClient';
 import { sortEventsWithFeatured } from '@/lib/utils/eventSorting';
 import { VALID_CATEGORY_SLUGS } from '@/lib/seo/indexable-hubs';
 import { PUBLIC_EVENT_SELECT } from '@/lib/public-fields';
+import { decodeEventRows } from '@/lib/entities';
 
 // Revalidate every 5 minutes
 export const revalidate = 300;
@@ -138,7 +139,7 @@ async function getCategoryEvents(category: string) {
   }
 
   // Transform and sort events with featured first
-  const transformedEvents = (events || []).map((event: any) => ({
+  const transformedEvents = decodeEventRows(events || []).map((event: any) => ({
     id: event.id,
     title: event.title || 'Untitled Event',
     slug: event.slug || event.id,

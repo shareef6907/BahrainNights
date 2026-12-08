@@ -86,7 +86,7 @@ function transformAttraction(event: PlatinumlistEvent): DbAttraction {
     name: event.name,
     slug: generateSlug(event.name, event.id),
     description: cleanedDesc,
-    short_description: event.text_teaser || (cleanedDesc ? cleanedDesc.substring(0, 200) : null),
+    short_description: cleanDescription(event.text_teaser) || (cleanedDesc ? cleanedDesc.substring(0, 200) : null),
     image_url: event.image_full?.src || event.image_big?.src || null,
     area: 'Bahrain',
     address: null,

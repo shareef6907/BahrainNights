@@ -1,4 +1,5 @@
 import { getAdminClient } from '@/lib/supabase/server';
+import { decodeHtmlEntities } from '@/lib/entities';
 
 /**
  * Read-only access to the `tours` table.
@@ -65,14 +66,17 @@ function toNumber(value: unknown): number | null {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function normalizeTour(row: any): Tour {
-  const description: string = row.description || '';
+  // Decoded once, here, so every consumer of this module gets clean text.
+  // The stored description can carry HTML entities as literal characters.
+  const description: string = decodeHtmlEntities(row.description);
+  const shortDescription: string = decodeHtmlEntities(row.short_description);
   return {
     id: row.id,
     name: row.name || '',
     slug: row.slug || row.id,
     description,
     shortDescription:
-      row.short_description ||
+      shortDescription ||
       (description ? `${description.slice(0, 150)}...` : ''),
     tourType: row.tour_type || 'Day Tours',
     category: row.category || 'Day Tours',

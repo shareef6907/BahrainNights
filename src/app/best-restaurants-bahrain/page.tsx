@@ -5,6 +5,7 @@ import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
 import PlaceGrid from '@/components/places/PlaceGrid';
 import { Place } from '@/components/places/PlaceCard';
 import InternalLinks from '@/components/SEO/InternalLinks';
+import { decodeVenueRows } from '@/lib/entities';
 
 /**
  * BEST RESTAURANTS IN BAHRAIN — REBUILT FROM THE DATABASE.
@@ -189,7 +190,9 @@ async function getApprovedRestaurants(): Promise<VenueRow[]> {
   // The typed `SupabaseClient` makes `data` a union of the row type and
   // the error type, so this has to go through `unknown` first. Same cast
   // as src/app/bahrain-events-this-week/page.tsx.
-  return (data || []) as unknown as VenueRow[];
+  // Decoded at the READ BOUNDARY, like every other path that renders a
+  // stored description. See src/lib/entities.ts.
+  return decodeVenueRows((data || []) as unknown as VenueRow[]);
 }
 
 export default async function BestRestaurantsPage() {

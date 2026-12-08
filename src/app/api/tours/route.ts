@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { decodeHtmlEntities } from '@/lib/entities';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,13 +85,22 @@ export async function GET(request: NextRequest) {
     }
 
     // Transform for frontend
-    const transformedTours = (tours || []).map(tour => ({
+    //
+    // The description is decoded ONCE, into a local, and the fallback that
+    // truncates it uses that local — otherwise the fallback would return
+    // the RAW stored text (with `&rsquo;` still in it) while the primary
+    // path returns decoded text, and the same field would read differently
+    // depending on which branch produced it.
+    const transformedTours = (tours || []).map(tour => {
+      const description = decodeHtmlEntities(tour.description);
+      const shortDescription = decodeHtmlEntities(tour.short_description);
+      return {
       id: tour.id,
       name: tour.name,
       nameArabic: tour.name_arabic,
       slug: tour.slug,
-      description: tour.description || '',
-      shortDescription: tour.short_description || tour.description?.substring(0, 150) + '...',
+      description: description || '',
+      shortDescription: shortDescription || (description ? `${description.substring(0, 150)}...` : ''),
       tourType: tour.tour_type,
       category: tour.category,
       duration: tour.duration,
@@ -128,7 +138,8 @@ export async function GET(request: NextRequest) {
       } : tour.provider_name ? {
         name: tour.provider_name,
       } : null,
-    }));
+      };
+    });
 
     return NextResponse.json({
       tours: transformedTours,

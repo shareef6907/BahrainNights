@@ -3,6 +3,7 @@ import { endAtAfterNow } from '@/lib/utils/event-filter';
 import { PUBLIC_EVENT_SELECT } from '@/lib/public-fields';
 import { PUBLIC_MOVIE_SELECT } from '@/lib/public-fields';
 import { PUBLIC_VENUE_SELECT } from '@/lib/public-venue-fields';
+import { decodeEventRows } from '@/lib/entities';
 import type { Venue, Event, Offer, Movie } from '@/types/database';
 
 export interface SearchResult {
@@ -169,7 +170,10 @@ async function searchEvents(query: string, category?: string): Promise<Event[]> 
     return [];
   }
 
-  return (data || []) as Event[];
+  // Decoded here, at the read boundary: the stored description can carry
+  // HTML entities as literal characters, and a search result is rendered
+  // as a text node on the page.
+  return decodeEventRows(data || []) as Event[];
 }
 
 // Search offers
@@ -399,7 +403,7 @@ export async function searchByCategory(category: string, limit: number = 20): Pr
     results.push(venueToSearchResult(v, category));
   });
 
-  const eventData = (eventsResult.data || []) as Event[];
+  const eventData = decodeEventRows(eventsResult.data || []) as Event[];
   eventData.forEach(e => {
     results.push(eventToSearchResult(e, category));
   });
