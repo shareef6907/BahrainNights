@@ -57,6 +57,7 @@
  * present.
  */
 import * as crypto from 'crypto';
+import * as https from 'https';
 import { S3Client, PutObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 
 const UA =
@@ -137,6 +138,73 @@ const s3 = new S3Client({
 
 const PUBLIC_URL = `https://${BUCKET}.s3.${REGION}.amazonaws.com/processed`;
 
+/**
+ * THE DOWNLOAD, OVER NODE'S NATIVE https.
+ *
+ * NOT fetch.
+ *
+ * The uploader used to use `fetch`, which is undici under Node 20. On
+ * the GitHub runner EVERY one of the downloads timed out at 30 seconds
+ * - 72 of them, in the same few milliseconds - while the very same url
+ * answered in 0.04 seconds with curl from the same runner:
+ *
+ *     the CDN from the runner:  HTTP 200  199149B  0.041862s
+ *     the uploader's fetch:    TimeoutError, 72 of them
+ *
+ * So it was not the CDN, and not the network. It was undici's
+ * connection pool on the runner. Node's own `https` module is a
+ * different implementation, and it is what curl was doing.
+ *
+ * `https.get` with a hard timeout, and the body collected into a
+ * Buffer. The status is checked by the caller.
+ */
+function download(url: string, timeoutMs = 30000): Promise<Buffer | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: Buffer | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+
+    const request = https.get(
+      url,
+      {
+        headers: { 'User-Agent': UA, Accept: 'image/*' },
+        timeout: timeoutMs,
+      },
+      (response) => {
+        // A redirect is followed, because the CDN may answer with one.
+        if (
+          response.statusCode &&
+          response.statusCode >= 300 &&
+          response.statusCode < 400 &&
+          response.headers.location
+        ) {
+          response.resume();
+          download(new URL(response.headers.location, url).href, timeoutMs).then(finish);
+          return;
+        }
+        if (response.statusCode !== 200) {
+          response.resume();
+          finish(null);
+          return;
+        }
+        const chunks: Buffer[] = [];
+        response.on('data', (c) => chunks.push(Buffer.from(c)));
+        response.on('end', () => finish(Buffer.concat(chunks)));
+        response.on('error', () => finish(null));
+      }
+    );
+
+    request.on('timeout', () => {
+      request.destroy();
+      finish(null);
+    });
+    request.on('error', () => finish(null));
+  });
+}
+
 /** The image type, from the magic bytes. */
 function imageMime(buf: Buffer): string | null {
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
@@ -186,15 +254,9 @@ export async function uploadEventFlyer(
 
   try {
     const downloadStart = Date.now();
-    const response = await fetch(imageUrl, {
-      headers: { 'User-Agent': UA, Accept: 'image/*' },
-      signal: AbortSignal.timeout(30000),
-    });
-    if (!response.ok) return null;
-
-    const buf = Buffer.from(await response.arrayBuffer());
+    const buf = await download(imageUrl);
     const downloadMs = Date.now() - downloadStart;
-    if (buf.length < 1000) return null;
+    if (!buf || buf.length < 1000) return null;
 
     /*
      * THE TWO STEPS ARE TIMED SEPARATELY.
