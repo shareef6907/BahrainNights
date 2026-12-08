@@ -23,8 +23,8 @@ import {
   extractCity,
 } from './utils.js';
 import { fetchPlatinumlistFeed } from './feed.js';
-import { resolveSlugForUpsert } from '../../src/lib/slug.js';
-import { classifyEvent } from '@/lib/events/category';
+import { resolveSlugForUpsert, classifyEvent, releaseStaleSourceUrl } from './shared.js';
+import { uploadEventFlyer } from './s3-flyer.js';
 
 // Initialize Supabase client
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -77,7 +77,7 @@ function detectCategory(name: string, description: string): string | null {
 /**
  * Transform Platinumlist event to database format
  */
-function transformEvent(event: PlatinumlistEvent): DbEvent {
+async function transformEvent(event: PlatinumlistEvent): Promise<DbEvent> {
   const price = event.price?.data?.price;
   const currency = event.price?.data?.currency || 'BHD';
 
@@ -112,6 +112,29 @@ function transformEvent(event: PlatinumlistEvent): DbEvent {
   const startDate = unixToDate(event.start, timezone);
   const startTime = unixToTime(event.start, timezone);
 
+  /*
+   * THE FLYER GOES INTO BAHRAIN NIGHTS' OWN S3 BUCKET.
+   *
+   * The row used to carry the source's own CDN URL - a hot link to
+   * somebody else's server, which can 404, can be slow, and disappears
+   * with their CDN.
+   *
+   * The uploader writes to the same place and in the same shape the
+   * site's existing uploaded posters use:
+   *
+   *     processed/scraped-events/platinumlist/<YYYY-MM>/<slug>-<hash>.<ext>
+   *
+   * If the upload fails, the SOURCE URL is kept rather than nothing - a
+   * remote image beats no image, and the next sync tries again.
+   */
+  const sourceFlyer = event.image_full?.src || event.image_big?.src || null;
+  const uploadedFlyer = await uploadEventFlyer(
+    sourceFlyer,
+    generateSlug(event.name, event.id),
+    'platinumlist'
+  );
+  const flyerUrl = uploadedFlyer || sourceFlyer;
+
   return {
     title: event.name,
     slug: generateSlug(event.name, event.id),
@@ -126,10 +149,33 @@ function transformEvent(event: PlatinumlistEvent): DbEvent {
     end_date: unixToDate(event.end, timezone),
     start_time: startTime,
     end_time: unixToTime(event.end, timezone),
+    /*
+     * THE REAL INSTANTS.
+     *
+     * Platinumlist gives `event.start` and `event.end` as UNIX
+     * timestamps. The date/time split above THROWS THAT PRECISION
+     * AWAY, and re-splitting a pair into a date and a time is what
+     * produced the overnight bug: a party from 20:00 Friday to 02:30
+     * Saturday became start_date=Friday, end_date=Saturday, and a
+     * date-granular filter then kept it until 23:59 on Saturday.
+     *
+     * So the timestamps are written DIRECTLY, from the source's own
+     * instants, and never reconstructed from the split pair.
+     *
+     * `end_at` is a NOT NULL column, and this script did not write it
+     * at all - so every insert failed with:
+     *
+     *     null value in column "end_at" of relation "events"
+     *     violates not-null constraint
+     *
+     * which is why 44 Bahrain events never reached the site.
+     */
+    starts_at: event.start ? new Date(event.start * 1000).toISOString() : null,
+    end_at: event.end ? new Date(event.end * 1000).toISOString() : null,
     price: priceString,
     price_currency: currency,
-    featured_image: event.image_full?.src || event.image_big?.src || null,
-    cover_url: event.image_full?.src || event.image_big?.src || null,
+    featured_image: flyerUrl,
+    cover_url: flyerUrl,
     booking_url: event.url,
     affiliate_url: generateAffiliateUrl(event.url),
     source_name: 'platinumlist',
@@ -178,12 +224,32 @@ async function upsertEvents(events: DbEvent[]): Promise<{ inserted: number; upda
   for (const event of events) {
     try {
       // Check if event exists by source_event_id (Platinumlist ID)
+      /*
+       * FIND THE ROW, BY THE SOURCE'S OWN ID.
+       *
+       * The lookup used to require `source_name = 'platinumlist'`. But a row
+       * that the bahrain.com scraper ALSO found carries the MERGED source
+       * name:
+       *
+       *     source_name = 'platinumlist+bahrain_calendar'
+       *
+       * So the lookup missed it, the script tried to INSERT a second row
+       * for the same event, and the insert failed on a unique constraint:
+       *
+       *     duplicate key value violates unique constraint "events_slug_key"
+       *     duplicate key value violates unique constraint "events_source_url_unique"
+       *
+       * The source_event_id is the natural key - it is Platinumlist's own
+       * id for the event, and no other row can have it. So it is looked up
+       * on its own, and a merged row is UPDATED rather than duplicated.
+       */
       const { data: existing } = await supabase
         .from('events')
-        .select('id,slug')
-        .eq('source_name', 'platinumlist')
+        .select('id,slug,source_name')
         .eq('source_event_id', event.source_event_id)
-        .single();
+        .not('source_name', 'is', null)
+        .limit(1)
+        .maybeSingle();
 
       if (existing) {
         // KEEP THE ORIGINAL SLUG.
@@ -206,6 +272,26 @@ async function upsertEvents(events: DbEvent[]): Promise<{ inserted: number; upda
         // old "--108813" shape produced by fully non-Latin titles). Those are
         // worth nothing as they stand, so they are regenerated.
         const slugToWrite = resolveSlugForUpsert(existing.slug, event.slug);
+
+        /*
+         * RELEASE THE URL, IF THE SOURCE GAVE IT TO SOMEBODY ELSE.
+         *
+         * Platinumlist points an old listing's URL at the NEW event when
+         * it renames one, so a URL can already belong to a different
+         * source_event_id than the one we are writing. The write then
+         * fails on a unique constraint and the event never reaches the
+         * site.
+         *
+         * The URL belongs to the event that owns it upstream, so the
+         * other row gives it up - if it has finished. If it is still
+         * upcoming, the conflict is reported and nothing is changed.
+         */
+        await releaseStaleSourceUrl(
+          supabase,
+          event.source_url,
+          existing.id,
+          new Date().toISOString().slice(0, 10)
+        );
 
         // Update existing event
         const { error } = await supabase
@@ -298,7 +384,9 @@ export async function fetchEvents(): Promise<void> {
     } else {
       // Step 2: Transform events
       log('Transforming events...', 'info');
-      const dbEvents = apiEvents.map(transformEvent);
+      // The transform is ASYNC because it uploads the flyer to our own
+      // S3 bucket before the row is written.
+      const dbEvents = await Promise.all(apiEvents.map(transformEvent));
       log(`Transformed ${dbEvents.length} events`, 'success');
 
       // Step 3: Upsert to database

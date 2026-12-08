@@ -1,5 +1,5 @@
 import { EVENT_CATEGORY_MAP, ATTRACTION_CATEGORY_MAP } from './types.js';
-import { generateEventSlug } from '../../src/lib/slug.js';
+import { generateEventSlug } from './shared.js';
 
 // Platinumlist API Configuration
 export const PLATINUMLIST_API_BASE = 'https://api.platinumlist.net/v/7';
