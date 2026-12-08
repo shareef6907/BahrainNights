@@ -109,7 +109,12 @@ export async function uploadEventFlyer(
   const hasCredentials =
     (process.env.BAHRAINNIGHTS_AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID) &&
     (process.env.BAHRAINNIGHTS_AWS_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY);
-  if (!hasCredentials) return null;
+  if (!hasCredentials) {
+    console.warn(
+      '[flyer] no AWS credentials in the environment - the flyer stays on the source url'
+    );
+    return null;
+  }
 
   try {
     const response = await fetch(imageUrl, {
@@ -144,7 +149,24 @@ export async function uploadEventFlyer(
       new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: buf, ContentType: mime })
     );
     return `${PUBLIC_URL}/${folder}/${filename}`;
-  } catch {
+  } catch (error) {
+    /*
+     * THE REASON IS LOGGED.
+     *
+     * The uploader used to swallow every error, so a wrong bucket, a
+     * wrong region or a missing permission looked exactly like "there
+     * was no upload" - which is not the same thing, and cannot be told
+     * apart from the log.
+     *
+     * The fallback is still the same: the source url is kept, a remote
+     * image beats no image, and the next sync tries again. But now the
+     * reason is visible.
+     */
+    console.warn(
+      `[flyer] the upload failed for ${imageUrl}: ${String(
+        (error as Error)?.message || error
+      ).slice(0, 160)}`
+    );
     return null;
   }
 }
