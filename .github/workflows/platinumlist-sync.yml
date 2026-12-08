@@ -39,6 +39,15 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # The flyers are uploaded to Bahrain Nights' own S3 bucket, so
+          # the rows carry OUR url rather than a hot link to the source's
+          # CDN. Without these the upload cannot happen and the row falls
+          # back to the source url - which is better than no image, but it
+          # is not ours.
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
         run: |
           echo "🌙 Starting BahrainNights Platinumlist Sync"
           echo "🇧🇭 Bahrain Events & Attractions"
