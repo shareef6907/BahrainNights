@@ -32,6 +32,20 @@ interface DBEvent {
   cover_url: string | null;
   featured_image: string | null;
   booking_url: string | null;
+  /*
+   * THE AFFILIATE LINK.
+   *
+   * The booking button used to use `booking_url`, which sends the
+   * visitor straight to Platinumlist with NO referral. Shareef is an
+   * affiliate, so every ticket sold from this site has to carry the
+   * referral code. The affiliate URL is the one that does:
+   *
+   *     https://platinumlist.net/aff/?ref=yjg3yzi&link=<the event>
+   *
+   * The column is already in PUBLIC_EVENT_DETAIL_SELECT - it was
+   * fetched and then not used.
+   */
+  affiliate_url: string | null;
   source_url: string | null;
   status: string;
   is_featured: boolean;
@@ -314,7 +328,14 @@ export default async function EventDetailPage({ params }: PageProps) {
     ageRestriction: 'All Ages Welcome',
     dressCode: 'Smart Casual',
     tags: dbEvent.tags || [categoryInfo.display],
-    bookingUrl: dbEvent.booking_url || venueData?.booking_url || null,
+    /*
+     * THE BOOKING BUTTON GOES THROUGH THE AFFILIATE LINK.
+     *
+     * `affiliate_url` first, then the plain booking URL. The affiliate
+     * URL is the same destination with the referral code attached, so
+     * a ticket sold from here is attributed to us.
+     */
+    bookingUrl: dbEvent.affiliate_url || dbEvent.booking_url || venueData?.booking_url || null,
     sourceUrl: dbEvent.source_url || null,
     // Venue info from venues table (if found)
     hostedByVenue: venueData ? {

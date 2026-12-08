@@ -641,12 +641,30 @@ export async function POST(request: NextRequest) {
         };
 
         // Check if exists
+        /*
+         * FIND THE ROW, BY THE SOURCE'S OWN ID.
+         *
+         * The lookup used to require `source_name = 'platinumlist'`. But a
+         * row that the bahrain.com scraper ALSO found carries the MERGED
+         * source name:
+         *
+         *     source_name = 'platinumlist+bahrain_calendar'
+         *
+         * So the lookup missed it, the route tried to INSERT a second row
+         * for the same event, and the insert failed on a unique constraint.
+         *
+         * The source_event_id is the natural key - it is Platinumlist's own
+         * id for the event, and no other row can have it. So it is looked
+         * up on its own, and a merged row is UPDATED rather than
+         * duplicated.
+         */
         const { data: existing } = await supabase
           .from('events')
-          .select('id,slug')
-          .eq('source_name', 'platinumlist')
+          .select('id,slug,source_name')
           .eq('source_event_id', String(event.id))
-          .single();
+          .not('source_name', 'is', null)
+          .limit(1)
+          .maybeSingle();
 
         if (existing) {
           // KEEP THE ORIGINAL SLUG. A slug is part of the row's identity in

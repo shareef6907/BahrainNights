@@ -21,7 +21,7 @@ import {
   isBahrainEvent,
 } from './utils.js';
 import { fetchPlatinumlistFeed } from './feed.js';
-import { resolveSlugForUpsert } from '../../src/lib/slug.js';
+import { resolveSlugForUpsert } from './shared.js';
 
 // Initialize Supabase client
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
