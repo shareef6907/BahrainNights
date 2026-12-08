@@ -67,14 +67,39 @@ export async function releaseStaleSourceUrl(
   ourEventId: string | null,
   today: string
 ): Promise<UrlReleaseResult> {
-  if (!sourceUrl || !ourEventId) return { releasedId: null, blockedBy: null };
+  /*
+   * A NULL ourEventId IS THE INSERT PATH, NOT A "DO NOTHING" CASE.
+   *
+   * There is no row of ours yet when we are inserting one, and that is
+   * EXACTLY the case where the URL collides - the holder is a
+   * different event that has already finished. So a null ourEventId
+   * must NOT short-circuit the whole thing.
+   *
+   * Only a missing URL is a "do nothing".
+   */
+  if (!sourceUrl) return { releasedId: null, blockedBy: null };
 
-  const { data: holders, error } = await supabase
+  /*
+   * THE QUERY, WITH THE ROW-SELF-EXCLUSION DONE CORRECTLY.
+   *
+   * The exclusion used to be `.neq('id', ourEventId)`. But on the
+   * INSERT path there is no row of ours yet, so ourEventId is null -
+   * and in PostgREST `.neq('id', null)` becomes `id=neq.null`, which
+   * matches NOTHING. So the release found no holder and did nothing,
+   * and every insert on a recycled URL failed:
+   *
+   *     duplicate key value violates unique constraint "events_source_url_unique"
+   *
+   * So the exclusion is applied only when there IS a row of ours.
+   */
+  const builder = supabase
     .from('events')
     .select('id,source_event_id,start_date,end_date,status,is_hidden,is_active')
-    .eq('source_url', sourceUrl)
-    .neq('id', ourEventId)
-    .limit(5);
+    .eq('source_url', sourceUrl);
+
+  const query = ourEventId ? builder.neq('id', ourEventId) : builder;
+
+  const { data: holders, error } = await query.limit(5);
 
   if (error) {
     console.error('Error checking the source URL holder:', error.message);
