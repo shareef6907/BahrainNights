@@ -42,13 +42,7 @@ const mallInfo = {
   tagline: 'Bahrain\'s Largest Wholesale & Retail Trading Center',
   address: 'Diyar Al Muharraq, Muharraq Governorate, Kingdom of Bahrain',
   website: 'https://www.dragoncity.bh',
-  mapsLink: 'https://www.google.com/maps/dir/?api=1&destination=Dragon+City+Bahrain',
-  hours: {
-    regular: 'Sat-Thu: 10:00 AM - 10:00 PM',
-    friday: 'Fri: 4:00 PM - 10:00 PM',
-    ramadan: 'Special hours during Ramadan',
-  },
-  parking: {
+  mapsLink: 'https://www.google.com/maps/dir/?api=1&destination=Dragon+City+Bahrain',  parking: {
     spaces: '3,000+',
     cost: 'Free',
     valet: 'Not available',
@@ -193,10 +187,6 @@ const tips = [
 
 const faqs = [
   {
-    q: 'What are Dragon City\'s opening hours?',
-    a: 'Dragon City is open Saturday-Thursday 10 AM - 10 PM, and Friday 4 PM - 10 PM (opens later for Friday prayers). Hours may vary during Ramadan.',
-  },
-  {
     q: 'Is parking free at Dragon City?',
     a: 'Yes, Dragon City offers free parking with over 3,000 spaces available in large outdoor lots.',
   },
@@ -296,27 +286,6 @@ export default function DragonCityPage() {
               </div>
             </div>
             
-            <div className="bg-white/5 rounded-2xl p-6">
-              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5 text-red-400" />
-                Opening Hours
-              </h3>
-              <div className="space-y-2 text-gray-300">
-                <p><strong>Sat-Thu:</strong> 10:00 AM - 10:00 PM</p>
-                <p><strong>Friday:</strong> 4:00 PM - 10:00 PM</p>
-                <p className="text-sm text-gray-500 pt-2">
-                  * Friday opens later due to prayer times. Ramadan hours may vary.
-                </p>
-              </div>
-              
-              <h4 className="font-bold mt-6 mb-2 flex items-center gap-2">
-                <Car className="w-4 h-4 text-red-400" />
-                Parking
-              </h4>
-              <p className="text-gray-300">
-                {mallInfo.parking.spaces} spaces • {mallInfo.parking.cost} • Large outdoor lots
-              </p>
-            </div>
           </div>
         </div>
       </section>
@@ -494,21 +463,7 @@ export default function DragonCityPage() {
               addressCountry: 'BH',
             },
             url: mallInfo.website,
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'],
-                opens: '10:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Friday'],
-                opens: '16:00',
-                closes: '22:00',
-              },
-            ],
-            amenityFeature: [
+                        amenityFeature: [
               { '@type': 'LocationFeatureSpecification', name: 'Free Parking', value: true },
               { '@type': 'LocationFeatureSpecification', name: 'Wholesale Pricing', value: true },
               { '@type': 'LocationFeatureSpecification', name: 'Chinese Products', value: true },

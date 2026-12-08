@@ -21,7 +21,7 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Five Guys Bahrain - All Locations & Menu Guide 2026',
-  description: 'Find Five Guys locations in Bahrain. Complete guide to Five Guys burgers with free toppings, Cajun fries, and milkshakes. Locations, hours & tips.',
+  description: 'Find Five Guys locations in Bahrain. Complete guide to Five Guys burgers with free toppings, Cajun fries, and milkshakes. Locations and tips.',
   keywords: 'Five Guys Bahrain, Five Guys locations Bahrain, Five Guys menu Bahrain, best burgers Bahrain, Cajun fries Bahrain',
   openGraph: {
     title: 'Five Guys Bahrain - All Locations & Menu Guide 2026',
@@ -40,7 +40,6 @@ const storeLocations = [
   {
     name: 'Five Guys - The Avenues Bahrain',
     address: 'The Avenues Mall, Bahrain Bay, Manama',
-    hours: 'Sun-Wed: 10:00 AM - 12:00 AM, Thu-Sat: 10:00 AM - 12:00 AM',
     features: ['Dine-in', 'Takeaway', 'Full menu', 'Free peanuts'],
     mapsLink: 'https://www.google.com/maps/search/Five+Guys+Avenues+Bahrain',
     isPrimary: true,
@@ -48,7 +47,6 @@ const storeLocations = [
   {
     name: 'Five Guys - Juffair',
     address: '490 W & 490Z Road 4021, Al Shabab Ave, Juffair',
-    hours: 'Sun-Wed: 10:00 AM - 2:00 AM, Thu-Sat: 10:00 AM - 2:00 AM',
     features: ['Dine-in', 'Takeaway', 'Full menu', 'Free peanuts', 'Standalone location'],
     mapsLink: 'https://www.google.com/maps/search/Five+Guys+Juffair+Bahrain',
     isPrimary: false,
@@ -195,10 +193,6 @@ export default function FiveGuysBahrainPage() {
                   <p className="flex items-center gap-2 text-gray-300">
                     <MapPin className="w-4 h-4 text-gray-500" />
                     {store.address}
-                  </p>
-                  <p className="flex items-center gap-2 text-gray-300">
-                    <Clock className="w-4 h-4 text-gray-500" />
-                    {store.hours}
                   </p>
                 </div>
 

@@ -21,7 +21,7 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Bath & Body Works Bahrain - Store Locations & Guide 2026',
-  description: 'Find Bath & Body Works stores in Bahrain. Complete guide to BBW locations. Body care, candles, fragrances, and seasonal collections. Store hours & tips.',
+  description: 'Find Bath & Body Works stores in Bahrain. Complete guide to BBW locations. Body care, candles, fragrances, and seasonal collections. Shopping tips.',
   keywords: 'Bath and Body Works Bahrain, BBW Bahrain, Bath Body Works store Bahrain, candles Bahrain, body mist Bahrain, fragrance mist Bahrain',
   openGraph: {
     title: 'Bath & Body Works Bahrain - Store Locations & Guide 2026',
@@ -42,7 +42,6 @@ const storeLocations = [
     mall: 'City Centre Bahrain',
     address: 'City Centre Bahrain, Seef District, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Body Care', 'Hand Soaps', 'Candles', 'Home Fragrance', 'Fragrance Mists', 'Aromatherapy'],
     features: ['Largest store', 'Full collection', 'Seasonal products', 'Gift sets'],
     mapsLink: 'https://www.google.com/maps/search/Bath+Body+Works+City+Centre+Bahrain',
@@ -53,7 +52,6 @@ const storeLocations = [
     mall: 'Seef Mall',
     address: 'Seef Mall, Seef District, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Thu: 10:00 AM - 10:00 PM, Fri-Sat: 10:00 AM - 11:00 PM',
     products: ['Body Care', 'Hand Soaps', 'Candles', 'Home Fragrance', 'Fragrance Mists'],
     features: ['Good selection', 'Popular scents'],
     mapsLink: 'https://www.google.com/maps/search/Bath+Body+Works+Seef+Mall+Bahrain',
@@ -64,7 +62,6 @@ const storeLocations = [
     mall: 'The Avenues Bahrain',
     address: 'The Avenues, Bahrain Bay, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Body Care', 'Hand Soaps', 'Candles', 'Home Fragrance', 'Fragrance Mists', 'Aromatherapy'],
     features: ['Modern store', 'Full range'],
     mapsLink: 'https://www.google.com/maps/search/Bath+Body+Works+Avenues+Bahrain',
@@ -215,10 +212,6 @@ export default function BathBodyWorksBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <Info className="w-4 h-4 text-gray-500" />
                         {store.floor}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 

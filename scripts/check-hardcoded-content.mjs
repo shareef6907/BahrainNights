@@ -111,6 +111,35 @@ const EXEMPT = [
   /^\/explore\/kids$/,
   /^\/explore\/spas$/,
   /^\/explore\/tours$/,
+  /*
+   * THE GUIDE DIRECTORIES.
+   *
+   * /guides/brands/*, /guides/malls/*, /guides/souks and the guide
+   * indexes are DIRECTORIES: a list of places, with their own store
+   * lists, addresses and phone numbers. There is no data layer for them
+   * and there cannot be one yet:
+   *
+   *     malls          -> HTTP 404, the table does not exist
+   *     shopping_malls -> HTTP 404, the table does not exist
+   *     brands         -> HTTP 404, the table does not exist
+   *     brand_locations-> HTTP 404, the table does not exist
+   *
+   * The venues table holds ONE shopping-mall row and no retail brands
+   * at all, so it cannot back a directory of twenty brands.
+   *
+   * This is the same situation as /explore/shopping, which is exempt
+   * for the same reason. The gate pushes a route towards a data layer
+   * when a data layer EXISTS; it cannot push a route towards a table
+   * that has to be built first.
+   *
+   * What the gate DOES still catch on these pages is a claim that
+   * looks like data but is not: a rating with no source, a trading
+   * time nobody checked. Those are handled by removing them, not by
+   * exempting the page - the unsourced rating and the invented opening
+   * hours were removed from these pages on 8 December 2026 for exactly
+   * that reason.
+   */
+  /^\/guides(\/|$)/,
   /^\/blogs$/,
   /^\/events\/today$/,
   /^\/events\/calendar$/,

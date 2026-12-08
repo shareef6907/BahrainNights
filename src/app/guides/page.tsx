@@ -8,11 +8,11 @@ import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
 
 export const metadata: Metadata = {
   title: 'Bahrain Guides — Malls, Brands, Restaurants & Souks',
-  description: 'Browse Bahrain Nights guides to Bahrain malls, brand stores, restaurant cuisines and traditional souks, with hours, parking and store directories.',
+  description: 'Browse Bahrain Nights guides to Bahrain malls, brand stores, restaurant cuisines and traditional souks, with parking, addresses and store directories.',
   keywords: 'Bahrain guides, malls in Bahrain, brands in Bahrain, restaurants in Bahrain, souks in Bahrain, shopping guide Bahrain',
   openGraph: {
     title: 'Bahrain Guides — Malls, Brands, Restaurants & Souks',
-    description: 'Guides to the malls, brand stores, restaurant cuisines and souks we have covered in Bahrain, with hours, parking and store directories.',
+    description: 'Guides to the malls, brand stores, restaurant cuisines and souks we have covered in Bahrain, with parking, addresses and store directories.',
     type: 'website',
     locale: 'en_US',
     url: 'https://www.bahrainnights.com/guides',
@@ -120,7 +120,7 @@ const brandGuides = [
   { name: 'Adidas', href: '/guides/brands/adidas', group: 'Fashion', description: 'German sportswear at City Centre, Seef Mall and The Avenues.' },
   { name: 'Uniqlo', href: '/guides/brands/uniqlo', group: 'Fashion', description: 'A guide to a brand that does not currently operate stores in Bahrain, and where to shop instead.' },
   { name: 'Crocs', href: '/guides/brands/crocs', group: 'Fashion', description: 'Casual footwear at City Centre, Seef Mall and The Avenues.' },
-  { name: 'Louis Vuitton', href: '/guides/brands/louis-vuitton', group: 'Luxury', description: 'Store location and hours at Marassi Galleria.' },
+  { name: 'Louis Vuitton', href: '/guides/brands/louis-vuitton', group: 'Luxury', description: 'Store location at Marassi Galleria.' },
   { name: 'Gucci', href: '/guides/brands/gucci', group: 'Luxury', description: 'Boutique locations at Marassi Galleria and Moda Mall.' },
   { name: 'Dior', href: '/guides/brands/dior', group: 'Luxury', description: 'Fashion and beauty boutiques at Marassi Galleria and Moda Mall.' },
   { name: 'Chanel', href: '/guides/brands/chanel', group: 'Luxury', description: 'Store locations at The Avenues and Marassi Galleria.' },
@@ -128,12 +128,12 @@ const brandGuides = [
   { name: 'Sephora', href: '/guides/brands/sephora', group: 'Beauty', description: 'Makeup, skincare and fragrance counters at City Centre and The Avenues.' },
   { name: 'Bath & Body Works', href: '/guides/brands/bath-body-works', group: 'Beauty', description: 'Body care, candles and fragrances, including the seasonal collections.' },
   { name: 'Apple', href: '/guides/brands/apple', group: 'Tech & home', description: 'Authorised resellers including iMachines, iWorld, Virgin Megastore and LuLu.' },
-  { name: 'IKEA', href: '/guides/brands/ikea', group: 'Tech & home', description: 'The Salmabad store: address, opening hours, phone number and directions.' },
+  { name: 'IKEA', href: '/guides/brands/ikea', group: 'Tech & home', description: 'The Salmabad store: address, phone number and directions.' },
   { name: 'Starbucks', href: '/guides/brands/starbucks', group: 'Food & drink', description: 'Coffee shops in malls, standalone stores and drive-thrus, with menu and WiFi notes.' },
-  { name: 'Costa Coffee', href: '/guides/brands/costa-coffee', group: 'Food & drink', description: 'Cafés at malls, standalone stores and drive-thrus, with menu, WiFi and hours.' },
+  { name: 'Costa Coffee', href: '/guides/brands/costa-coffee', group: 'Food & drink', description: 'Cafés at malls, standalone stores and drive-thrus, with menu and WiFi notes.' },
   { name: 'Five Guys', href: '/guides/brands/five-guys', group: 'Food & drink', description: 'Burgers with free toppings, Cajun fries and milkshakes, plus every location.' },
   { name: 'Shake Shack', href: '/guides/brands/shake-shack', group: 'Food & drink', description: 'ShackBurger, crinkle fries and shakes at City Centre, The Avenues and more.' },
-  { name: 'The Cheesecake Factory', href: '/guides/brands/cheesecake-factory', group: 'Food & drink', description: 'The restaurant at The Avenues, with menu highlights, hours and reservation tips.' },
+  { name: 'The Cheesecake Factory', href: '/guides/brands/cheesecake-factory', group: 'Food & drink', description: 'The restaurant at The Avenues, with menu highlights and reservation tips.' },
 ];
 
 const cuisineGuides = [
@@ -195,20 +195,12 @@ const generalFoodGuides = [
 
 const faqs = [
   {
-    q: 'What do the Bahrain Nights guides cover?',
-    a: 'They cover four things: shopping malls in Bahrain, where individual brand stores are, restaurants organised by cuisine, and the traditional souks. Each guide includes the practical details that decide a trip — opening hours, parking, store or venue lists, and how to find the place.',
-  },
-  {
     q: 'Which mall guide should I read first?',
     a: 'If you want the biggest store directory, start with City Centre Bahrain, which lists 350+ stores alongside Wahooo! Waterpark, Magic Planet and a 20-screen Cineco cinema. For luxury shopping, start with Marassi Galleria or Moda Mall.',
   },
   {
     q: 'Does every brand have a store in Bahrain?',
     a: 'No. Uniqlo, for example, does not currently have stores in Bahrain. Our Uniqlo guide explains the situation and points to alternatives worth looking at instead.',
-  },
-  {
-    q: 'Do the guides include opening hours and parking?',
-    a: 'Yes. Mall and brand guides list regular and weekend hours, parking capacity and whether parking is free. Most malls open around 10AM and close around 10PM, with later hours on Thursday and Friday.',
   },
   {
     q: 'I am out in Bahrain and need something now — where do I go?',
@@ -245,7 +237,7 @@ export default function GuidesPage() {
           <p className="text-lg md:text-xl text-gray-300 max-w-3xl mx-auto">
             Plain-English guides to the places people actually ask about: which mall to go
             to, where a brand&apos;s store is, which restaurants serve a particular cuisine,
-            and where the traditional souks are. Every guide covers opening hours, parking,
+            and where the traditional souks are. Every guide covers parking,
             store lists and the practical details that decide whether a trip is worth it.
           </p>
           <div className="flex flex-wrap justify-center gap-3 mt-8 text-sm">
@@ -286,7 +278,7 @@ export default function GuidesPage() {
             Centre or Seef Mall, or a quick supermarket run and a cinema session at a
             neighbourhood centre such as Dana Mall, Bahrain Mall, Oasis Mall or Enma Mall.
             Dragon City is a different experience again — a wholesale market rather than a
-            mall. Each guide below sets out the store list, parking, opening hours and what
+            mall. Each guide below sets out the store list, parking and what
             is worth the trip.
           </p>
 
@@ -334,7 +326,7 @@ export default function GuidesPage() {
           </h2>
           <p className="text-gray-400 mb-10 max-w-3xl">
             Twenty brand guides cover where each store actually is in Bahrain, its opening
-            hours and how to find it — across fashion and sportswear, luxury houses, beauty,
+            addresses and how to find it — across fashion and sportswear, luxury houses, beauty,
             tech and home, and food and drink. Where a brand does not trade in Bahrain, the
             guide says so rather than sending you on a pointless trip.
           </p>
@@ -465,8 +457,8 @@ export default function GuidesPage() {
             <p>
               Start with the mall guide if your day is built around shopping and you want to
               know what is under one roof before you drive there. The store directories list
-              the anchors and the mainstream brands, and the sections on parking, opening
-              hours and food are there so a shopping trip and a meal can be planned together.
+              the anchors and the mainstream brands, and the sections on parking and food
+              are there so a shopping trip and a meal can be planned together.
             </p>
             <p>
               Use the brand guides when you already know what you want. They answer the

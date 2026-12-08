@@ -50,18 +50,7 @@ const mallInfo = {
   name: 'Seef Mall',
   tagline: 'Bahrain\'s Original Premier Shopping Destination — Now with 3 Locations',
   address: 'Main: Seef District | Also: Muharraq & Isa Town',
-  mapsLink: 'https://www.google.com/maps/place/Seef+Mall/@26.2325003,50.5364399,17z',
-  hours: {
-    shops: {
-      regular: 'Sat-Wed: 10:00 AM - 10:00 PM',
-      weekend: 'Thu-Fri: 10:00 AM - 12:00 AM',
-    },
-    restaurants: {
-      regular: 'Sat-Wed: 10:00 AM - 11:00 PM',
-      weekend: 'Thu-Fri: 10:00 AM - 12:00 AM',
-    },
-  },
-  parking: {
+  mapsLink: 'https://www.google.com/maps/place/Seef+Mall/@26.2325003,50.5364399,17z',  parking: {
     spaces: '5,000+',
     cost: 'Free',
     valet: 'Available',
@@ -276,10 +265,6 @@ const tips = [
 
 const faqs = [
   {
-    q: 'What are Seef Mall opening hours?',
-    a: 'Shops are open Sat-Wed 10 AM - 10 PM, Thu-Fri 10 AM - 12 AM. Restaurants stay open until 11 PM on weekdays and midnight on weekends.',
-  },
-  {
     q: 'Is parking free at Seef Mall?',
     a: 'Yes, Seef Mall offers free parking with over 5,000 spaces available. Valet parking is also available.',
   },
@@ -382,33 +367,6 @@ export default function SeefMallPage() {
               </div>
             </div>
             
-            <div className="bg-white/5 rounded-2xl p-6">
-              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5 text-blue-400" />
-                Opening Hours
-              </h3>
-              <div className="space-y-4 text-gray-300">
-                <div>
-                  <p className="font-semibold text-white">Shops:</p>
-                  <p>Sat-Wed: 10:00 AM - 10:00 PM</p>
-                  <p>Thu-Fri: 10:00 AM - 12:00 AM</p>
-                </div>
-                <div>
-                  <p className="font-semibold text-white">Restaurants:</p>
-                  <p>Sat-Wed: 10:00 AM - 11:00 PM</p>
-                  <p>Thu-Fri: 10:00 AM - 12:00 AM</p>
-                </div>
-                <p className="text-sm text-gray-500">* Hours may vary during Ramadan</p>
-              </div>
-              
-              <h4 className="font-bold mt-6 mb-2 flex items-center gap-2">
-                <Car className="w-4 h-4 text-blue-400" />
-                Parking
-              </h4>
-              <p className="text-gray-300">
-                {mallInfo.parking.spaces} spaces • {mallInfo.parking.cost} • Valet available
-              </p>
-            </div>
           </div>
         </div>
       </section>
@@ -595,21 +553,7 @@ export default function SeefMallPage() {
               addressLocality: 'Manama',
               addressCountry: 'BH',
             },
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'],
-                opens: '10:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Thursday', 'Friday'],
-                opens: '10:00',
-                closes: '00:00',
-              },
-            ],
-          }),
+                      }),
         }}
       />
       

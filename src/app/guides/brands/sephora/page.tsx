@@ -42,7 +42,6 @@ const storeLocations = [
     mall: 'City Centre Bahrain',
     address: 'City Centre Bahrain, Seef District, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Makeup', 'Skincare', 'Fragrance', 'Haircare', 'Beauty Tools', 'Sephora Collection', 'Exclusive Brands'],
     features: ['Largest Sephora in Bahrain', 'Beauty services', 'Sephora Collection', 'Fragrance station'],
     mapsLink: 'https://www.google.com/maps/search/Sephora+City+Centre+Bahrain',
@@ -53,7 +52,6 @@ const storeLocations = [
     mall: 'The Avenues Bahrain',
     address: 'The Avenues, Bahrain Bay, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Makeup', 'Skincare', 'Fragrance', 'Haircare', 'Beauty Tools', 'Sephora Collection'],
     features: ['Modern store', 'Good selection', 'Beauty advisors'],
     mapsLink: 'https://www.google.com/maps/search/Sephora+Avenues+Bahrain',
@@ -64,7 +62,6 @@ const storeLocations = [
     mall: 'Seef Mall',
     address: 'Seef Mall, Road 2813, Seef District, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Makeup', 'Skincare', 'Fragrance', 'Haircare', 'Beauty Tools', 'Sephora Collection'],
     features: ['Convenient location', 'Beauty advisors', 'Good selection'],
     mapsLink: 'https://www.google.com/maps/search/Sephora+Seef+Mall+Bahrain',
@@ -75,7 +72,6 @@ const storeLocations = [
     mall: 'Marassi Galleria',
     address: 'Marassi Galleria, Diyar Al Muharraq, Bahrain',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Makeup', 'Skincare', 'Fragrance', 'Haircare', 'Beauty Tools', 'Sephora Collection'],
     features: ['Beachfront mall', 'Premium location', 'Near Marassi Aquarium'],
     mapsLink: 'https://www.google.com/maps/search/Sephora+Marassi+Galleria+Bahrain',
@@ -226,10 +222,6 @@ export default function SephoraBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <Info className="w-4 h-4 text-gray-500" />
                         {store.floor}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 

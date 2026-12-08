@@ -21,11 +21,11 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Dior Bahrain - Store Locations & Shopping Guide 2026',
-  description: 'Find Dior boutiques in Bahrain at Marassi Galleria and Moda Mall. Complete guide to Dior stores with fashion, beauty, store hours, directions & shopping tips.',
+  description: 'Find Dior boutiques in Bahrain at Marassi Galleria and Moda Mall. Complete guide to Dior stores with fashion, beauty, directions and shopping tips.',
   keywords: 'Dior Bahrain, Dior store Bahrain, where to buy Dior Bahrain, Dior Moda Mall, Dior Marassi Galleria, Dior beauty Bahrain, Dior bags Bahrain',
   openGraph: {
     title: 'Dior Bahrain - Store Locations & Shopping Guide 2026',
-    description: 'Find Dior boutiques in Bahrain at Marassi Galleria and Moda Mall. Complete guide with store hours, directions & shopping tips.',
+    description: 'Find Dior boutiques in Bahrain at Marassi Galleria and Moda Mall. Complete guide with directions and shopping tips.',
     type: 'article',
     locale: 'en_US',
     url: 'https://www.bahrainnights.com/guides/brands/dior',
@@ -42,7 +42,6 @@ const storeLocations = [
     mall: 'Marassi Galleria',
     address: 'Shop 2149, Marassi Galleria, Road 6403, Diyar Al Muharraq, Bahrain',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Ready-to-Wear', 'Handbags', 'Accessories', 'Shoes', 'Fine Jewelry', 'Watches', 'Fragrances', 'Beauty'],
     features: ['Main boutique', 'Full collection', 'Beachfront luxury mall', 'Near Address Hotel'],
     mapsLink: 'https://www.google.com/maps/search/DIOR+Marassi+Galleria+Bahrain',
@@ -55,7 +54,6 @@ const storeLocations = [
     mall: 'Moda Mall',
     address: 'Moda Mall, World Trade Centre, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Ready-to-Wear', 'Handbags', 'Accessories', 'Shoes', 'Fine Jewelry', 'Watches', 'Fragrances', 'Beauty'],
     features: ['Full boutique', 'World Trade Centre location', 'Premium mall', 'Complete collection'],
     mapsLink: 'https://www.google.com/maps/search/Dior+Moda+Mall+Bahrain',
@@ -223,10 +221,6 @@ export default function DiorBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <Info className="w-4 h-4 text-gray-500" />
                         {store.floor}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 

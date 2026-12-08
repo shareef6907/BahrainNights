@@ -40,7 +40,6 @@ const storeLocations = [
   {
     name: 'Shake Shack - City Centre Bahrain',
     address: 'City Centre Bahrain, Food Court Area, Seef',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     features: ['Dine-in', 'Takeaway', 'Full menu'],
     mapsLink: 'https://www.google.com/maps/search/Shake+Shack+City+Centre+Bahrain',
     isPrimary: true,
@@ -48,7 +47,6 @@ const storeLocations = [
   {
     name: 'Shake Shack - The Avenues Bahrain',
     address: 'The Avenues Bahrain, Bahrain Bay',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     features: ['Dine-in', 'Takeaway', 'Full menu'],
     mapsLink: 'https://www.google.com/maps/search/Shake+Shack+Avenues+Bahrain',
     isPrimary: false,
@@ -56,7 +54,6 @@ const storeLocations = [
   {
     name: 'Shake Shack - Marassi Galleria',
     address: 'Marassi Galleria, Diyar Al Muharraq',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     features: ['Dine-in', 'Takeaway', 'Full menu', 'Beachfront mall'],
     mapsLink: 'https://www.google.com/maps/search/Shake+Shack+Marassi+Galleria+Bahrain',
     isPrimary: false,
@@ -199,10 +196,6 @@ export default function ShakeShackBahrainPage() {
                   <p className="flex items-center gap-2 text-gray-300">
                     <MapPin className="w-4 h-4 text-gray-500" />
                     {store.address}
-                  </p>
-                  <p className="flex items-center gap-2 text-gray-300">
-                    <Clock className="w-4 h-4 text-gray-500" />
-                    {store.hours}
                   </p>
                 </div>
 

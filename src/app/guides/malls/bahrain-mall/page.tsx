@@ -43,12 +43,7 @@ const mallInfo = {
   name: 'Bahrain Mall',
   tagline: 'Family Shopping & Entertainment',
   address: 'Sanabis, Manama, Kingdom of Bahrain',
-  mapsLink: 'https://www.google.com/maps/place/Bahrain+Mall/@26.2298,50.5352,17z',
-  hours: {
-    regular: 'Sat-Wed: 9:00 AM - 10:00 PM',
-    weekend: 'Thu-Fri: 9:00 AM - 12:00 AM',
-  },
-  parking: {
+  mapsLink: 'https://www.google.com/maps/place/Bahrain+Mall/@26.2298,50.5352,17z',  parking: {
     spaces: '2,000+',
     cost: 'Free',
   },
@@ -202,25 +197,6 @@ export default function BahrainMallPage() {
               </div>
             </div>
             
-            <div className="bg-white/5 rounded-2xl p-6">
-              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5 text-green-400" />
-                Opening Hours
-              </h3>
-              <div className="space-y-4 text-gray-300">
-                <p><strong>Sat-Wed:</strong> 9:00 AM - 10:00 PM</p>
-                <p><strong>Thu-Fri:</strong> 9:00 AM - 12:00 AM</p>
-                <p className="text-sm text-gray-500">* LuLu Hypermarket may have extended hours</p>
-              </div>
-              
-              <h4 className="font-bold mt-6 mb-2 flex items-center gap-2">
-                <Car className="w-4 h-4 text-green-400" />
-                Parking
-              </h4>
-              <p className="text-gray-300">
-                {mallInfo.parking.spaces} spaces • {mallInfo.parking.cost}
-              </p>
-            </div>
           </div>
         </div>
       </section>
@@ -374,21 +350,7 @@ export default function BahrainMallPage() {
               addressLocality: 'Manama',
               addressCountry: 'BH',
             },
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'],
-                opens: '09:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Thursday', 'Friday'],
-                opens: '09:00',
-                closes: '00:00',
-              },
-            ],
-          }),
+                      }),
         }}
       />
       

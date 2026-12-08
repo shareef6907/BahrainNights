@@ -48,14 +48,7 @@ const mallInfo = {
   name: 'City Centre Bahrain',
   tagline: 'Bahrain\'s Largest Shopping & Entertainment Destination',
   address: 'Sheikh Khalifa Bin Salman Highway, Seef District, Manama, Kingdom of Bahrain',
-  mapsLink: 'https://www.google.com/maps/place/City+Centre+Bahrain/@26.2168,50.5481,17z',
-  hours: {
-    shops: {
-      regular: 'Sat-Wed: 10:00 AM - 10:00 PM',
-      weekend: 'Thu-Fri: 10:00 AM - 12:00 AM',
-    },
-  },
-  parking: {
+  mapsLink: 'https://www.google.com/maps/place/City+Centre+Bahrain/@26.2168,50.5481,17z',  parking: {
     spaces: '7,000+',
     cost: 'Free',
     valet: 'Available',
@@ -295,10 +288,6 @@ const tips = [
 
 const faqs = [
   {
-    q: 'What are City Centre Bahrain opening hours?',
-    a: 'Shops are open Sat-Wed 10 AM - 10 PM, Thu-Fri 10 AM - 12 AM. VOX Cinema and restaurants may have extended hours.',
-  },
-  {
     q: 'Is parking free at City Centre Bahrain?',
     a: 'Yes, parking is free with over 5,000 spaces across multiple car parks. Valet parking is also available.',
   },
@@ -401,28 +390,6 @@ export default function CityCentrePage() {
               </div>
             </div>
             
-            <div className="bg-white/5 rounded-2xl p-6">
-              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5 text-purple-400" />
-                Opening Hours
-              </h3>
-              <div className="space-y-4 text-gray-300">
-                <div>
-                  <p className="font-semibold text-white">Shops:</p>
-                  <p>Sat-Wed: 10:00 AM - 10:00 PM</p>
-                  <p>Thu-Fri: 10:00 AM - 12:00 AM</p>
-                </div>
-                <p className="text-sm text-gray-500">* Cinema & restaurants may have extended hours</p>
-              </div>
-              
-              <h4 className="font-bold mt-6 mb-2 flex items-center gap-2">
-                <Car className="w-4 h-4 text-purple-400" />
-                Parking
-              </h4>
-              <p className="text-gray-300">
-                {mallInfo.parking.spaces} spaces • {mallInfo.parking.cost} • Valet available
-              </p>
-            </div>
           </div>
         </div>
       </section>
@@ -608,21 +575,7 @@ export default function CityCentrePage() {
               addressLocality: 'Manama',
               addressCountry: 'BH',
             },
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'],
-                opens: '10:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Thursday', 'Friday'],
-                opens: '10:00',
-                closes: '00:00',
-              },
-            ],
-          }),
+                      }),
         }}
       />
       
