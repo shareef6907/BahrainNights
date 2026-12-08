@@ -51,21 +51,41 @@ function fakeSupabase(rows: Array<Record<string, any>>) {
   return {
     writes,
     client: {
-      from: () => ({
-        select: () => ({
-          eq: () => ({
-            neq: () => ({
-              limit: async () => ({ data: rows, error: null }),
-            }),
-          }),
-        }),
-        update: (patch: Record<string, any>) => ({
-          eq: async (_col: string, id: string) => {
-            writes.push({ id, patch });
-            return { error: null };
+      from: () => {
+        // PostgREST: `.neq('id', null)` becomes `id=neq.null`, which
+        // matches NOTHING. The fake models that, so the bug is
+        // reproducible here rather than only on the real database.
+        // `excluded` is undefined until neq() is actually called.
+        // PostgREST: `.neq('id', null)` becomes `id=neq.null`, which
+        // matches NOTHING. The fake models that, so the bug is
+        // reproducible here rather than only on the real database.
+        let excluded: string | null | undefined;
+        const builder: any = {
+          eq: () => builder,
+          neq: (_col: string, value: string | null) => {
+            excluded = value;
+            return builder;
           },
-        }),
-      }),
+          limit: async () => ({
+            data:
+              excluded === undefined
+                ? rows
+                : excluded === null
+                ? []
+                : rows.filter((r) => r.id !== excluded),
+            error: null,
+          }),
+        };
+        return {
+          select: () => builder,
+          update: (patch: Record<string, any>) => ({
+            eq: async (_col: string, id: string) => {
+              writes.push({ id, patch });
+              return { error: null };
+            },
+          }),
+        };
+      },
     } as any,
   };
 }
@@ -137,7 +157,7 @@ test('nothing happens when no other row holds the URL', async () => {
   assert.equal(writes.length, 0);
 });
 
-test('nothing happens when there is no URL or no row of ours', async () => {
+test('nothing happens when there is no URL', async () => {
   const { client, writes } = fakeSupabase([
     {
       id: 'other',
@@ -147,11 +167,65 @@ test('nothing happens when there is no URL or no row of ours', async () => {
     },
   ]);
   assert.equal((await releaseStaleSourceUrl(client, null, 'our-row', TODAY)).releasedId, null);
-  assert.equal(
-    (await releaseStaleSourceUrl(client, 'https://example.com/x', null, TODAY)).releasedId,
-    null
-  );
   assert.equal(writes.length, 0);
+});
+
+test('no row of ours is the INSERT path, not a do-nothing', async () => {
+  /*
+   * A null ourEventId means there is no row of ours yet - which is the
+   * INSERT path, and the path where the URL collides with a finished
+   * holder. It must NOT short-circuit.
+   *
+   * The holder below is FINISHED, so it gives the URL up.
+   */
+  const { client, writes } = fakeSupabase([
+    {
+      id: 'finished-holder',
+      source_event_id: '1',
+      start_date: '2026-01-01',
+      end_date: '2026-01-01',
+    },
+  ]);
+  const result = await releaseStaleSourceUrl(client, 'https://example.com/x', null, TODAY);
+  assert.equal(result.releasedId, 'finished-holder');
+  assert.equal(writes.length, 1);
+});
+
+test('the INSERT path finds the holder, because there is no row of ours yet', async () => {
+  /*
+   * THE CASE THAT BROKE.
+   *
+   * On the insert path there is no row of ours, so ourEventId is null.
+   * The exclusion used to be `.neq('id', ourEventId)`, and in PostgREST
+   * `.neq('id', null)` becomes `id=neq.null` - which matches NOTHING.
+   * So the release found no holder, did nothing, and every insert on a
+   * recycled URL failed on the unique constraint.
+   *
+   * The fake client below models that: a neq against null matches
+   * nothing, exactly as PostgREST does.
+   */
+  const { client, writes } = fakeSupabase([
+    {
+      id: 'stale-row',
+      source_event_id: '109582',
+      start_date: '2026-06-06',
+      end_date: '2026-11-19',
+      status: 'published',
+      is_hidden: false,
+      is_active: true,
+    },
+  ]);
+
+  // no row of ours: the INSERT path
+  const result = await releaseStaleSourceUrl(
+    client,
+    'https://jeddah.platinumlist.net/sar/event-tickets/safana-show-in-jeddah',
+    null,
+    TODAY
+  );
+
+  assert.equal(result.releasedId, 'stale-row', 'the holder IS found');
+  assert.equal(writes.length, 1, 'and the URL IS cleared');
 });
 
 test('a row that ends TODAY has not finished and keeps its URL', async () => {
