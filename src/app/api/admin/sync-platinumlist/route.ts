@@ -13,6 +13,7 @@ import {
 import { classifyEvent } from '@/lib/events/category';
 import { parseSourceTime, sanitiseVenue } from '@/lib/events/field-sanitiser';
 import { processEventImage } from '../../../../../scrapers/events/utils/image-processor';
+import { releaseStaleSourceUrl } from '@/lib/events/release-stale-source-url';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes for sync
@@ -665,6 +666,36 @@ export async function POST(request: NextRequest) {
           .not('source_name', 'is', null)
           .limit(1)
           .maybeSingle();
+
+        /*
+         * RELEASE THE URL, IF THE SOURCE GAVE IT TO SOMEBODY ELSE.
+         *
+         * Platinumlist points an old listing's URL at the NEW event when it
+         * renames one, so a URL can already belong to a DIFFERENT
+         * source_event_id than the one we are writing. The write then fails
+         * on a unique constraint and the event never reaches the site.
+         *
+         * THE URL BELONGS TO THE EVENT THAT OWNS IT UPSTREAM.
+         *
+         *   - if the other row has FINISHED, its URL is cleared. It keeps
+         *     its page - it is hidden and inactive - but it no longer claims
+         *     a URL that belongs to somebody else.
+         *   - if the other row is still UPCOMING, it is left alone and the
+         *     conflict is reported. Two live events cannot share one URL,
+         *     and which of them the organiser means is not ours to guess.
+         *
+         * IT RUNS BEFORE BOTH THE UPDATE AND THE INSERT.
+         *
+         * The conflict is with a row that has a DIFFERENT source_event_id,
+         * so the row we are writing may not exist yet at all - and then the
+         * insert is the path that collides.
+         */
+        await releaseStaleSourceUrl(
+          supabase,
+          dbEvent.source_url,
+          existing?.id ?? null,
+          new Date().toISOString().slice(0, 10)
+        );
 
         if (existing) {
           // KEEP THE ORIGINAL SLUG. A slug is part of the row's identity in
