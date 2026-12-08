@@ -77,6 +77,14 @@ jobs:
           # not there. So the uploader reads the bucket AND the region
           # out of this url, and the two can no longer disagree.
           NEXT_PUBLIC_CDN_URL: ${{ secrets.NEXT_PUBLIC_CDN_URL }}
+          # THE BUCKET THE SITE READS ITS IMAGES FROM.
+          #
+          # The uploader prefers this over the AWS_REGION setting, and
+          # it has to: AWS_REGION points at ap-northeast-2, while the
+          # bucket the site serves from is bahrainnights-production-us
+          # in us-east-1. Without this the uploader falls back to
+          # AWS_REGION and every PUT times out.
+          NEXT_PUBLIC_S3_URL: ${{ secrets.NEXT_PUBLIC_S3_URL }}
         run: |
           echo "🌙 Starting BahrainNights Platinumlist Sync"
           echo "🇧🇭 Bahrain Events & Attractions"

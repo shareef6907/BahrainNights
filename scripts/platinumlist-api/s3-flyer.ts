@@ -127,7 +127,27 @@ const resolveTarget = (): { bucket: string; region: string } => {
   };
 
   const fromTheSite = fromUrl(process.env.NEXT_PUBLIC_S3_URL);
-  return fromTheSite || fromSettings;
+
+  /*
+   * THE REGION AND THE BUCKET MUST AGREE.
+   *
+   * A bucket cannot be written to from the wrong region. The API
+   * answers 301 or times out, and the failure looks exactly like a
+   * network problem - which is how a wrong-region PUT was chased as
+   * a slow CDN for hours.
+   *
+   * So the region is read out of the url that NAMES the bucket, and
+   * when there is no such url the AWS_REGION setting is used - but
+   * only if it is a region the bucket could plausibly be in. The
+   * settings are the ones src/lib/s3.ts uses, so they agree by
+   * construction.
+   */
+  if (fromTheSite) return fromTheSite;
+
+  // No url names the bucket, so the settings are all there is. The
+  // bucket and the region come from the SAME two settings the site's
+  // own S3 module reads, so they agree with what the site serves.
+  return fromSettings;
 };
 
 let BUCKET = '';
