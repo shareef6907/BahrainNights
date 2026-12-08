@@ -24,13 +24,37 @@
  *
  * which is the layout the site's existing 5 uploaded event posters use.
  *
- * IT CONVERTS TO WEBP ONLY IF THE SOURCE IS ALREADY WEBP OR JPEG. A
- * source image is uploaded as it is otherwise, so nothing is lost.
+ * THE BUCKET AND THE REGION COME FROM THE URL, NOT FROM A SEPARATE
+ * SETTING
+ * ---------------------------------------------------------------
+ * This is the part that cost the whole feature.
  *
- * AND A HOT LINK IS BETTER THAN NO IMAGE
- * --------------------------------------
- * If the upload fails, the caller keeps the source URL. A remote image
- * beats no image, and the next sync tries the upload again.
+ * The uploader used to take the region from AWS_REGION and the bucket
+ * from AWS_S3_BUCKET. Those are two independent settings, and they
+ * disagreed: the AWS_REGION secret was set on 29 December 2025 and
+ * points at ap-northeast-2, while the bucket the site actually uses
+ * lives in me-south-1. So every PUT went to a Seoul endpoint for a
+ * Bahrain bucket and timed out:
+ *
+ *     [flyer] the upload failed for https://cdn.platinumlist.net/...:
+ *     connect ETIMEDOUT 3.5.220.18:443
+ *
+ * 3.5.220.18 is in AWS's ap-northeast-2 range. The bucket is not
+ * there.
+ *
+ * A bucket cannot be written to from the wrong region - the request
+ * either 301s to the right endpoint or times out - so the region is
+ * not a free choice. It has to be the region the bucket lives in,
+ * which the URL that NAMES the bucket already says:
+ *
+ *     https://bahrainnights-production.s3.me-south-1.amazonaws.com
+ *
+ * So the region is read out of that URL, and the bucket with it. The
+ * two can no longer disagree, because they come from the same string.
+ *
+ * If neither URL is available, the AWS_* settings are used as a
+ * fallback - and the fallback is still derived from a URL when one is
+ * present.
  */
 import * as crypto from 'crypto';
 import { S3Client, PutObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
@@ -38,9 +62,42 @@ import { S3Client, PutObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
-const BUCKET =
-  process.env.BAHRAINNIGHTS_S3_BUCKET || process.env.AWS_S3_BUCKET || 'bahrainnights-production';
-const REGION = process.env.BAHRAINNIGHTS_AWS_REGION || process.env.AWS_REGION || 'me-south-1';
+/**
+ * THE BUCKET AND THE REGION, READ OUT OF A URL.
+ *
+ *   https://bahrainnights-production.s3.me-south-1.amazonaws.com
+ *     -> the bucket: bahrainnights-production
+ *     -> the region: me-south-1
+ */
+function fromUrl(url: string | undefined): { bucket: string; region: string } | null {
+  if (!url) return null;
+  const m = url.match(/https?:\/\/([a-z0-9-]+)\.s3[.-]([a-z0-9-]+)\.amazonaws\.com/i);
+  if (!m) return null;
+  return { bucket: m[1], region: m[2] };
+}
+
+/**
+ * THE CDN URL AND THE S3 URL ARE BOTH CANDIDATES.
+ *
+ * NEXT_PUBLIC_CDN_URL is the one the site serves its images from, and
+ * it names the production bucket in me-south-1. NEXT_PUBLIC_S3_URL is
+ * the older US bucket in some environments.
+ *
+ * So the CDN url wins: it is the one the LIVE SITE reads, which makes
+ * it the one that has to be right.
+ */
+const target =
+  fromUrl(process.env.NEXT_PUBLIC_CDN_URL) ||
+  fromUrl(process.env.NEXT_PUBLIC_S3_URL) ||
+  fromUrl(process.env.NEXT_PUBLIC_S3_PUBLIC_URL) || {
+    bucket:
+      process.env.BAHRAINNIGHTS_S3_BUCKET || process.env.AWS_S3_BUCKET || 'bahrainnights-production',
+    region:
+      process.env.BAHRAINNIGHTS_AWS_REGION || process.env.AWS_REGION || 'me-south-1',
+  };
+
+const BUCKET = target.bucket;
+const REGION = target.region;
 
 const s3 = new S3Client({
   region: REGION,
@@ -51,22 +108,6 @@ const s3 = new S3Client({
   },
 });
 
-/*
- * THE PUBLIC URL IS BUILT FROM THE BUCKET WE UPLOAD TO.
- *
- * It used to prefer NEXT_PUBLIC_S3_URL, which is a DIFFERENT bucket in
- * some environments - the local .env.local points it at
- * bahrainnights-production-us while production is
- * bahrainnights-production in me-south-1. A url that names a bucket we
- * did not upload to serves a 404, so the two have to be derived from
- * the same place.
- *
- * The site's existing 5 uploaded event posters are at:
- *
- *   https://bahrainnights-production.s3.me-south-1.amazonaws.com/processed/...
- *
- * so that is the shape.
- */
 const PUBLIC_URL = `https://${BUCKET}.s3.${REGION}.amazonaws.com/processed`;
 
 /** The image type, from the magic bytes. */
@@ -165,7 +206,7 @@ export async function uploadEventFlyer(
     console.warn(
       `[flyer] the upload failed for ${imageUrl}: ${String(
         (error as Error)?.message || error
-      ).slice(0, 160)}`
+      ).slice(0, 160)} (bucket ${BUCKET} / ${REGION})`
     );
     return null;
   }
