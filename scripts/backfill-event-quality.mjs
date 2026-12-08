@@ -99,10 +99,40 @@ async function main() {
     'rejection_reason',
   ].join(',');
 
-  let query = supabase.from('events').select(select).limit(5000);
-  if (ONLY_SOURCE) query = query.eq('source_name', ONLY_SOURCE);
-  const { data: rows, error } = await query;
-  if (error) { console.error('ERROR', error.message); process.exit(2); }
+  /*
+   * EVERY ROW, IN PAGES.
+   *
+   * `limit(5000)` alone is not enough. PostgREST caps the response at
+   * its own maximum range size, and on this project that is 1000 rows -
+   * a larger range is silently clamped:
+   *
+   *     the raw REST call with Range 0-9999: 1000
+   *     the content-range:                   0-999/1537
+   *
+   * So the backfill was seeing only the first 1000 of 1537 rows and
+   * reporting "rows : 1000" as though that were all of them. The rows
+   * it never looked at were never corrected.
+   *
+   * So it walks the table in pages of 1000 until a page comes back
+   * short.
+   */
+  let rows = [];
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    let pageQuery = supabase
+      .from('events')
+      .select(select)
+      .order('id', { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (ONLY_SOURCE) pageQuery = pageQuery.eq('source_name', ONLY_SOURCE);
+    const { data: pageRows, error } = await pageQuery;
+    if (error) {
+      console.error('ERROR', error.message);
+      process.exit(2);
+    }
+    rows = rows.concat(pageRows || []);
+    if (!pageRows || pageRows.length < PAGE) break;
+  }
 
   console.log(`=========================================================`);
   console.log(` EVENT BACKFILL  —  ${APPLY ? 'APPLYING' : 'DRY RUN'}`);
