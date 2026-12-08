@@ -48,6 +48,19 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
           AWS_REGION: ${{ secrets.AWS_REGION }}
+          # THE CDN URL NAMES THE BUCKET AND ITS REGION.
+          #
+          # AWS_REGION was set on 29 December 2025 and points at
+          # ap-northeast-2, while the bucket the site serves its images
+          # from lives in me-south-1. A PUT to the wrong region's endpoint
+          # for a bucket that is not there times out:
+          #
+          #   connect ETIMEDOUT 3.5.220.18:443
+          #
+          # 3.5.220.18 is in AWS's ap-northeast-2 range. The bucket is
+          # not there. So the uploader reads the bucket AND the region
+          # out of this url, and the two can no longer disagree.
+          NEXT_PUBLIC_CDN_URL: ${{ secrets.NEXT_PUBLIC_CDN_URL }}
         run: |
           echo "🌙 Starting BahrainNights Platinumlist Sync"
           echo "🇧🇭 Bahrain Events & Attractions"
