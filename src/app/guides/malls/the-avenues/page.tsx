@@ -55,12 +55,7 @@ const mallInfo = {
   name: 'The Avenues Bahrain',
   tagline: 'The Place to Be',
   address: 'Bahrain Bay, King Faisal Road, Manama, Kingdom of Bahrain',
-  mapsLink: 'https://www.google.com/maps/place/The+Avenues+Bahrain/@26.2344,50.5893,17z',
-  hours: {
-    regular: 'Sat-Wed: 10:00 AM - 10:00 PM',
-    weekend: 'Thu-Fri: 10:00 AM - 12:00 AM',
-  },
-  parking: {
+  mapsLink: 'https://www.google.com/maps/place/The+Avenues+Bahrain/@26.2344,50.5893,17z',  parking: {
     spaces: '1,400+',
     cost: 'Free',
     valet: 'Available',
@@ -191,10 +186,6 @@ const faqs = [
     a: 'The Avenues is located on Bahrain Bay, King Faisal Road in Manama. It\'s connected to the Hilton Garden Inn.',
   },
   {
-    q: 'What are The Avenues opening hours?',
-    a: 'Saturday-Wednesday: 10 AM - 10 PM. Thursday-Friday: 10 AM - 12 Midnight. Restaurants may operate longer hours.',
-  },
-  {
     q: 'Does The Avenues have a cinema?',
     a: 'Yes, VOX Cinemas operates 10 screens at The Avenues Bahrain.',
   },
@@ -289,25 +280,6 @@ export default function TheAvenuesPage() {
               </div>
             </div>
             
-            <div className="bg-white/5 rounded-2xl p-6">
-              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5 text-blue-400" />
-                Opening Hours
-              </h3>
-              <div className="space-y-4 text-gray-300">
-                <p><strong>Sat-Wed:</strong> 10:00 AM - 10:00 PM</p>
-                <p><strong>Thu-Fri:</strong> 10:00 AM - 12:00 AM (Midnight)</p>
-                <p className="text-sm text-gray-500">* Restaurants may operate longer hours</p>
-              </div>
-              
-              <h4 className="font-bold mt-6 mb-2 flex items-center gap-2">
-                <Car className="w-4 h-4 text-blue-400" />
-                Parking
-              </h4>
-              <p className="text-gray-300">
-                {mallInfo.parking.spaces} spaces • {mallInfo.parking.cost} • Valet available
-              </p>
-            </div>
           </div>
         </div>
       </section>
@@ -532,21 +504,7 @@ export default function TheAvenuesPage() {
               addressLocality: 'Manama',
               addressCountry: 'BH',
             },
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'],
-                opens: '10:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Thursday', 'Friday'],
-                opens: '10:00',
-                closes: '00:00',
-              },
-            ],
-          }),
+                      }),
         }}
       />
       

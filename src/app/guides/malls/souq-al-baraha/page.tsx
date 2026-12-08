@@ -16,7 +16,7 @@ const brandLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Souq Al Baraha Bahrain - Waterfront Shopping & Dining Guide 2026',
-  description: 'Complete guide to Souq Al Baraha in Diyar Al Muharraq. Traditional waterfront souq with restaurants, cafes, boutiques & stunning views. Opening hours, directions & tips.',
+  description: 'Complete guide to Souq Al Baraha in Diyar Al Muharraq. Traditional waterfront souq with restaurants, cafes, boutiques & stunning views. Directions and tips.',
   keywords: 'Souq Al Baraha, Diyar Al Muharraq shopping, waterfront souq Bahrain, traditional market Bahrain, Souq Al Baraha restaurants, Bahrain souq',
   openGraph: {
     title: 'Souq Al Baraha Bahrain - Waterfront Shopping & Dining Guide 2026',
@@ -36,12 +36,7 @@ const souqInfo = {
   tagline: 'Traditional Waterfront Souq in Diyar Al Muharraq',
   address: 'Diyar Al Muharraq, Muharraq Governorate, Kingdom of Bahrain',
   website: 'https://www.diyar.bh',
-  mapsLink: 'https://www.google.com/maps/dir/?api=1&destination=Souq+Al+Baraha+Diyar+Al+Muharraq+Bahrain',
-  hours: {
-    regular: 'Daily: 10:00 AM - 10:00 PM',
-    weekend: 'Thu-Fri: 10:00 AM - 12:00 AM',
-  },
-  parking: {
+  mapsLink: 'https://www.google.com/maps/dir/?api=1&destination=Souq+Al+Baraha+Diyar+Al+Muharraq+Bahrain',  parking: {
     spaces: '500+',
     cost: 'Free',
     street: 'Street parking available',
@@ -175,11 +170,7 @@ const faqs = [
     q: 'Is parking free at Souq Al Baraha?',
     a: 'Yes, parking is free at Souq Al Baraha with ample spaces available for visitors.',
   },
-  {
-    q: 'What are the opening hours of Souq Al Baraha?',
-    a: 'Souq Al Baraha is generally open daily from 10 AM to 10 PM, with restaurants staying open until midnight on weekends. Individual shop hours may vary.',
-  },
-];
+  ];
 
 export default function SouqAlBarahaPage() {
   const lastUpdated = new Date().toISOString().split('T')[0];
@@ -263,27 +254,6 @@ export default function SouqAlBarahaPage() {
               </div>
             </div>
             
-            <div className="bg-white/5 rounded-2xl p-6">
-              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5 text-orange-400" />
-                Opening Hours
-              </h3>
-              <div className="space-y-2 text-gray-300">
-                <p><strong>Sat-Wed:</strong> 10:00 AM - 10:00 PM</p>
-                <p><strong>Thu-Fri:</strong> 10:00 AM - 12:00 AM</p>
-                <p className="text-sm text-gray-500 pt-2">
-                  * Restaurant hours may vary. Many stay open late.
-                </p>
-              </div>
-              
-              <h4 className="font-bold mt-6 mb-2 flex items-center gap-2">
-                <Car className="w-4 h-4 text-orange-400" />
-                Parking
-              </h4>
-              <p className="text-gray-300">
-                {souqInfo.parking.spaces} spaces • {souqInfo.parking.cost}
-              </p>
-            </div>
           </div>
         </div>
       </section>
@@ -461,21 +431,7 @@ export default function SouqAlBarahaPage() {
               addressCountry: 'BH',
             },
             url: souqInfo.website,
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'],
-                opens: '10:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Thursday', 'Friday'],
-                opens: '10:00',
-                closes: '00:00',
-              },
-            ],
-            amenityFeature: [
+                        amenityFeature: [
               { '@type': 'LocationFeatureSpecification', name: 'Free Parking', value: true },
               { '@type': 'LocationFeatureSpecification', name: 'Waterfront', value: true },
               { '@type': 'LocationFeatureSpecification', name: 'Outdoor Dining', value: true },

@@ -21,7 +21,7 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Cheesecake Factory Bahrain - Location & Menu Guide 2026',
-  description: 'Find The Cheesecake Factory in Bahrain at The Avenues Mall. Complete guide with menu highlights, famous cheesecakes, hours, reservations & tips.',
+  description: 'Find The Cheesecake Factory in Bahrain at The Avenues Mall. Complete guide with menu highlights, famous cheesecakes, reservations and tips.',
   keywords: 'Cheesecake Factory Bahrain, Cheesecake Factory The Avenues Bahrain, Cheesecake Factory menu Bahrain, American restaurant Bahrain',
   openGraph: {
     title: 'Cheesecake Factory Bahrain - Location & Menu Guide 2026',
@@ -40,7 +40,6 @@ const storeLocations = [
   {
     name: 'The Cheesecake Factory - The Avenues Bahrain',
     address: 'The Avenues, Bahrain Bay, Manama',
-    hours: 'Sun-Wed: 11:00 AM - 11:00 PM, Thu-Sat: 11:00 AM - 12:00 AM',
     mapsLink: 'https://www.google.com/maps/search/Cheesecake+Factory+Avenues+Bahrain',
     features: ['Full menu', 'Famous cheesecakes', 'American portions', 'Family-friendly', 'Reservations accepted'],
     isPrimary: true,
@@ -178,10 +177,6 @@ export default function CheesecakeFactoryBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <MapPin className="w-4 h-4 text-gray-500" />
                         {store.address}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 
@@ -352,7 +347,6 @@ export default function CheesecakeFactoryBahrainPage() {
               addressLocality: 'Seef',
               addressCountry: 'BH',
             },
-            openingHours: 'Su-We 11:00-23:00, Th-Sa 11:00-24:00',
           }),
         }}
       />

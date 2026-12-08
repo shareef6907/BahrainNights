@@ -21,11 +21,11 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Gucci Bahrain - Store Locations & Shopping Guide 2026',
-  description: 'Find Gucci stores in Bahrain at Marassi Galleria and Moda Mall. Complete guide to Gucci boutiques with store hours, directions & luxury shopping tips.',
+  description: 'Find Gucci stores in Bahrain at Marassi Galleria and Moda Mall. Complete guide to Gucci boutiques with directions & luxury shopping tips.',
   keywords: 'Gucci Bahrain, Gucci store Bahrain, where to buy Gucci Bahrain, Gucci Marassi Galleria, Gucci Moda Mall, Gucci bags Bahrain',
   openGraph: {
     title: 'Gucci Bahrain - Store Locations & Shopping Guide 2026',
-    description: 'Find Gucci stores in Bahrain at Marassi Galleria and Moda Mall. Complete guide with store hours, directions & shopping tips.',
+    description: 'Find Gucci stores in Bahrain at Marassi Galleria and Moda Mall. Complete guide with directions & shopping tips.',
     type: 'article',
     locale: 'en_US',
     url: 'https://www.bahrainnights.com/guides/brands/gucci',
@@ -42,7 +42,6 @@ const storeLocations = [
     mall: 'Marassi Galleria',
     address: 'Marassi Galleria Mall, Marassi Al Bahrain, Diyar Al Muharraq',
     floor: 'First Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Leather Goods', 'Handbags', 'Ready-to-Wear', 'Shoes', 'Accessories', 'Jewelry', 'Watches', 'Fragrances', 'Eyewear'],
     features: ['Full boutique', 'In-store pick-up for online orders', 'Personal styling', 'Beachfront luxury mall', 'Near Address Hotel'],
     mapsLink: 'https://www.google.com/maps/search/Gucci+Marassi+Galleria+Bahrain',
@@ -55,7 +54,6 @@ const storeLocations = [
     mall: 'Moda Mall',
     address: 'Moda Mall, World Trade Centre, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Leather Goods', 'Handbags', 'Ready-to-Wear', 'Shoes', 'Accessories', 'Jewelry', 'Watches', 'Fragrances', 'Eyewear'],
     features: ['Full boutique', 'World Trade Centre location', 'Premium mall', 'Personal styling'],
     mapsLink: 'https://www.google.com/maps/search/Gucci+Moda+Mall+Bahrain',
@@ -107,10 +105,6 @@ const faqs = [
   {
     q: 'Is Gucci cheaper in Bahrain?',
     a: 'Bahrain has no VAT on luxury goods, which can make prices competitive. Prices are generally aligned with regional GCC pricing. Compare with gucci.com for specific items.',
-  },
-  {
-    q: 'What are Gucci Bahrain\'s opening hours?',
-    a: 'The Gucci store at Marassi Galleria is open Sunday to Wednesday from 10 AM to 10 PM, and Thursday to Saturday from 10 AM to 12 AM.',
   },
 ];
 
@@ -206,10 +200,6 @@ export default function GucciBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <Info className="w-4 h-4 text-gray-500" />
                         {store.floor}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 
@@ -380,7 +370,7 @@ export default function GucciBahrainPage() {
             '@context': 'https://schema.org',
             '@type': 'Article',
             headline: 'Gucci Bahrain - Store Location & Shopping Guide 2026',
-            description: 'Find Gucci in Bahrain at Marassi Galleria. Complete guide with store hours, directions & shopping tips.',
+            description: 'Find Gucci in Bahrain at Marassi Galleria. Complete guide with directions & shopping tips.',
             author: {
               '@type': 'Organization',
               name: 'Bahrain Nights',
@@ -420,21 +410,7 @@ export default function GucciBahrainPage() {
               ratingValue: '4.3',
               reviewCount: '29',
             },
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday'],
-                opens: '10:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Thursday', 'Friday', 'Saturday'],
-                opens: '10:00',
-                closes: '00:00',
-              },
-            ],
-            brand: {
+                        brand: {
               '@type': 'Brand',
               name: 'Gucci',
             },

@@ -21,7 +21,7 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Starbucks Bahrain - All Locations & Menu Guide 2026',
-  description: 'Find all Starbucks locations in Bahrain. Complete guide to Starbucks coffee shops at malls, standalone stores & drive-thrus. Menu, WiFi, hours & tips.',
+  description: 'Find all Starbucks locations in Bahrain. Complete guide to Starbucks coffee shops at malls, standalone stores & drive-thrus. Menu, WiFi and tips.',
   keywords: 'Starbucks Bahrain, Starbucks locations Bahrain, Starbucks menu Bahrain, Starbucks City Centre Bahrain, coffee shops Bahrain',
   openGraph: {
     title: 'Starbucks Bahrain - All Locations & Menu Guide 2026',
@@ -41,7 +41,6 @@ const mallLocations = [
     name: 'Starbucks City Centre Bahrain',
     type: 'Mall',
     address: 'City Centre Bahrain, Ground Floor, Seef',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     features: ['Seating', 'Free WiFi', 'Mobile Order'],
     mapsLink: 'https://www.google.com/maps/search/Starbucks+City+Centre+Bahrain',
   },
@@ -49,7 +48,6 @@ const mallLocations = [
     name: 'Starbucks Seef Mall',
     type: 'Mall',
     address: 'Seef Mall, Ground Floor, Seef',
-    hours: 'Sun-Thu: 10:00 AM - 10:00 PM, Fri-Sat: 10:00 AM - 11:00 PM',
     features: ['Seating', 'Free WiFi'],
     mapsLink: 'https://www.google.com/maps/search/Starbucks+Seef+Mall+Bahrain',
   },
@@ -57,7 +55,6 @@ const mallLocations = [
     name: 'Starbucks The Avenues',
     type: 'Mall',
     address: 'The Avenues Bahrain, Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     features: ['Seating', 'Free WiFi', 'Modern Design'],
     mapsLink: 'https://www.google.com/maps/search/Starbucks+Avenues+Bahrain',
   },
@@ -65,7 +62,6 @@ const mallLocations = [
     name: 'Starbucks Bahrain Mall',
     type: 'Mall',
     address: 'Bahrain Mall, Ground Floor',
-    hours: 'Sun-Thu: 10:00 AM - 10:00 PM, Fri-Sat: 10:00 AM - 11:00 PM',
     features: ['Seating', 'Free WiFi'],
     mapsLink: 'https://www.google.com/maps/search/Starbucks+Bahrain+Mall',
   },
@@ -73,7 +69,6 @@ const mallLocations = [
     name: 'Starbucks Reserve - Marassi Galleria',
     type: 'Mall',
     address: 'Marassi Galleria, Diyar Al Muharraq',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     features: ['Starbucks Reserve', 'Seating', 'Free WiFi', 'Beachfront mall'],
     mapsLink: 'https://www.google.com/maps/search/Starbucks+Marassi+Galleria+Bahrain',
   },
@@ -224,7 +219,6 @@ export default function StarbucksBahrainPage() {
               >
                 <h3 className="font-bold text-green-400 mb-2">{store.name}</h3>
                 <p className="text-sm text-gray-400 mb-2">{store.address}</p>
-                <p className="text-xs text-gray-500 mb-3">{store.hours}</p>
                 <div className="flex flex-wrap gap-2 mb-3">
                   {store.features.map((feature) => (
                     <span key={feature} className="px-2 py-1 bg-green-500/10 text-green-300 text-xs rounded">

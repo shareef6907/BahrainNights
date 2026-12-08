@@ -38,7 +38,6 @@ const souks = [
       { name: 'Fabric Alley', items: 'Textiles, tailoring' },
     ],
     whatToBuy: ['Gold jewelry', 'Pearls', 'Textiles & fabric', 'Spices', 'Perfumes (oud/attar)', 'Traditional clothing', 'Souvenirs'],
-    hours: 'Sat-Thu 9AM-12PM, 4PM-9PM',
     tips: 'Bargaining expected! Start at 50% of asking price. Morning is less crowded.',
     mustVisit: true,
   },
@@ -54,7 +53,6 @@ const souks = [
       { name: 'Pearl Dealers', items: 'Bahraini pearls' },
     ],
     whatToBuy: ['Gold necklaces & chains', 'Bracelets & bangles', 'Traditional designs', 'Bahraini pearls', 'Custom pieces'],
-    hours: 'Sat-Thu 9AM-12PM, 4PM-9PM',
     tips: 'Check daily gold price. Negotiate on making charges, not gold weight. Ask for certificates.',
     mustVisit: true,
   },
@@ -70,7 +68,6 @@ const souks = [
       { name: 'Craft Shops', items: 'Traditional items' },
     ],
     whatToBuy: ['Bahraini halwa', 'Traditional crafts', 'Local spices', 'Dates', 'Authentic souvenirs'],
-    hours: 'Sat-Thu 8AM-12PM, 4PM-8PM',
     tips: 'Try fresh halwa from traditional makers. Part of Pearling Path UNESCO area.',
     mustVisit: true,
   },
@@ -86,7 +83,6 @@ const souks = [
       { name: 'Traditional Wear', items: 'Abayas, thobes' },
     ],
     whatToBuy: ['Custom-made clothing', 'Fabrics', 'Traditional abayas', 'Men\'s thobes'],
-    hours: 'Sat-Thu 9AM-1PM, 4PM-9PM',
     tips: 'Great for custom tailoring. Bring designs for copying. Allow 3-7 days for orders.',
     mustVisit: false,
   },
@@ -102,7 +98,6 @@ const souks = [
       { name: 'Meat Section', items: 'Butchers' },
     ],
     whatToBuy: ['Fresh dates', 'Local produce', 'Fresh fish', 'Dried fruits', 'Local honey'],
-    hours: 'Daily 5AM-12PM (best early morning)',
     tips: 'Go early for best selection. Fish market is fascinating. Bring cash.',
     mustVisit: false,
   },
@@ -118,7 +113,6 @@ const souks = [
       { name: 'General', items: 'Everything else' },
     ],
     whatToBuy: ['Antiques', 'Plants', 'Secondhand items', 'Curiosities'],
-    hours: 'Friday mornings (6AM-12PM)',
     tips: 'Arrive early. Bring cash. Bargain hard. Great for treasure hunting.',
     mustVisit: false,
   },
@@ -275,7 +269,6 @@ export default function SouksPage() {
                   </div>
                   
                   <div className="lg:w-1/4 space-y-2 text-sm bg-black/20 rounded-xl p-4">
-                    <p><strong className="text-gray-400">Hours:</strong> {souq.hours}</p>
                     <p className="text-yellow-400 italic pt-2">💡 {souq.tips}</p>
                   </div>
                 </div>
@@ -395,10 +388,6 @@ export default function SouksPage() {
               {
                 q: 'Is bargaining expected in Bahrain souks?',
                 a: 'Yes! Bargaining is expected and part of the experience. Start at 40-50% of the asking price for non-gold items. For gold, negotiate making charges rather than gold weight.',
-              },
-              {
-                q: 'What are souq opening hours in Bahrain?',
-                a: 'Most souks open Saturday-Thursday 9AM-12PM and 4PM-9PM. They\'re closed or have limited hours on Fridays. The Central Market opens at 5AM.',
               },
               {
                 q: 'Is Bahrain gold cheaper than other countries?',

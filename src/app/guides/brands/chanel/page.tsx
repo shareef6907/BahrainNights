@@ -21,7 +21,7 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Chanel Bahrain - Store Locations & Shopping Guide 2026',
-  description: 'Find Chanel stores in Bahrain. Complete guide to Chanel locations at The Avenues and Marassi Galleria. Store hours, directions & tips for shopping Chanel in Bahrain.',
+  description: 'Find Chanel stores in Bahrain. Complete guide to Chanel locations at The Avenues and Marassi Galleria. Directions and tips for shopping Chanel in Bahrain.',
   keywords: 'Chanel Bahrain, Chanel store Bahrain, where to buy Chanel Bahrain, Chanel The Avenues, Chanel Marassi Galleria, Chanel perfume Bahrain, Chanel bags Bahrain',
   openGraph: {
     title: 'Chanel Bahrain - Store Locations & Shopping Guide 2026',
@@ -42,7 +42,6 @@ const storeLocations = [
     mall: 'Marassi Galleria',
     address: 'Marassi Galleria, Marassi Al Bahrain, Diyar Al Muharraq',
     floor: 'Level 2',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Haute Couture', 'Ready-to-Wear', 'Handbags', 'Accessories', 'Fragrance', 'Beauty', 'Fine Jewelry', 'Watches'],
     features: ['Main store', 'Full boutique experience', 'Personal styling', 'Beauty counter', 'Near Address Hotel'],
     mapsLink: 'https://www.google.com/maps/search/Chanel+Marassi+Galleria+Bahrain',
@@ -55,7 +54,6 @@ const storeLocations = [
     mall: 'The Avenues Bahrain',
     address: 'The Avenues Mall, Bahrain Bay, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Fragrance', 'Beauty', 'Skincare', 'Makeup', 'Eyewear'],
     features: ['Fragrance & Beauty Boutique only', 'Bahrain Bay waterfront', 'No fashion/handbags - visit Marassi for full collection'],
     mapsLink: 'https://www.google.com/maps/search/Chanel+The+Avenues+Bahrain',
@@ -217,10 +215,6 @@ export default function ChanelBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <Info className="w-4 h-4 text-gray-500" />
                         {store.floor}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 
@@ -429,21 +423,7 @@ export default function ChanelBahrainPage() {
               ratingValue: '4.7',
               reviewCount: '71',
             },
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday'],
-                opens: '10:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Thursday', 'Friday', 'Saturday'],
-                opens: '10:00',
-                closes: '00:00',
-              },
-            ],
-            brand: {
+                        brand: {
               '@type': 'Brand',
               name: 'Chanel',
             },

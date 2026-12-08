@@ -21,7 +21,7 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'H&M Bahrain - All Store Locations & Shopping Guide 2026',
-  description: 'Find all H&M stores in Bahrain. Complete guide to H&M locations at City Centre, Seef Mall, The Avenues & more. Store hours, directions & shopping tips.',
+  description: 'Find all H&M stores in Bahrain. Complete guide to H&M locations at City Centre, Seef Mall, The Avenues & more. Directions and shopping tips.',
   keywords: 'H&M Bahrain, H&M store Bahrain, H&M City Centre Bahrain, H&M Seef Mall, H&M Avenues Bahrain, where to buy H&M Bahrain',
   openGraph: {
     title: 'H&M Bahrain - All Store Locations & Shopping Guide 2026',
@@ -42,7 +42,6 @@ const storeLocations = [
     mall: 'City Centre Bahrain',
     address: 'City Centre Bahrain, Seef District, Manama',
     floor: 'Ground Floor & First Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Women\'s Fashion', 'Men\'s Fashion', 'Kids\' Fashion', 'H&M Home', 'Divided', 'Sport'],
     features: ['Largest store in Bahrain', 'Two floors', 'Full collection', 'H&M Home section'],
     mapsLink: 'https://www.google.com/maps/search/H%26M+City+Centre+Bahrain',
@@ -53,7 +52,6 @@ const storeLocations = [
     mall: 'Seef Mall',
     address: 'Seef Mall, Seef District, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Thu: 10:00 AM - 10:00 PM, Fri-Sat: 10:00 AM - 11:00 PM',
     products: ['Women\'s Fashion', 'Men\'s Fashion', 'Kids\' Fashion', 'Divided'],
     features: ['Convenient location', 'Good selection'],
     mapsLink: 'https://www.google.com/maps/search/H%26M+Seef+Mall+Bahrain',
@@ -64,7 +62,6 @@ const storeLocations = [
     mall: 'The Avenues Bahrain',
     address: 'The Avenues, Bahrain Bay, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Women\'s Fashion', 'Men\'s Fashion', 'Kids\' Fashion', 'Divided', 'Sport'],
     features: ['Modern store', 'Full collection'],
     mapsLink: 'https://www.google.com/maps/search/H%26M+Avenues+Bahrain',
@@ -75,7 +72,6 @@ const storeLocations = [
     mall: 'Marassi Galleria',
     address: 'Marassi Galleria, Diyar Al Muharraq, Bahrain',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Women\'s Fashion', 'Men\'s Fashion', 'Kids\' Fashion', 'Divided', 'Sport'],
     features: ['Beachfront mall', 'Premium location', 'Near Marassi Aquarium'],
     mapsLink: 'https://www.google.com/maps/search/H%26M+Marassi+Galleria+Bahrain',
@@ -220,10 +216,6 @@ export default function HMBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <Info className="w-4 h-4 text-gray-500" />
                         {store.floor}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 

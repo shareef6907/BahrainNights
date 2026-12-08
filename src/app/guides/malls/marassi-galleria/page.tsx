@@ -56,12 +56,7 @@ const mallInfo = {
   tagline: 'Bahrain\'s Premier Luxury Shopping Destination',
   address: 'Diyar Al Muharraq, Kingdom of Bahrain',
   website: 'https://marassigalleria.bh',
-  mapsLink: 'https://www.google.com/maps/place/Marassi+Galleria/@26.3089,50.6281,17z',
-  hours: {
-    regular: 'Sat-Wed: 10:00 AM - 10:00 PM',
-    weekend: 'Thu-Fri: 10:00 AM - 12:00 AM',
-  },
-  parking: {
+  mapsLink: 'https://www.google.com/maps/place/Marassi+Galleria/@26.3089,50.6281,17z',  parking: {
     spaces: '3,000+',
     cost: 'Free',
     valet: 'Available',
@@ -296,10 +291,6 @@ const faqs = [
     q: 'Are there hotels at Marassi Galleria?',
     a: 'Yes, two 5-star hotels are connected: Address Beach Resort Bahrain and Vida Beach Resort Marassi Al-Bahrain.',
   },
-  {
-    q: 'What are Marassi Galleria opening hours?',
-    a: 'Saturday-Wednesday: 10 AM - 10 PM. Thursday-Friday: 10 AM - Midnight.',
-  },
 ];
 
 export default function MarassiGalleriaPage() {
@@ -394,25 +385,6 @@ export default function MarassiGalleriaPage() {
               </div>
             </div>
             
-            <div className="bg-white/5 rounded-2xl p-6">
-              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5 text-amber-400" />
-                Opening Hours
-              </h3>
-              <div className="space-y-4 text-gray-300">
-                <p><strong>Sat-Wed:</strong> 10:00 AM - 10:00 PM</p>
-                <p><strong>Thu-Fri:</strong> 10:00 AM - 12:00 AM</p>
-                <p className="text-sm text-gray-500">* Restaurant hours may vary</p>
-              </div>
-              
-              <h4 className="font-bold mt-6 mb-2 flex items-center gap-2">
-                <Car className="w-4 h-4 text-amber-400" />
-                Parking
-              </h4>
-              <p className="text-gray-300">
-                {mallInfo.parking.spaces} spaces • {mallInfo.parking.cost} • Valet available
-              </p>
-            </div>
           </div>
         </div>
       </section>
@@ -653,21 +625,7 @@ export default function MarassiGalleriaPage() {
               addressLocality: 'Diyar Al Muharraq',
               addressCountry: 'BH',
             },
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'],
-                opens: '10:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Thursday', 'Friday'],
-                opens: '10:00',
-                closes: '00:00',
-              },
-            ],
-          }),
+                      }),
         }}
       />
       

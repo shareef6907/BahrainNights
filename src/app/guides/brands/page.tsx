@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   keywords: 'brands Bahrain, shopping Bahrain, Zara Bahrain, H&M Bahrain, Nike Bahrain, Sephora Bahrain, Apple Bahrain, luxury brands Bahrain',
   openGraph: {
     title: 'Brand Shopping Guides Bahrain - All Store Locations 2026',
-    description: 'Find your favorite brands in Bahrain. Complete store guides with locations, hours, and shopping tips.',
+    description: 'Find your favorite brands in Bahrain. Complete store guides with locations, addresses, and shopping tips.',
     type: 'website',
     locale: 'en_US',
     url: 'https://www.bahrainnights.com/guides/brands',
@@ -102,7 +102,7 @@ export default function BrandsIndexPage() {
             </h1>
             <p className="text-xl text-gray-300 max-w-3xl mx-auto">
               Find your favorite brands in Bahrain. Complete guides with all store locations, 
-              opening hours, and shopping tips for fashion, luxury, beauty, tech, and dining.
+              addresses, and shopping tips for fashion, luxury, beauty, tech, and dining.
             </p>
           </div>
         </div>
@@ -204,7 +204,7 @@ export default function BrandsIndexPage() {
             '@context': 'https://schema.org',
             '@type': 'CollectionPage',
             name: 'Brand Shopping Guides Bahrain',
-            description: 'Find your favorite brands in Bahrain. Complete store guides with locations, hours, and shopping tips.',
+            description: 'Find your favorite brands in Bahrain. Complete store guides with locations, addresses, and shopping tips.',
             url: 'https://www.bahrainnights.com/guides/brands',
             mainEntity: {
               '@type': 'ItemList',
