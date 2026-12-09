@@ -79,3 +79,15 @@ scripts/audit/results.json
 scripts/audit/second_source.json
 scripts/audit/bing_results.json
 scripts/audit/google_web_results.json
+
+# The DJ analyser venv. It is built by scripts/dj/setup_env.sh, not
+# committed - it is 2 GB with torch and the madmom build.
+.venv-aidj/
+
+# Python bytecode.
+__pycache__/
+*.pyc
+
+# The generated test fixtures. They are 19 MB of WAV and are rebuilt by
+# scripts/dj/make_test_tracks.py, which is deterministic.
+tests/fixtures/generated/
