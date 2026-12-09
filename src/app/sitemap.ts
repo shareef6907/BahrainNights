@@ -310,12 +310,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
     },
     {
-      url: `${BASE_URL}/events/today`,
-      lastModified: lastmodFor('/events/today'),
-      changeFrequency: 'daily',
-      priority: 0.9,
-    },
-    {
+      // REMOVED: /events/today -- the route is a 307 redirect to
+      // /events?time=today, so it is not a URL, it is a redirect to one.
+      // A sitemap entry that answers 307 instead of 200 sends Google through
+      // a redirect hop on every crawl and wastes a slot in the crawl budget
+      // on a path that carries no content of its own. The destination
+      // (/events, with the `time=today` filter applied in the browser) is
+      // already listed below as a static page.
       url: `${BASE_URL}/events/calendar`,
       lastModified: lastmodFor('/events/calendar'),
       changeFrequency: 'daily',
@@ -563,13 +564,45 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   // Fetch approved venues/places
+  //
+  // THE FILTER MUST MATCH THE PAGE'S OWN GATE.
+  //
+  // `/places/[slug]` calls notFound() unless the venue is approved AND not
+  // hidden -- see `src/app/places/[slug]/page.tsx`. A sitemap query that
+  // filters only on `status` therefore publishes URLs that answer 404:
+  // `enma-mall` is approved but `is_hidden`, so it was in the sitemap and
+  // the page was a 404. A sitemap URL must be a URL that serves 200.
+  //
+  // The venue list is also read in PAGES, for the same reason the event list
+  // is: a hardcoded `.limit(500)` silently DROPS everything past the limit.
+  // There are 14 approved venues today, so the limit never bit -- but the
+  // trap was identical to the one that dropped 203 published events (BN #41),
+  // and a limit that has never bitten is a limit that will.
   let venuePages: MetadataRoute.Sitemap = [];
   try {
-    const { data: venues } = await supabase
-      .from('venues')
-      .select('slug, category, updated_at')
-      .eq('status', 'approved')
-      .limit(500);
+    const allVenues: { slug: string; category: string; updated_at: string | null }[] = [];
+    let venueFrom = 0;
+    while (true) {
+      const { data, error } = await supabase
+        .from('venues')
+        .select('slug, category, updated_at')
+        .eq('status', 'approved')
+        .eq('is_hidden', false)
+        .order('slug', { ascending: true })
+        .range(venueFrom, venueFrom + PAGE_SIZE - 1);
+
+      if (error) {
+        console.error('Error fetching venues for sitemap:', error);
+        break;
+      }
+      if (!data || data.length === 0) break;
+
+      allVenues.push(...data);
+      if (data.length < PAGE_SIZE) break;
+      venueFrom += PAGE_SIZE;
+    }
+
+    const venues = allVenues;
 
     if (venues) {
       venuePages = venues.map((venue) => ({
