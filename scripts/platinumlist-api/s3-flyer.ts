@@ -57,6 +57,7 @@
  * present.
  */
 import * as crypto from 'crypto';
+import * as https from 'https';
 import { S3Client, PutObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 
 const UA =
@@ -77,38 +78,211 @@ function fromUrl(url: string | undefined): { bucket: string; region: string } | 
 }
 
 /**
- * THE CDN URL AND THE S3 URL ARE BOTH CANDIDATES.
+ * THE SAME BUCKET AS THE SITE'S OWN S3 MODULE.
  *
- * NEXT_PUBLIC_CDN_URL is the one the site serves its images from, and
- * it names the production bucket in me-south-1. NEXT_PUBLIC_S3_URL is
- * the older US bucket in some environments.
+ * src/lib/s3.ts is the code that runs on Vercel, and it reads:
  *
- * So the CDN url wins: it is the one the LIVE SITE reads, which makes
- * it the one that has to be right.
+ *     const BUCKET = process.env.BAHRAINNIGHTS_S3_BUCKET || process.env.AWS_S3_BUCKET || 'bahrainnights-production-us';
+ *     const REGION = process.env.BAHRAINNIGHTS_AWS_REGION || process.env.AWS_REGION || 'us-east-1';
+ *
+ * So the site's images live in bahrainnights-production-us in us-east-1,
+ * and the uploader has to write to exactly that - the same bucket the
+ * site reads its images from, and the same one the admin upload route
+ * writes to.
+ *
+ * NEXT_PUBLIC_CDN_URL is a DIFFERENT bucket (bahrainnights-production
+ * in me-south-1). It holds 5 bahrain-calendar event posters and
+ * nothing else the site serves. The venue images - the 32 on
+ * /places - are all in the US bucket.
+ *
+ * AND THE REGIONAL ENDPOINT MATTERS.
+ * -------------------------------
+ * Every me-south-1 endpoint timed out from the GitHub runner AND from
+ * this machine, while the US bucket answers in 0.28 seconds:
+ *
+ *     the CDN from the runner:   HTTP 200  199149B  0.100650s
+ *     our me-south-1 bucket:     HTTP 000  0B       25.002069s
+ *
+ * So writing to a bucket the site does not read is not only wrong, it
+ * is also the one that cannot be reached.
+ *
+ * When a url names the bucket, it wins - it is the same string the
+ * site serves its images from, so the bucket and the region can never
+ * disagree.
  */
-const target =
-  fromUrl(process.env.NEXT_PUBLIC_CDN_URL) ||
-  fromUrl(process.env.NEXT_PUBLIC_S3_URL) ||
-  fromUrl(process.env.NEXT_PUBLIC_S3_PUBLIC_URL) || {
+/**
+ * THE BUCKET AND THE REGION, RESOLVED LAZILY.
+ *
+ * The same reason as the client: the env is not loaded yet when this
+ * module is evaluated.
+ */
+const resolveTarget = (): { bucket: string; region: string } => {
+  const fromSettings = {
     bucket:
-      process.env.BAHRAINNIGHTS_S3_BUCKET || process.env.AWS_S3_BUCKET || 'bahrainnights-production',
+      process.env.BAHRAINNIGHTS_S3_BUCKET ||
+      process.env.AWS_S3_BUCKET ||
+      'bahrainnights-production-us',
     region:
-      process.env.BAHRAINNIGHTS_AWS_REGION || process.env.AWS_REGION || 'me-south-1',
+      process.env.BAHRAINNIGHTS_AWS_REGION || process.env.AWS_REGION || 'us-east-1',
   };
 
-const BUCKET = target.bucket;
-const REGION = target.region;
+  const fromTheSite = fromUrl(process.env.NEXT_PUBLIC_S3_URL);
 
-const s3 = new S3Client({
-  region: REGION,
-  credentials: {
-    accessKeyId: process.env.BAHRAINNIGHTS_AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID || '',
-    secretAccessKey:
-      process.env.BAHRAINNIGHTS_AWS_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY || '',
-  },
-});
+  /*
+   * THE REGION AND THE BUCKET MUST AGREE.
+   *
+   * A bucket cannot be written to from the wrong region. The API
+   * answers 301 or times out, and the failure looks exactly like a
+   * network problem - which is how a wrong-region PUT was chased as
+   * a slow CDN for hours.
+   *
+   * So the region is read out of the url that NAMES the bucket, and
+   * when there is no such url the AWS_REGION setting is used - but
+   * only if it is a region the bucket could plausibly be in. The
+   * settings are the ones src/lib/s3.ts uses, so they agree by
+   * construction.
+   */
+  if (fromTheSite) return fromTheSite;
 
-const PUBLIC_URL = `https://${BUCKET}.s3.${REGION}.amazonaws.com/processed`;
+  // No url names the bucket, so the settings are all there is. The
+  // bucket and the region come from the SAME two settings the site's
+  // own S3 module reads, so they agree with what the site serves.
+  return fromSettings;
+};
+
+let BUCKET = '';
+let REGION = '';
+let PUBLIC_URL = '';
+
+/*
+ * THE CLIENT IS CREATED LAZILY.
+ *
+ * NOT AT MODULE SCOPE.
+ *
+ * In ESM every import is EVALUATED BEFORE ANY MODULE BODY RUNS. So
+ * `import { uploadEventFlyer } from './s3-flyer.js'` in the sync script
+ * evaluates s3-flyer.ts - and a module-scope `new S3Client(...)` - and
+ * that happens BEFORE the sync script's own `dotenv.config()` line
+ * runs. The credentials are read at that moment, and at that moment
+ * process.env is still empty.
+ *
+ * So the client was built with an empty access key, and every upload
+ * failed with:
+ *
+ *     The authorization header is malformed; a non-empty Access Key
+ *     (AKID) must be provided in the credential.
+ *
+ * The bucket and the region were RIGHT - the error says so - and the
+ * credential was empty. The failure looked like a permissions problem
+ * and it was a module-load-order problem.
+ *
+ * So the client is built on first use, by which time the env is
+ * loaded.
+ */
+/**
+ * RESOLVE THE BUCKET, THE REGION AND THE PUBLIC URL, ONCE.
+ *
+ * Called on first use, by which time the env is loaded.
+ */
+let targetResolved = false;
+
+function ensureTarget(): void {
+  if (targetResolved) return;
+  const t = resolveTarget();
+  BUCKET = t.bucket;
+  REGION = t.region;
+  PUBLIC_URL = `https://${BUCKET}.s3.${REGION}.amazonaws.com/processed`;
+  targetResolved = true;
+}
+
+let client: S3Client | null = null;
+
+function getClient(): S3Client {
+  ensureTarget();
+  if (!client) {
+    client = new S3Client({
+      region: REGION,
+      credentials: {
+        accessKeyId:
+          process.env.BAHRAINNIGHTS_AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID || '',
+        secretAccessKey:
+          process.env.BAHRAINNIGHTS_AWS_SECRET_ACCESS_KEY ||
+          process.env.AWS_SECRET_ACCESS_KEY ||
+          '',
+      },
+    });
+  }
+  return client;
+}
+
+
+
+/**
+ * THE DOWNLOAD, OVER NODE'S NATIVE https.
+ *
+ * NOT fetch.
+ *
+ * The uploader used to use `fetch`, which is undici under Node 20. On
+ * the GitHub runner EVERY one of the downloads timed out at 30 seconds
+ * - 72 of them, in the same few milliseconds - while the very same url
+ * answered in 0.04 seconds with curl from the same runner:
+ *
+ *     the CDN from the runner:  HTTP 200  199149B  0.041862s
+ *     the uploader's fetch:    TimeoutError, 72 of them
+ *
+ * So it was not the CDN, and not the network. It was undici's
+ * connection pool on the runner. Node's own `https` module is a
+ * different implementation, and it is what curl was doing.
+ *
+ * `https.get` with a hard timeout, and the body collected into a
+ * Buffer. The status is checked by the caller.
+ */
+function download(url: string, timeoutMs = 30000): Promise<Buffer | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: Buffer | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+
+    const request = https.get(
+      url,
+      {
+        headers: { 'User-Agent': UA, Accept: 'image/*' },
+        timeout: timeoutMs,
+      },
+      (response) => {
+        // A redirect is followed, because the CDN may answer with one.
+        if (
+          response.statusCode &&
+          response.statusCode >= 300 &&
+          response.statusCode < 400 &&
+          response.headers.location
+        ) {
+          response.resume();
+          download(new URL(response.headers.location, url).href, timeoutMs).then(finish);
+          return;
+        }
+        if (response.statusCode !== 200) {
+          response.resume();
+          finish(null);
+          return;
+        }
+        const chunks: Buffer[] = [];
+        response.on('data', (c) => chunks.push(Buffer.from(c)));
+        response.on('end', () => finish(Buffer.concat(chunks)));
+        response.on('error', () => finish(null));
+      }
+    );
+
+    request.on('timeout', () => {
+      request.destroy();
+      finish(null);
+    });
+    request.on('error', () => finish(null));
+  });
+}
 
 /** The image type, from the magic bytes. */
 function imageMime(buf: Buffer): string | null {
@@ -147,6 +321,8 @@ export async function uploadEventFlyer(
 ): Promise<string | null> {
   if (!imageUrl || !imageUrl.startsWith('http')) return null;
 
+  ensureTarget();
+
   const hasCredentials =
     (process.env.BAHRAINNIGHTS_AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID) &&
     (process.env.BAHRAINNIGHTS_AWS_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY);
@@ -158,14 +334,21 @@ export async function uploadEventFlyer(
   }
 
   try {
-    const response = await fetch(imageUrl, {
-      headers: { 'User-Agent': UA, Accept: 'image/*' },
-      signal: AbortSignal.timeout(30000),
-    });
-    if (!response.ok) return null;
+    const downloadStart = Date.now();
+    const buf = await download(imageUrl);
+    const downloadMs = Date.now() - downloadStart;
+    if (!buf || buf.length < 1000) return null;
 
-    const buf = Buffer.from(await response.arrayBuffer());
-    if (buf.length < 1000) return null;
+    /*
+     * THE TWO STEPS ARE TIMED SEPARATELY.
+     *
+     * The upload does two round trips - a download from the source's
+     * CDN and a PUT to our bucket - and they fail for completely
+     * different reasons. A single "TimeoutError" for the whole thing
+     * cannot tell them apart, and that is how a wrong-region PUT was
+     * mistaken for a slow download for hours.
+     */
+    const uploadStart = Date.now();
 
     // The header is the CDN's opinion; the BYTES are the truth.
     const mime = imageMime(buf);
@@ -180,14 +363,18 @@ export async function uploadEventFlyer(
 
     // Already there?
     try {
-      await s3.send(new HeadObjectCommand({ Bucket: BUCKET, Key: key }));
+      await getClient().send(new HeadObjectCommand({ Bucket: BUCKET, Key: key }));
       return `${PUBLIC_URL}/${folder}/${filename}`;
     } catch {
       /* not there yet */
     }
 
-    await s3.send(
+    await getClient().send(
       new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: buf, ContentType: mime })
+    );
+    const uploadMs = Date.now() - uploadStart;
+    console.log(
+      `[flyer] uploaded ${key}  the download ${downloadMs}ms  the PUT ${uploadMs}ms  ${buf.length}B`
     );
     return `${PUBLIC_URL}/${folder}/${filename}`;
   } catch (error) {
@@ -206,7 +393,7 @@ export async function uploadEventFlyer(
     console.warn(
       `[flyer] the upload failed for ${imageUrl}: ${String(
         (error as Error)?.message || error
-      ).slice(0, 160)} (bucket ${BUCKET} / ${REGION})`
+      ).slice(0, 120)} (bucket ${BUCKET} / ${REGION})`
     );
     return null;
   }

@@ -93,6 +93,35 @@ jobs:
           cp base/scripts/check-local-images.mjs pr-head/scripts/check-local-images.mjs
           echo "gate script taken from the trusted copy; tree under test is the PR head"
 
+      - name: Fetch the PR's diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          # The gate judges the lines THIS PR ADDS, not the whole tree.
+          #
+          # A PR branched from an older main carries the old state of the
+          # files it did not touch. On 6 December 2026 PR #163 was opened
+          # from a base that predated PR #161, so its tree still had the
+          # four broken image paths in src/lib/tmdb.ts and
+          # src/lib/cinema/booking-links.ts - paths the PR never touched
+          # and never introduced. A whole-tree gate failed that PR for a
+          # defect it did not cause, which is exactly how a gate gets
+          # disabled.
+          #
+          # `gh pr diff` refuses any PR with more than 300 changed files,
+          # so the diff is rebuilt from the fetched commits instead. The
+          # added lines are exactly what the PR introduces.
+          if ! gh pr diff "$PR" --repo "$REPO" > "$RUNNER_TEMP/pr.diff" 2> "$RUNNER_TEMP/pr.diff.err"; then
+            echo "::notice::gh pr diff failed; rebuilding the diff from git."
+            cat "$RUNNER_TEMP/pr.diff.err"
+            git -C pr-head fetch --no-tags --depth=50 origin "${{ github.event.pull_request.base.ref }}"
+            git -C pr-head diff --no-color "${{ github.event.pull_request.base.sha }}"...HEAD \
+              > "$RUNNER_TEMP/pr.diff"
+          fi
+          echo "the diff is $(wc -l < "$RUNNER_TEMP/pr.diff") lines"
+
       - name: Run the local image gate
         working-directory: pr-head
-        run: node scripts/check-local-images.mjs
+        run: node scripts/check-local-images.mjs --mode=diff --diff="$RUNNER_TEMP/pr.diff"

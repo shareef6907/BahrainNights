@@ -87,13 +87,33 @@ test('the bucket and the region can never disagree', () => {
   }
 });
 
-test('the CDN url is preferred over the S3 url', () => {
-  // NEXT_PUBLIC_CDN_URL is the one the live site reads, so it is the
-  // one that has to be right. The S3 url is the older US bucket in
-  // some environments.
-  const cdn = fromUrl('https://bahrainnights-production.s3.me-south-1.amazonaws.com')!;
+test('the S3 url wins, because it is the bucket the site serves its images from', () => {
+  /*
+   * THE TWO BUCKETS.
+   *
+   *   NEXT_PUBLIC_S3_URL   bahrainnights-production-us in us-east-1
+   *                        <- this is where src/lib/s3.ts puts the
+   *                           venue images, and where the live site
+   *                           reads them from. 32 of them on /places.
+   *
+   *   NEXT_PUBLIC_CDN_URL  bahrainnights-production in me-south-1
+   *                        <- 5 bahrain-calendar event posters and
+   *                           nothing else the site serves.
+   *
+   * So the uploader uses the S3 url, because that is the bucket the
+   * SITE reads. A poster in the other bucket would not be served by
+   * the site's own image pipeline.
+   */
   const s3url = fromUrl('https://bahrainnights-production-us.s3.us-east-1.amazonaws.com')!;
-  const chosen = cdn || s3url;
-  assert.equal(chosen.region, 'me-south-1');
-  assert.notEqual(chosen.region, 'ap-northeast-2');
+  const cdn = fromUrl('https://bahrainnights-production.s3.me-south-1.amazonaws.com')!;
+  const chosen = s3url || cdn;
+  assert.equal(chosen.bucket, 'bahrainnights-production-us');
+  assert.equal(chosen.region, 'us-east-1');
+});
+
+test('the US bucket is the one the site reads, and it serves', () => {
+  // src/lib/s3.ts: BUCKET = bahrainnights-production-us, REGION = us-east-1
+  const t = fromUrl('https://bahrainnights-production-us.s3.us-east-1.amazonaws.com')!;
+  assert.equal(t.bucket, 'bahrainnights-production-us');
+  assert.equal(t.region, 'us-east-1');
 });

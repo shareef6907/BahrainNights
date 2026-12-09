@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Calendar, ChevronDown } from 'lucide-react';
+import { encodeText, toWellFormedText } from '@/lib/text';
 
 interface AddToCalendarProps {
   title: string;
@@ -58,18 +59,18 @@ export default function AddToCalendar({
   const effectiveEndDate = endDate || (hasTime ? startDate : `${startDate.slice(0, 10)}T23:59:00`);
 
   // Generate Google Calendar URL
-  const googleCalendarUrl = `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
+  const googleCalendarUrl = `https://www.google.com/calendar/render?action=TEMPLATE&text=${encodeText(
     title
-  )}&dates=${formatGoogleDate(startDate)}/${formatGoogleDate(effectiveEndDate)}&details=${encodeURIComponent(
+  )}&dates=${formatGoogleDate(startDate)}/${formatGoogleDate(effectiveEndDate)}&details=${encodeText(
     description
-  )}&location=${encodeURIComponent(location)}`;
+  )}&location=${encodeText(location)}`;
 
   // Generate Outlook Calendar URL
-  const outlookCalendarUrl = `https://outlook.live.com/calendar/0/deeplink/compose?subject=${encodeURIComponent(
+  const outlookCalendarUrl = `https://outlook.live.com/calendar/0/deeplink/compose?subject=${encodeText(
     title
-  )}&startdt=${startDate}&enddt=${effectiveEndDate}&body=${encodeURIComponent(
+  )}&startdt=${startDate}&enddt=${effectiveEndDate}&body=${encodeText(
     description
-  )}&location=${encodeURIComponent(location)}`;
+  )}&location=${encodeText(location)}`;
 
   // Generate ICS file content for Apple Calendar
   const generateICS = () => {
@@ -79,9 +80,9 @@ PRODID:-//BahrainNights//Event//EN
 BEGIN:VEVENT
 DTSTART:${formatICSDate(startDate)}
 DTEND:${formatICSDate(effectiveEndDate)}
-SUMMARY:${title}
-DESCRIPTION:${description.replace(/\n/g, '\\n')}
-LOCATION:${location}
+SUMMARY:${toWellFormedText(title)}
+DESCRIPTION:${toWellFormedText(description).replace(/\n/g, '\\n')}
+LOCATION:${toWellFormedText(location)}
 END:VEVENT
 END:VCALENDAR`;
 
