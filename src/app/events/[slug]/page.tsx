@@ -32,6 +32,20 @@ interface DBEvent {
   cover_url: string | null;
   featured_image: string | null;
   booking_url: string | null;
+  /*
+   * THE AFFILIATE LINK.
+   *
+   * The booking button used to use `booking_url`, which sends the
+   * visitor straight to Platinumlist with NO referral. Shareef is an
+   * affiliate, so every ticket sold from this site has to carry the
+   * referral code. The affiliate URL is the one that does:
+   *
+   *     https://platinumlist.net/aff/?ref=yjg3yzi&link=<the event>
+   *
+   * The column is already in PUBLIC_EVENT_DETAIL_SELECT - it was
+   * fetched and then not used.
+   */
+  affiliate_url: string | null;
   source_url: string | null;
   status: string;
   is_featured: boolean;
@@ -314,7 +328,14 @@ export default async function EventDetailPage({ params }: PageProps) {
     ageRestriction: 'All Ages Welcome',
     dressCode: 'Smart Casual',
     tags: dbEvent.tags || [categoryInfo.display],
-    bookingUrl: dbEvent.booking_url || venueData?.booking_url || null,
+    /*
+     * THE BOOKING BUTTON GOES THROUGH THE AFFILIATE LINK.
+     *
+     * `affiliate_url` first, then the plain booking URL. The affiliate
+     * URL is the same destination with the referral code attached, so
+     * a ticket sold from here is attributed to us.
+     */
+    bookingUrl: dbEvent.affiliate_url || dbEvent.booking_url || venueData?.booking_url || null,
     sourceUrl: dbEvent.source_url || null,
     // Venue info from venues table (if found)
     hostedByVenue: venueData ? {
@@ -342,10 +363,30 @@ export default async function EventDetailPage({ params }: PageProps) {
         website: venueData?.website || dbEvent.source_url || undefined,
       };
     })(),
-    startDate: `${dbEvent.date}T${dbEvent.time || '19:00'}:00`,
-    endDate: dbEvent.end_date
-      ? `${dbEvent.end_date}T${dbEvent.end_time || '23:59'}:00`
-      : `${dbEvent.date}T23:59:00`,
+    /*
+     * THE TIME — never invented.
+     *
+     * This used to be `${dbEvent.date}T${dbEvent.time || '19:00'}:00`, which
+     * fabricated a 7 PM start for every event whose source displays no time.
+     * The same happened on the end: a flat '23:59' for every event.
+     *
+     * Now: no time means no time. `startDate` is the DATE alone when the
+     * event has no time, and `endDate` is omitted entirely — a schema.org
+     * Event with no endDate is correct, and a wrong one is a lie to Google.
+     */
+    ...(dbEvent.time
+      ? {
+          startDate: `${dbEvent.date}T${dbEvent.time}:00`,
+          endDate: dbEvent.end_date
+            ? `${dbEvent.end_date}T${dbEvent.end_time || dbEvent.time}:00`
+            : `${dbEvent.date}T${dbEvent.end_time || dbEvent.time}:00`,
+        }
+      : {
+          startDate: dbEvent.date,
+          ...(dbEvent.end_date && dbEvent.end_date !== dbEvent.date
+            ? { endDate: dbEvent.end_date }
+            : {}),
+        }),
   };
 
   // Get similar events

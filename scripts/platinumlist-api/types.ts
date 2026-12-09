@@ -74,6 +74,15 @@ export interface DbEvent {
   end_date: string | null;
   start_time: string | null;
   end_time: string | null;
+  /*
+   * THE REAL INSTANTS.
+   *
+   * `end_at` is a NOT NULL column. The scripts did not write it, so
+   * every insert failed with a not-null violation and the events never
+   * reached the site.
+   */
+  starts_at: string | null;
+  end_at: string | null;
   price: string | null;  // STRING type in DB, not number
   price_currency: string | null;
   featured_image: string | null;

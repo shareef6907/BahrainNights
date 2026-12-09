@@ -2,7 +2,7 @@ import { OG_IMAGE } from '@/lib/og';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { 
-  Store, Clock, MapPin, Star,
+  Store, Clock, MapPin,
   Gem, ShoppingBag, Coffee, Camera
 } from 'lucide-react';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
@@ -29,7 +29,6 @@ const souks = [
     name: 'Bab Al Bahrain Souq',
     location: 'Manama (behind Bab Al Bahrain)',
     type: 'Traditional Market Complex',
-    rating: 5,
     description: 'The heart of Bahrain\'s traditional shopping. Sprawling network of narrow lanes filled with shops selling everything from textiles to electronics, spices to souvenirs.',
     sections: [
       { name: 'Main Souq', items: 'Textiles, clothing, souvenirs, housewares' },
@@ -38,7 +37,6 @@ const souks = [
       { name: 'Fabric Alley', items: 'Textiles, tailoring' },
     ],
     whatToBuy: ['Gold jewelry', 'Pearls', 'Textiles & fabric', 'Spices', 'Perfumes (oud/attar)', 'Traditional clothing', 'Souvenirs'],
-    hours: 'Sat-Thu 9AM-12PM, 4PM-9PM',
     tips: 'Bargaining expected! Start at 50% of asking price. Morning is less crowded.',
     mustVisit: true,
   },
@@ -46,7 +44,6 @@ const souks = [
     name: 'Gold City (Gold Souq)',
     location: 'Within Bab Al Bahrain Souq',
     type: 'Jewelry Market',
-    rating: 5,
     description: 'Glittering lanes dedicated to gold, showcasing hundreds of shops with 18K, 21K, and 22K gold jewelry. Better prices than malls with room to negotiate.',
     sections: [
       { name: 'Main Gold Lane', items: 'Traditional & modern gold' },
@@ -54,7 +51,6 @@ const souks = [
       { name: 'Pearl Dealers', items: 'Bahraini pearls' },
     ],
     whatToBuy: ['Gold necklaces & chains', 'Bracelets & bangles', 'Traditional designs', 'Bahraini pearls', 'Custom pieces'],
-    hours: 'Sat-Thu 9AM-12PM, 4PM-9PM',
     tips: 'Check daily gold price. Negotiate on making charges, not gold weight. Ask for certificates.',
     mustVisit: true,
   },
@@ -62,7 +58,6 @@ const souks = [
     name: 'Muharraq Souq',
     location: 'Muharraq Island',
     type: 'Traditional Market',
-    rating: 4,
     description: 'Authentic old-world souq in historic Muharraq. Less touristy than Manama, with traditional crafts, local shops, and the famous halwa (sweet) makers.',
     sections: [
       { name: 'Halwa Lane', items: 'Traditional Bahraini sweets' },
@@ -70,7 +65,6 @@ const souks = [
       { name: 'Craft Shops', items: 'Traditional items' },
     ],
     whatToBuy: ['Bahraini halwa', 'Traditional crafts', 'Local spices', 'Dates', 'Authentic souvenirs'],
-    hours: 'Sat-Thu 8AM-12PM, 4PM-8PM',
     tips: 'Try fresh halwa from traditional makers. Part of Pearling Path UNESCO area.',
     mustVisit: true,
   },
@@ -78,7 +72,6 @@ const souks = [
     name: 'Qaisariya Souq',
     location: 'Near Bab Al Bahrain',
     type: 'Historic Market',
-    rating: 4,
     description: 'Historic covered market with traditional architecture. Home to textile merchants, tailors, and traditional clothing shops.',
     sections: [
       { name: 'Textile Shops', items: 'Fabrics, materials' },
@@ -86,7 +79,6 @@ const souks = [
       { name: 'Traditional Wear', items: 'Abayas, thobes' },
     ],
     whatToBuy: ['Custom-made clothing', 'Fabrics', 'Traditional abayas', 'Men\'s thobes'],
-    hours: 'Sat-Thu 9AM-1PM, 4PM-9PM',
     tips: 'Great for custom tailoring. Bring designs for copying. Allow 3-7 days for orders.',
     mustVisit: false,
   },
@@ -94,7 +86,6 @@ const souks = [
     name: 'Central Market (Manama Souq)',
     location: 'Behind Bab Al Bahrain',
     type: 'Fresh Produce Market',
-    rating: 4,
     description: 'Vibrant fresh market selling fruits, vegetables, fish, and meat. Authentic local atmosphere and the best prices for fresh produce.',
     sections: [
       { name: 'Fruit & Veg Hall', items: 'Fresh produce' },
@@ -102,7 +93,6 @@ const souks = [
       { name: 'Meat Section', items: 'Butchers' },
     ],
     whatToBuy: ['Fresh dates', 'Local produce', 'Fresh fish', 'Dried fruits', 'Local honey'],
-    hours: 'Daily 5AM-12PM (best early morning)',
     tips: 'Go early for best selection. Fish market is fascinating. Bring cash.',
     mustVisit: false,
   },
@@ -110,7 +100,6 @@ const souks = [
     name: 'Friday Market (Juma\'a Market)',
     location: 'Various locations',
     type: 'Weekly Flea Market',
-    rating: 4,
     description: 'Bustling flea market selling everything from antiques to plants, electronics to pets. Different locations on different days.',
     sections: [
       { name: 'Antiques', items: 'Old items, collectibles' },
@@ -118,7 +107,6 @@ const souks = [
       { name: 'General', items: 'Everything else' },
     ],
     whatToBuy: ['Antiques', 'Plants', 'Secondhand items', 'Curiosities'],
-    hours: 'Friday mornings (6AM-12PM)',
     tips: 'Arrive early. Bring cash. Bargain hard. Great for treasure hunting.',
     mustVisit: false,
   },
@@ -132,10 +120,6 @@ const shoppingTips = [
   {
     title: 'Cash is King',
     content: 'Many small shops only take cash. ATMs available at Bab Al Bahrain entrance.',
-  },
-  {
-    title: 'Best Times',
-    content: 'Mornings (9-11AM) are less crowded. Evening (5-8PM) has more atmosphere but bigger crowds.',
   },
   {
     title: 'Gold Buying',
@@ -247,11 +231,6 @@ export default function SouksPage() {
                           {souq.location} • {souq.type}
                         </p>
                       </div>
-                      <div className="flex">
-                        {[...Array(souq.rating)].map((_, i) => (
-                          <Star key={i} className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                        ))}
-                      </div>
                     </div>
                     
                     <p className="text-gray-300 mb-4">{souq.description}</p>
@@ -275,7 +254,6 @@ export default function SouksPage() {
                   </div>
                   
                   <div className="lg:w-1/4 space-y-2 text-sm bg-black/20 rounded-xl p-4">
-                    <p><strong className="text-gray-400">Hours:</strong> {souq.hours}</p>
                     <p className="text-yellow-400 italic pt-2">💡 {souq.tips}</p>
                   </div>
                 </div>
@@ -395,10 +373,6 @@ export default function SouksPage() {
               {
                 q: 'Is bargaining expected in Bahrain souks?',
                 a: 'Yes! Bargaining is expected and part of the experience. Start at 40-50% of the asking price for non-gold items. For gold, negotiate making charges rather than gold weight.',
-              },
-              {
-                q: 'What are souq opening hours in Bahrain?',
-                a: 'Most souks open Saturday-Thursday 9AM-12PM and 4PM-9PM. They\'re closed or have limited hours on Fridays. The Central Market opens at 5AM.',
               },
               {
                 q: 'Is Bahrain gold cheaper than other countries?',

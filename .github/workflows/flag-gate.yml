@@ -1,0 +1,64 @@
+name: flag-gate
+
+# THE COUNTRY FLAG GATE.
+#
+# On 6 Dec 2026 the /places country chip for Bahrain rendered the flag of
+# BURUNDI. The cause was a hand-typed emoji in a map:
+#
+#     src/lib/places-country.ts
+#       { name: 'Bahrain', slug: 'bahrain', flag: '🇧🇮' }
+#
+# A hand-typed flag emoji is invisible to every other tool in the build.
+# TypeScript cannot check it, ESLint cannot check it, the content gate
+# cannot check it. It is caught only by a human noticing that a flag looks
+# wrong, and nobody noticed for months.
+#
+# This gate runs the unit tests that check every flag in the codebase
+# against the country beside it. It is a REQUIRED status check, because a
+# test that only runs when someone remembers to run it does not stop the
+# bug coming back.
+#
+# It reads the PR's OWN source (that is the point - the defect lives in
+# the PR's source), so it uses `pull_request`, not `pull_request_target`.
+# `pull_request_target` runs with the base branch's workflow definition
+# and a write token, which is the wrong shape for a job that executes the
+# PR's code. This job needs no secrets and no write token, and is granted
+# `contents: read` only.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flag-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flag-gate:
+    # Pinned deliberately, like content-gate: ubuntu-latest keeps moving.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the source under test
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run the country flag tests
+        # tests/unit/country-flags.test.ts  - the code-to-flag truth for
+        #   every country the site shows, and the regression assertion
+        #   for the Burundi flag.
+        # tests/unit/country-flag-sweep.test.ts - every flag emoji in
+        #   src/, checked against the country name beside it.
+        run: npm run test:unit

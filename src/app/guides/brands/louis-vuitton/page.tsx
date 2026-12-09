@@ -21,7 +21,7 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Louis Vuitton Bahrain - Store Locations & Shopping Guide 2026',
-  description: 'Find Louis Vuitton store in Bahrain. Complete guide to LV at Marassi Galleria. Store hours, directions & shopping tips.',
+  description: 'Find Louis Vuitton store in Bahrain. Complete guide to LV at Marassi Galleria. Directions and shopping tips.',
   keywords: 'Louis Vuitton Bahrain, LV Bahrain, Louis Vuitton store Bahrain, where to buy Louis Vuitton Bahrain, Louis Vuitton Marassi Galleria, LV bags Bahrain',
   openGraph: {
     title: 'Louis Vuitton Bahrain - Store Locations & Shopping Guide 2026',
@@ -42,7 +42,6 @@ const storeLocations = [
     mall: 'Marassi Galleria',
     address: 'Marassi Galleria, Diyar Al Muharraq, Bahrain',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Leather Goods', 'Handbags', 'Travel Bags', 'Small Leather Goods', 'Accessories', 'Shoes', 'Ready-to-Wear', 'Watches', 'Jewelry'],
     features: ['Full collection', 'Personalization services', 'Hot stamping available', 'Premium beachfront location', 'Near Address Hotel'],
     mapsLink: 'https://www.google.com/maps/search/Louis+Vuitton+Marassi+Galleria+Bahrain',
@@ -189,10 +188,6 @@ export default function LouisVuittonBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <Info className="w-4 h-4 text-gray-500" />
                         {store.floor}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 
@@ -369,21 +364,7 @@ export default function LouisVuittonBahrainPage() {
               ratingValue: '3.3',
               reviewCount: '93',
             },
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday'],
-                opens: '10:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Thursday', 'Friday', 'Saturday'],
-                opens: '10:00',
-                closes: '00:00',
-              },
-            ],
-            brand: {
+                        brand: {
               '@type': 'Brand',
               name: 'Louis Vuitton',
             },

@@ -43,7 +43,6 @@ const storeLocations = [
     address: 'City Centre Bahrain, Seef District, Manama',
     floor: 'Ground Floor',
     website: 'https://imachines.bh',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['iPhone', 'MacBook', 'iPad', 'Apple Watch', 'AirPods', 'Accessories', 'AppleCare'],
     features: ['Apple Authorized Reseller', 'Apple Authorized Service Centre', 'Full product range', 'Trade-in service', 'Business solutions'],
     mapsLink: 'https://www.google.com/maps/search/iMachines+City+Centre+Bahrain',
@@ -56,7 +55,6 @@ const storeLocations = [
     address: 'Seef Mall, Seef District, Manama',
     floor: 'Ground Floor',
     website: 'https://imachines.bh',
-    hours: 'Sun-Thu: 10:00 AM - 10:00 PM, Fri-Sat: 10:00 AM - 11:00 PM',
     products: ['iPhone', 'MacBook', 'iPad', 'Apple Watch', 'AirPods', 'Accessories'],
     features: ['Apple Authorized Reseller', 'Good selection', 'Service support'],
     mapsLink: 'https://www.google.com/maps/search/iMachines+Seef+Mall+Bahrain',
@@ -69,7 +67,6 @@ const storeLocations = [
     address: 'The Avenues, Bahrain Bay, Manama',
     floor: 'Ground Floor',
     website: 'https://iworld.bh',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['iPhone', 'MacBook', 'iPad', 'Apple Watch', 'AirPods', 'Accessories'],
     features: ['Apple Authorized Reseller', 'Modern store', 'Full range', 'Trade-in available'],
     mapsLink: 'https://www.google.com/maps/search/iWorld+Avenues+Bahrain',
@@ -82,7 +79,6 @@ const storeLocations = [
     address: 'City Centre Bahrain, Seef District, Manama',
     floor: 'Ground Floor',
     website: 'https://iworld.bh',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['iPhone', 'MacBook', 'iPad', 'Apple Watch', 'AirPods', 'Accessories'],
     features: ['Apple Authorized Reseller', 'Workshop services', 'Financing available'],
     mapsLink: 'https://www.google.com/maps/search/iWorld+City+Centre+Bahrain',
@@ -248,10 +244,6 @@ export default function AppleBahrainPage() {
                       <div className="flex items-center gap-2">
                         <MapPin className="w-4 h-4 text-gray-500" />
                         {store.address}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </div>
                     </div>
 

@@ -21,7 +21,7 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Hermès Bahrain - Store Locations & Shopping Guide 2026',
-  description: 'Find Hermès store in Bahrain. Complete guide to Hermès at Marassi Galleria. Birkin bags, scarves, leather goods & more. Store hours, directions & shopping tips.',
+  description: 'Find Hermès store in Bahrain. Complete guide to Hermès at Marassi Galleria. Birkin bags, scarves, leather goods & more. Directions and shopping tips.',
   keywords: 'Hermès Bahrain, Hermes Bahrain, Hermès store Bahrain, Birkin bag Bahrain, Hermès Marassi Galleria, Hermès scarf Bahrain',
   openGraph: {
     title: 'Hermès Bahrain - Store Locations & Shopping Guide 2026',
@@ -42,7 +42,6 @@ const storeLocations = [
     mall: 'Marassi Galleria',
     address: 'Marassi Galleria, Road 6403, Diyar Al Muharraq',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Leather Goods', 'Silk Scarves', 'Ready-to-Wear', 'Accessories', 'Shoes', 'Watches', 'Jewelry', 'Fragrances', 'Home'],
     features: ['Full collection', 'Exclusive pieces', 'Personal shopping by appointment', 'Beachfront luxury mall', 'Near Address Hotel'],
     mapsLink: 'https://www.google.com/maps/search/Hermes+Marassi+Galleria+Bahrain',
@@ -189,10 +188,6 @@ export default function HermesBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <Info className="w-4 h-4 text-gray-500" />
                         {store.floor}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 

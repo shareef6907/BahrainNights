@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { generateEventSlug, isUnusableSlug } from '@/lib/slug';
 import { resolveEventTimes } from '@/lib/utils/event-times';
+import { classifyEvent } from '@/lib/events/category';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5 minutes max
@@ -110,15 +111,14 @@ function cleanDescription(desc: string | null): string | null {
   return cleaned.replace(/\s+/g, ' ').trim() || null;
 }
 
-function detectCategory(name: string, description: string): string {
-  const text = `${name} ${description}`.toLowerCase();
-  if (text.includes('concert') || text.includes('music') || text.includes('live band')) return 'concerts';
-  if (text.includes('comedy') || text.includes('stand-up')) return 'comedy';
-  if (text.includes('club') || text.includes('party') || text.includes('dj')) return 'nightlife';
-  if (text.includes('sport') || text.includes('football') || text.includes('racing')) return 'sports';
-  if (text.includes('theatre') || text.includes('theater')) return 'cultural';
-  if (text.includes('family') || text.includes('kids')) return 'family';
-  return 'events';
+/*
+ * THE CATEGORY.
+ *
+ * The shared mapper, so every adapter classifies an event the same way.
+ * There is NO fallback: an unmapped event is UNCATEGORISED, never a guess.
+ */
+function detectCategory(name: string, description: string): string | null {
+  return classifyEvent(name, description).category;
 }
 
 async function fetchFromPlatinumlist(endpoint: string): Promise<{ data: PlatinumlistEvent[] } | null> {

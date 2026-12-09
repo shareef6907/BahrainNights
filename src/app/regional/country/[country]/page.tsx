@@ -1,11 +1,11 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
-import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { getAdminClient } from '@/lib/supabase/server';
 import { LOCATION_DATA } from '@/types/blog';
 import type { BlogArticle } from '@/types/database';
 import { PUBLIC_BLOG_SELECT } from '@/lib/public-fields';
+import SafeImage from '@/components/common/SafeImage';
 
 interface Props {
   params: Promise<{ country: string }>;
@@ -175,12 +175,13 @@ export default async function CountryBlogPage({ params, searchParams }: Props) {
                 >
                   {article.featured_image ? (
                     <div className="relative aspect-video overflow-hidden">
-                      <Image
+                      <SafeImage
                         src={article.featured_image}
                         alt={article.title}
+                title={article.title}
                         fill
                         sizes="(max-width: 768px) 100vw, 33vw"
-                        className="object-cover group-hover:scale-105 transition-transform duration-300"
+                        imageClassName="object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                     </div>
                   ) : (

@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
+import SurfaceSurpriseMe from '@/components/home/SurfaceSurpriseMe';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Search, Calendar, MapPin, Clock, Filter, Grid3X3, List, ChevronRight, Star } from 'lucide-react';
 import Link from 'next/link';
-import Image from 'next/image';
 import AdBanner from '@/components/ads/AdBanner';
 import CrossPromoServices from '@/components/CrossPromoServices';
 import { sortEventsWithFeatured } from '@/lib/utils/eventSorting';
@@ -14,6 +14,9 @@ import { todayInBahrain } from '@/lib/utils/date';
 import EventModal, { EventData } from '@/components/events/EventModal';
 import { eventDateLabel } from '@/components/events/EventCard';
 import { cardClickHandler } from '@/lib/crawlable-card';
+import { recencyWindowDates } from '@/lib/events/recency-filter';
+import SafeImage from '@/components/common/SafeImage';
+import EventCategoryFallback from '@/components/events/EventCategoryFallback';
 
 // Event interface
 export interface Event {
@@ -314,65 +317,68 @@ export default function EventsPageClient({ initialEvents, familyAttractions = []
           }
 
           case 'weekend': {
-            // Bahrain Weekend = Thursday through Saturday
-            let thursdayISO: string;
-            let saturdayISO: string;
-
-            if (dayOfWeek === 6) {
-              // Today is Saturday - current weekend is Thu-Sat
-              thursdayISO = addDays(todayISO, -2);
-              saturdayISO = todayISO;
-            } else if (dayOfWeek === 5) {
-              // Today is Friday - current weekend is Thu-Sat
-              thursdayISO = addDays(todayISO, -1);
-              saturdayISO = addDays(todayISO, 1);
-            } else if (dayOfWeek === 4) {
-              // Today is Thursday - current weekend is Thu-Sat
-              thursdayISO = todayISO;
-              saturdayISO = addDays(todayISO, 2);
-            } else {
-              // Sun-Wed (0-3): show upcoming weekend (next Thu-Sat)
-              const daysUntilThursday = (4 - dayOfWeek + 7) % 7 || 7;
-              thursdayISO = addDays(todayISO, daysUntilThursday);
-              saturdayISO = addDays(thursdayISO, 2);
+            /*
+             * THE SHARED WEEKEND WINDOW.
+             *
+             * The Bahrain weekend is Thursday to Saturday. The server
+             * used Saturday to Sunday and the client used Thursday to
+             * Saturday, so the same chip selected different days on
+             * each side. The rule now lives in ONE place -
+             * recencyWindowDates in src/lib/events/recency-filter.ts -
+             * and both sides use it.
+             */
+            const weekendDates = recencyWindowDates('weekend', new Date());
+            if (
+              !isEventActiveDuring(
+                weekendDates[0],
+                weekendDates[weekendDates.length - 1]
+              )
+            ) {
+              return false;
             }
-
-            // Event is active during weekend if it overlaps with Thu-Sat
-            if (!isEventActiveDuring(thursdayISO, saturdayISO)) return false;
             break;
           }
 
           case 'week': {
-            // This week = Monday through Sunday of current week
-            let mondayISO: string;
-            let sundayISO: string;
-
-            if (dayOfWeek === 0) {
-              // Sunday - week started 6 days ago
-              mondayISO = addDays(todayISO, -6);
-              sundayISO = todayISO;
-            } else {
-              // Mon-Sat
-              mondayISO = addDays(todayISO, -(dayOfWeek - 1));
-              sundayISO = addDays(mondayISO, 6);
+            /*
+             * THE SHARED WEEK WINDOW.
+             *
+             * The client used Monday-to-Sunday of the CURRENT week and
+             * the server used the NEXT SEVEN DAYS. On a Monday they are
+             * the same; on a Sunday they are not. The rule now lives in
+             * ONE place, and both sides use it.
+             */
+            const weekDates = recencyWindowDates('week', new Date());
+            if (
+              !isEventActiveDuring(weekDates[0], weekDates[weekDates.length - 1])
+            ) {
+              return false;
             }
-
-            // Event is active this week if it overlaps with Mon-Sun
-            if (!isEventActiveDuring(mondayISO, sundayISO)) return false;
             break;
           }
 
           case 'month': {
-            // Current month
-            const year = todayISO.substring(0, 4);
-            const month = todayISO.substring(5, 7);
-            const firstDayISO = `${year}-${month}-01`;
-            // Get last day of month
-            const lastDayDate = new Date(Date.UTC(parseInt(year), parseInt(month), 0));
-            const lastDayISO = lastDayDate.toISOString().split('T')[0];
-
-            // Event is active this month if it overlaps with the month
-            if (!isEventActiveDuring(firstDayISO, lastDayISO)) return false;
+            /*
+             * THE MONTH WINDOW IS THE NEXT 30 DAYS.
+             *
+             * It used to be THE CURRENT CALENDAR MONTH - the first of
+             * the month to the last of the month. That is a different
+             * rule from the one the server applies, and the two disagreed
+             * on twelve rows.
+             *
+             * The difference is worst at the end of a month: on 31
+             * December the calendar month is ONE day long, while the
+             * server's month window looks thirty days ahead. So the same
+             * chip meant two different things, and the count in the
+             * header disagreed with the grid.
+             *
+             * The shared resolver in src/lib/events/recency-filter.ts is
+             * the single rule. The server already uses it.
+             */
+            const monthDates = recencyWindowDates('month', new Date());
+            if (!isEventActiveDuring(monthDates[0], monthDates[monthDates.length - 1])) {
+              return false;
+            }
             break;
           }
         }
@@ -688,11 +694,12 @@ export default function EventsPageClient({ initialEvents, familyAttractions = []
                       <Link href={`/attractions/${attraction.slug}`} className="block">
                         <div className="relative bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl overflow-hidden hover:border-green-400/50 transition-all duration-300">
                           <div className="relative aspect-video overflow-hidden">
-                            <Image
+                            <SafeImage
                               src={attraction.image}
                               alt={attraction.name}
+                              title={attraction.name}
                               fill
-                              className="object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                              imageClassName="object-cover object-top group-hover:scale-105 transition-transform duration-300"
                               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
@@ -771,12 +778,19 @@ export default function EventsPageClient({ initialEvents, familyAttractions = []
                   >
                     <div className={`relative bg-white/5 backdrop-blur-sm border ${event.isFeatured ? 'border-yellow-400/50 ring-1 ring-yellow-400/20' : 'border-white/10'} rounded-2xl overflow-hidden hover:border-yellow-400/50 transition-all duration-300`}>
                       <div className="relative aspect-video overflow-hidden">
-                        <Image
+                        <SafeImage
                           src={event.image}
                           alt={event.title}
+                          title={event.title}
                           fill
-                          className="object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                          imageClassName="object-cover object-top group-hover:scale-105 transition-transform duration-300"
                           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          placeholder={
+                            <EventCategoryFallback
+                              category={event.category}
+                              title={event.title}
+                            />
+                          }
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
                         <div className={`absolute top-3 left-3 px-3 py-1 ${event.categoryColor} text-white text-xs font-bold rounded-full capitalize`}>
@@ -874,6 +888,30 @@ export default function EventsPageClient({ initialEvents, familyAttractions = []
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
         <CrossPromoServices context="event" />
       </div>
+      {/*
+       * SURPRISE ME — scoped to THIS surface's filtered set.
+       *
+       * `filteredEvents` already carries every filter the visitor has
+       * applied (search, category, date period), so the picker respects
+       * them: it never offers an event the page is not showing.
+       */
+      }
+      <SurfaceSurpriseMe
+        kind="events"
+        country={searchParams?.get('country') || null}
+        options={filteredEvents.map((event) => ({
+          type: 'event' as const,
+          id: event.id,
+          title: event.title,
+          slug: event.slug,
+          image: event.image || '',
+          venue: event.venue,
+          category: event.category || 'Event',
+          time: event.time,
+          href: `/events/${event.slug}`,
+          country: 'Bahrain',
+        }))}
+      />
     </main>
 
       {/* Event Modal */}

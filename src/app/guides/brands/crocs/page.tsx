@@ -42,7 +42,6 @@ const storeLocations = [
     mall: 'City Centre Bahrain',
     address: 'City Centre Bahrain, Seef District, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Classic Clogs', 'Sandals', 'Slides', 'Kids\' Crocs', 'Jibbitz Charms', 'Limited Editions'],
     features: ['Full collection', 'Jibbitz station', 'Exclusive colors'],
     mapsLink: 'https://www.google.com/maps/search/Crocs+City+Centre+Bahrain',
@@ -53,7 +52,6 @@ const storeLocations = [
     mall: 'Seef Mall',
     address: 'Seef Mall, Seef District, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Thu: 10:00 AM - 10:00 PM, Fri-Sat: 10:00 AM - 11:00 PM',
     products: ['Classic Clogs', 'Sandals', 'Slides', 'Kids\' Crocs', 'Jibbitz Charms'],
     features: ['Good selection', 'Popular styles'],
     mapsLink: 'https://www.google.com/maps/search/Crocs+Seef+Mall+Bahrain',
@@ -64,7 +62,6 @@ const storeLocations = [
     mall: 'Marassi Galleria',
     address: 'Marassi Galleria Mall, Diyar Al Muharraq',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Classic Clogs', 'Sandals', 'Slides', 'Kids\' Crocs', 'Jibbitz Charms', 'Limited Editions'],
     features: ['Newer location', 'Full range'],
     mapsLink: 'https://www.google.com/maps/search/Crocs+Marassi+Galleria+Bahrain',
@@ -209,10 +206,6 @@ export default function CrocsBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <Info className="w-4 h-4 text-gray-500" />
                         {store.floor}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 

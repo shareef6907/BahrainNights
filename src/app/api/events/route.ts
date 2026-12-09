@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { sortEventsWithFeatured } from '@/lib/utils/eventSorting';
+import { filterByDates, recencyWindowDates } from '@/lib/events/recency-filter';
 import { PUBLIC_EVENT_SELECT } from '@/lib/public-fields';
 import { todayInBahrain } from '@/lib/utils/date';
 
@@ -101,40 +102,30 @@ export async function GET(request: NextRequest) {
      */
     let filteredEvents = events || [];
 
-    // Apply the period filter (today / weekend / week / month).
+    /*
+     * THE PERIOD FILTER (today / weekend / week / month).
+     *
+     * It used to compare the event's START date to the requested day,
+     * which had two problems:
+     *
+     *   1. A weekly venue night stored as one row spanning months would
+     *      match EVERY day in its range, so it rendered on /today and
+     *      /this-weekend every single day, forever.
+     *
+     *   2. 'week' and 'month' had no lower bound, so they matched every
+     *      event that had EVER started, including the ones in 2025.
+     *
+     * The filter now works on the DATES the page covers, and each event
+     * is asked whether it actually happens on one of them. See
+     * src/lib/events/recency-filter.ts.
+     *
+     * The hard rule lives there: an event whose range is over 14 days
+     * may not render on a recency page until a human has confirmed it.
+     */
     if (filter && filter !== 'all') {
       const now = new Date();
-      filteredEvents = filteredEvents.filter((event: any) => {
-        const eventDate = new Date(event.date || event.start_date);
-
-        switch (filter) {
-          case 'today':
-            return eventDate.toDateString() === now.toDateString();
-          case 'weekend': {
-            const dayOfWeek = now.getDay();
-            const daysUntilSaturday = (6 - dayOfWeek + 7) % 7 || 7;
-            const saturday = new Date(now);
-            saturday.setDate(now.getDate() + daysUntilSaturday);
-            saturday.setHours(0, 0, 0, 0);
-            const sunday = new Date(saturday);
-            sunday.setDate(saturday.getDate() + 1);
-            sunday.setHours(23, 59, 59, 999);
-            return eventDate >= saturday && eventDate <= sunday;
-          }
-          case 'week': {
-            const endOfWeek = new Date(now);
-            endOfWeek.setDate(now.getDate() + 7);
-            return eventDate <= endOfWeek;
-          }
-          case 'month': {
-            const endOfMonth = new Date(now);
-            endOfMonth.setMonth(now.getMonth() + 1);
-            return eventDate <= endOfMonth;
-          }
-          default:
-            return true;
-        }
-      });
+      const dates = recencyWindowDates(filter, now);
+      filteredEvents = filterByDates(filteredEvents as any[], dates);
     }
 
     // Transform events for frontend
@@ -153,6 +144,16 @@ export async function GET(request: NextRequest) {
         date: formatDate(eventDateRaw),
         rawDate: normalizeToISODate(eventDateRaw), // ISO format for filtering
         time: (event.time || event.start_time || '').toLowerCase().includes('tba') ? '' : (event.time || event.start_time || ''),
+        // The audit trail: the source's OWN time text, verbatim, plus the
+        // parsed values beside it. A stored time with an empty
+        // `raw_time_text` is a fabricated time — and the site-health check
+        // asserts exactly that.
+        raw_time_text: event.raw_time_text ?? null,
+        raw_date_text: event.raw_date_text ?? null,
+        start_time: event.start_time ?? null,
+        end_time: event.end_time ?? null,
+        source_name: event.source_name ?? null,
+        start_date: event.start_date ?? null,
         price: formatPrice(event.price, event.booking_method),
         isFree: !event.price || event.price === 'Free' || event.price.toLowerCase() === 'free',
         isFeatured: event.is_featured || false,

@@ -11,20 +11,21 @@ dotenv.config({ path: resolve(__dirname, '../../.env.local') });
 dotenv.config({ path: resolve(__dirname, '../../.env') });
 
 import { createClient } from '@supabase/supabase-js';
-import type { PlatinumlistEvent, DbEvent, ApiResponse } from './types.js';
+import type { PlatinumlistEvent, DbEvent } from './types.js';
 import {
-  fetchFromPlatinumlist,
   generateAffiliateUrl,
   generateSlug,
   cleanDescription,
   log,
-  sleep,
   isBahrainEvent,
   extractVenueFromImageUrl,
   detectCountry,
   extractCity,
 } from './utils.js';
-import { resolveSlugForUpsert } from '../../src/lib/slug.js';
+import { fetchPlatinumlistFeed } from './feed.js';
+import { resolveSlugForUpsert, classifyEvent, releaseStaleSourceUrl } from './shared.js';
+import { uploadEventFlyer } from './s3-flyer.js';
+import { mapWithConcurrency, FLYER_UPLOAD_CONCURRENCY } from './bounded-map.js';
 
 // Initialize Supabase client
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -64,35 +65,20 @@ function unixToTime(timestamp: number, timezone: string = 'Asia/Bahrain'): strin
 /**
  * Detect category from event name/description
  */
-function detectCategory(name: string, description: string): string {
-  const text = `${name} ${description}`.toLowerCase();
-
-  if (text.includes('concert') || text.includes('music') || text.includes('live band')) {
-    return 'concerts';
-  }
-  if (text.includes('comedy') || text.includes('stand-up') || text.includes('standup')) {
-    return 'comedy';
-  }
-  if (text.includes('club') || text.includes('party') || text.includes('dj') || text.includes('nightlife')) {
-    return 'nightlife';
-  }
-  if (text.includes('sport') || text.includes('football') || text.includes('racing') || text.includes('match')) {
-    return 'sports';
-  }
-  if (text.includes('theatre') || text.includes('theater') || text.includes('play') || text.includes('drama')) {
-    return 'cultural';
-  }
-  if (text.includes('family') || text.includes('kids') || text.includes('children')) {
-    return 'family';
-  }
-
-  return 'events';
+/*
+ * THE CATEGORY.
+ *
+ * The shared mapper, so every adapter classifies an event the same way.
+ * There is NO fallback: an unmapped event is UNCATEGORISED, never a guess.
+ */
+function detectCategory(name: string, description: string): string | null {
+  return classifyEvent(name, description).category;
 }
 
 /**
  * Transform Platinumlist event to database format
  */
-function transformEvent(event: PlatinumlistEvent): DbEvent {
+async function transformEvent(event: PlatinumlistEvent): Promise<DbEvent> {
   const price = event.price?.data?.price;
   const currency = event.price?.data?.currency || 'BHD';
 
@@ -127,6 +113,29 @@ function transformEvent(event: PlatinumlistEvent): DbEvent {
   const startDate = unixToDate(event.start, timezone);
   const startTime = unixToTime(event.start, timezone);
 
+  /*
+   * THE FLYER GOES INTO BAHRAIN NIGHTS' OWN S3 BUCKET.
+   *
+   * The row used to carry the source's own CDN URL - a hot link to
+   * somebody else's server, which can 404, can be slow, and disappears
+   * with their CDN.
+   *
+   * The uploader writes to the same place and in the same shape the
+   * site's existing uploaded posters use:
+   *
+   *     processed/scraped-events/platinumlist/<YYYY-MM>/<slug>-<hash>.<ext>
+   *
+   * If the upload fails, the SOURCE URL is kept rather than nothing - a
+   * remote image beats no image, and the next sync tries again.
+   */
+  const sourceFlyer = event.image_full?.src || event.image_big?.src || null;
+  const uploadedFlyer = await uploadEventFlyer(
+    sourceFlyer,
+    generateSlug(event.name, event.id),
+    'platinumlist'
+  );
+  const flyerUrl = uploadedFlyer || sourceFlyer;
+
   return {
     title: event.name,
     slug: generateSlug(event.name, event.id),
@@ -141,10 +150,33 @@ function transformEvent(event: PlatinumlistEvent): DbEvent {
     end_date: unixToDate(event.end, timezone),
     start_time: startTime,
     end_time: unixToTime(event.end, timezone),
+    /*
+     * THE REAL INSTANTS.
+     *
+     * Platinumlist gives `event.start` and `event.end` as UNIX
+     * timestamps. The date/time split above THROWS THAT PRECISION
+     * AWAY, and re-splitting a pair into a date and a time is what
+     * produced the overnight bug: a party from 20:00 Friday to 02:30
+     * Saturday became start_date=Friday, end_date=Saturday, and a
+     * date-granular filter then kept it until 23:59 on Saturday.
+     *
+     * So the timestamps are written DIRECTLY, from the source's own
+     * instants, and never reconstructed from the split pair.
+     *
+     * `end_at` is a NOT NULL column, and this script did not write it
+     * at all - so every insert failed with:
+     *
+     *     null value in column "end_at" of relation "events"
+     *     violates not-null constraint
+     *
+     * which is why 44 Bahrain events never reached the site.
+     */
+    starts_at: event.start ? new Date(event.start * 1000).toISOString() : null,
+    end_at: event.end ? new Date(event.end * 1000).toISOString() : null,
     price: priceString,
     price_currency: currency,
-    featured_image: event.image_full?.src || event.image_big?.src || null,
-    cover_url: event.image_full?.src || event.image_big?.src || null,
+    featured_image: flyerUrl,
+    cover_url: flyerUrl,
     booking_url: event.url,
     affiliate_url: generateAffiliateUrl(event.url),
     source_name: 'platinumlist',
@@ -162,57 +194,26 @@ function transformEvent(event: PlatinumlistEvent): DbEvent {
  * Fetch all events from Platinumlist API
  */
 async function fetchAllEvents(): Promise<PlatinumlistEvent[]> {
-  const allEvents: PlatinumlistEvent[] = [];
-  let page = 1;
-  const perPage = 50;
-  // Runaway guard only. The real end of the feed is decided by the API's own
-  // pagination metadata below -- NEVER by a hardcoded page count. A fixed cap
-  // silently truncates the feed the moment it grows, and because the feed is
-  // ordered oldest-first, the events that get dropped are the newest ones.
-  const maxPages = 2000; // runaway guard, not a page count
-  let hasMore = true;
+  // The feed is shared across all three sync phases -- it is fetched once per
+  // run and filtered per phase, instead of being walked three times over.
+  const feed = await fetchPlatinumlistFeed();
 
-  while (hasMore && page <= maxPages) {
-    log(`Fetching events page ${page}...`);
+  // Filter for Bahrain events that are not sold out and are not pure attractions
+  const bahrainEvents = feed.filter(e => {
+    // Must be from Bahrain
+    if (!isBahrainEvent(e)) return false;
 
-    const response = await fetchFromPlatinumlist<ApiResponse<PlatinumlistEvent>>(
-      `/events?page=${page}&per_page=${perPage}`
-    );
+    // Skip attractions (they go to attractions table)
+    if (e.is_attraction) return false;
 
-    if (!response || !response.data || response.data.length === 0) {
-      hasMore = false;
-      break;
-    }
+    // Must have tickets available (on sale)
+    if (e.status === 'sold out') return false;
 
-    // Filter for Bahrain events that are not sold out and are not pure attractions
-    const bahrainEvents = response.data.filter(e => {
-      // Must be from Bahrain
-      if (!isBahrainEvent(e)) return false;
+    return true;
+  });
 
-      // Skip attractions (they go to attractions table)
-      if (e.is_attraction) return false;
-
-      // Must have tickets available (on sale)
-      if (e.status === 'sold out') return false;
-
-      return true;
-    });
-
-    log(`Found ${bahrainEvents.length} Bahrain events on page ${page} (filtered from ${response.data.length})`);
-    allEvents.push(...bahrainEvents);
-
-    // Check pagination
-    if (response.meta?.pagination) {
-      hasMore = page < response.meta.pagination.total_pages;
-    } else {
-      hasMore = response.data.length === perPage;
-    }
-
-    page++;
-    await sleep(300); // Rate limiting
-  }
-
-  return allEvents;
+  log(`Found ${bahrainEvents.length} Bahrain events (filtered from ${feed.length})`);
+  return bahrainEvents;
 }
 
 /**
@@ -224,12 +225,64 @@ async function upsertEvents(events: DbEvent[]): Promise<{ inserted: number; upda
   for (const event of events) {
     try {
       // Check if event exists by source_event_id (Platinumlist ID)
+      /*
+       * FIND THE ROW, BY THE SOURCE'S OWN ID.
+       *
+       * The lookup used to require `source_name = 'platinumlist'`. But a row
+       * that the bahrain.com scraper ALSO found carries the MERGED source
+       * name:
+       *
+       *     source_name = 'platinumlist+bahrain_calendar'
+       *
+       * So the lookup missed it, the script tried to INSERT a second row
+       * for the same event, and the insert failed on a unique constraint:
+       *
+       *     duplicate key value violates unique constraint "events_slug_key"
+       *     duplicate key value violates unique constraint "events_source_url_unique"
+       *
+       * The source_event_id is the natural key - it is Platinumlist's own
+       * id for the event, and no other row can have it. So it is looked up
+       * on its own, and a merged row is UPDATED rather than duplicated.
+       */
       const { data: existing } = await supabase
         .from('events')
-        .select('id,slug')
-        .eq('source_name', 'platinumlist')
+        .select('id,slug,source_name')
         .eq('source_event_id', event.source_event_id)
-        .single();
+        .not('source_name', 'is', null)
+        .limit(1)
+        .maybeSingle();
+/*
+       * RELEASE THE URL, IF THE SOURCE GAVE IT TO SOMEBODY ELSE.
+       *
+       * Platinumlist points an old listing's URL at the NEW event when it
+       * renames one, so a URL can already belong to a DIFFERENT
+       * source_event_id than the one we are writing. The write then fails
+       * on a unique constraint and the event never reaches the site.
+       *
+       * THE URL BELONGS TO THE EVENT THAT OWNS IT UPSTREAM.
+       *
+       *   - if the other row has FINISHED, its URL is cleared. It keeps
+       *     its page - it is hidden and inactive - but it no longer claims
+       *     a URL that belongs to somebody else.
+       *   - if the other row is still UPCOMING, it is left alone and the
+       *     conflict is reported. Two live events cannot share one URL,
+       *     and which of them the organiser means is not ours to guess.
+       *
+       * IT RUNS BEFORE BOTH THE UPDATE AND THE INSERT.
+       *
+       * The conflict is with a row that has a DIFFERENT source_event_id,
+       * so the row we are writing may not exist yet at all - and then the
+       * insert is the path that collides. Releasing only on the update
+       * path left every INSERT failing on a recycled URL.
+       */
+      await releaseStaleSourceUrl(
+        supabase,
+        event.source_url,
+        existing?.id ?? null,
+        new Date().toISOString().slice(0, 10)
+      );
+
+
 
       if (existing) {
         // KEEP THE ORIGINAL SLUG.
@@ -344,7 +397,29 @@ export async function fetchEvents(): Promise<void> {
     } else {
       // Step 2: Transform events
       log('Transforming events...', 'info');
-      const dbEvents = apiEvents.map(transformEvent);
+      /*
+       * THE TRANSFORMS RUN A FEW AT A TIME.
+       *
+       * The transform uploads the flyer to our own S3 bucket, so it does
+       * two network round trips per event. Running them all at once
+       * opened 615 simultaneous downloads AND 615 simultaneous PUTs on
+       * the international sync, swamped the connection pool, and every
+       * one of them timed out:
+       *
+       *     [flyer] the upload failed for ...: TimeoutError
+       *
+       * 485 of them, in the same few milliseconds. And because the
+       * uploader falls back to the source url on failure, the sync still
+       * reported success - with every flyer still hot linked.
+       *
+       * A small worker pool keeps the pool healthy and each request
+       * gets the connection to itself.
+       */
+      const dbEvents = await mapWithConcurrency(
+        apiEvents,
+        FLYER_UPLOAD_CONCURRENCY,
+        transformEvent
+      );
       log(`Transformed ${dbEvents.length} events`, 'success');
 
       // Step 3: Upsert to database

@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import SurfaceSurpriseMe from '@/components/home/SurfaceSurpriseMe';
 import { cardClickHandler } from '@/lib/crawlable-card';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Filter, MapPin, ExternalLink, X } from 'lucide-react';
@@ -9,6 +11,7 @@ import Image from 'next/image';
 import { useTranslation } from '@/lib/i18n/TranslationContext';
 import AttractionModal, { AttractionData } from './AttractionModal';
 import { RelatedGuides } from '@/components/SEO';
+import { resolveAttractionCategory, requestedAttractionCategory } from '@/lib/attractions/category';
 
 export interface Attraction {
   id: string;
@@ -34,6 +37,14 @@ export interface Attraction {
 interface AttractionsPageClientProps {
   initialAttractions: Attraction[];
   categories: string[];
+  /**
+   * The resolved category, resolved on the SERVER by the same resolver the
+   * client uses. Null when the URL asked for none, or for one that does not
+   * exist.
+   */
+  initialCategory?: string | null;
+  /** TRUE when the URL asked for a category at all. */
+  categoryRequested?: boolean;
 }
 
 const categoryIcons: Record<string, string> = {
@@ -72,10 +83,53 @@ const categoryLabels: Record<string, string> = {
   'family-kids': 'Family & Kids',
 };
 
-export default function AttractionsPageClient({ initialAttractions, categories }: AttractionsPageClientProps) {
+/**
+ * THE CATEGORY SLUGS THE LINKS IN THE WILD USE.
+ *
+ * The header dropdown links to `/attractions?category=tour`,
+ * `?category=boat-tour`, `?category=indoor` — singular, and not the strings
+ * the `attractions.category` column actually stores (`tours`, `boat-tours`,
+ * `indoor-activities`). Those links used to land on the unfiltered page
+ * because the page never read the parameter at all; now that it does, a slug
+ * that does not match a stored category would filter to ZERO results.
+ *
+ * The resolver lives in `@/lib/attractions/category` so the SERVER and the
+ * CLIENT resolve a slug the same way. Two alias tables would drift, and the
+ * drift would show up as a flash of the wrong category.
+ */
+
+export default function AttractionsPageClient({
+  initialAttractions,
+  categories,
+  initialCategory = null,
+  categoryRequested: initialCategoryRequested = false,
+}: AttractionsPageClientProps) {
   const { t } = useTranslation();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  /*
+   * THE CATEGORY FILTER IS READ FROM THE URL.
+   *
+   * `/attractions?category=water-sports` used to render the whole list: the
+   * header dropdown links to exactly that shape, so every one of those links
+   * silently showed everything. The category now comes from the URL, and it
+   * is written back to the URL when the visitor picks one — so the view is
+   * shareable, survives a refresh, and can be crawled.
+   *
+   * The INITIAL value comes from the server (`initialCategory`) rather than
+   * from `useSearchParams()`, because the server rendered the HTML for that
+   * category. Reading it from the URL on the client would make the first
+   * client render disagree with the server's HTML.
+   */
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(initialCategory);
+  /*
+   * TRUE when the URL asked for a category at all — even one that does not
+   * exist. It separates "no filter" from "a filter we cannot satisfy", so
+   * the page can say so instead of showing everything.
+   */
+  const [categoryRequested, setCategoryRequested] = useState<boolean>(initialCategoryRequested);
   const [showFilters, setShowFilters] = useState(false);
   const [selectedAttraction, setSelectedAttraction] = useState<Attraction | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -92,8 +146,45 @@ export default function AttractionsPageClient({ initialAttractions, categories }
     setSelectedAttraction(null);
   };
 
+  /**
+   * THE CATEGORY SELECTION IS WRITTEN TO THE URL.
+   *
+   * Same shape as /events and /places: the URL is the state. A visitor who
+   * picks "Water Sports" gets a link they can share, and the back button
+   * works. `router.replace` (not `push`) so picking a filter does not pile
+   * up history entries.
+   */
+  const selectCategory = (next: string | null) => {
+    setSelectedCategory(next);
+    const params = new URLSearchParams(searchParams?.toString() || '');
+    if (next) {
+      params.set('category', next);
+    } else {
+      params.delete('category');
+    }
+    const query = params.toString();
+    // `usePathname()` is typed `string | null` — it is never null inside a
+    // mounted route, but the type says it might be, and `router.replace`
+    // will not take a null href.
+    const base = pathname ?? '/attractions';
+    router.replace(query ? `${base}?${query}` : base, { scroll: false });
+  };
+
+  // Keep the filter in step with the URL when it changes underneath us
+  // (back/forward, or a link into a filtered view).
+  useEffect(() => {
+    const raw = requestedAttractionCategory(searchParams?.get('category'));
+    const fromUrl = resolveAttractionCategory(raw, categories);
+    setCategoryRequested(!!raw);
+    setSelectedCategory(prev => (prev === fromUrl ? prev : fromUrl));
+  }, [searchParams, categories]);
   // Filter attractions based on search and category
   const filteredAttractions = useMemo(() => {
+    // A category was asked for and could not be resolved to one we have.
+    // The result is nothing — NOT everything. A "Desert Safari" link that
+    // renders every attraction is a lie about what the page contains.
+    if (categoryRequested && !selectedCategory) return [];
+
     return initialAttractions.filter(attraction => {
       // Search filter
       if (searchQuery) {
@@ -113,7 +204,7 @@ export default function AttractionsPageClient({ initialAttractions, categories }
 
       return true;
     });
-  }, [initialAttractions, searchQuery, selectedCategory]);
+  }, [initialAttractions, searchQuery, selectedCategory, categoryRequested]);
 
   const getCategoryLabel = (cat: string) => {
     const label = categoryLabels[cat];
@@ -185,7 +276,7 @@ export default function AttractionsPageClient({ initialAttractions, categories }
             {/* Category Pills */}
             <div className="flex flex-wrap gap-2">
               <button
-                onClick={() => setSelectedCategory(null)}
+                onClick={() => selectCategory(null)}
                 className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
                   !selectedCategory
                     ? 'bg-teal-500 text-white'
@@ -197,7 +288,7 @@ export default function AttractionsPageClient({ initialAttractions, categories }
               {categories.map((cat) => (
                 <button
                   key={cat}
-                  onClick={() => setSelectedCategory(cat === selectedCategory ? null : cat)}
+                  onClick={() => selectCategory(cat === selectedCategory ? null : cat)}
                   className={`px-4 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-2 ${
                     selectedCategory === cat
                       ? 'bg-teal-500 text-white'
@@ -303,21 +394,25 @@ export default function AttractionsPageClient({ initialAttractions, categories }
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
               >
-                <div className="text-6xl mb-4">🔍</div>
+                <div className="text-6xl mb-4">{categoryRequested && !selectedCategory ? '🧭' : '🔍'}</div>
                 <h3 className="text-2xl font-bold text-white mb-2">
-                  No attractions found
+                  {categoryRequested && !selectedCategory
+                    ? 'Nothing in this category yet'
+                    : 'No attractions found'}
                 </h3>
                 <p className="text-gray-400 mb-6">
-                  Try adjusting your search or filters
+                  {categoryRequested && !selectedCategory
+                    ? 'We have no attractions listed in this category right now. Browse everything instead.'
+                    : 'Try adjusting your search or filters'}
                 </p>
                 <button
                   onClick={() => {
                     setSearchQuery('');
-                    setSelectedCategory(null);
+                    selectCategory(null);
                   }}
                   className="px-6 py-3 bg-teal-500 text-white rounded-full font-medium hover:bg-teal-600 transition-colors"
                 >
-                  Clear Filters
+                  {categoryRequested && !selectedCategory ? 'Browse all attractions' : 'Clear Filters'}
                 </button>
               </motion.div>
             )}
@@ -357,6 +452,28 @@ export default function AttractionsPageClient({ initialAttractions, categories }
         attraction={selectedAttraction as AttractionData | null}
         isOpen={isModalOpen}
         onClose={handleCloseModal}
+      />
+
+      {/*
+       * SURPRISE ME — scoped to THIS surface's filtered set.
+       *
+       * Only ACTIVE attractions are offered: the attraction detail page
+       * looks its row up with `.eq('slug', slug).eq('is_active', true)`,
+       * so an inactive attraction links to a 404.
+       */}
+      <SurfaceSurpriseMe
+        kind="attractions"
+        options={filteredAttractions.map((attraction) => ({
+          type: 'attraction' as const,
+          id: attraction.id,
+          title: attraction.title,
+          slug: attraction.slug,
+          image: attraction.cover_url || attraction.image_url || '',
+          venue: attraction.venue || attraction.location || undefined,
+          category: attraction.category || 'Attraction',
+          href: `/attractions/${attraction.slug}`,
+          country: 'Bahrain',
+        }))}
       />
     </div>
   );

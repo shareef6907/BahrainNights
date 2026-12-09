@@ -1,5 +1,5 @@
 import { supabaseAdmin } from '@/lib/supabase';
-import { endAtAfterNow } from '@/lib/utils/event-filter';
+import { getLiveEventCounts } from '@/lib/events/counts';
 import HomePageClient, { HomepageMovie, TodayEvent } from '@/components/home/HomePageClient';
 import { getInternationalCountrySummaries } from '@/lib/international-events';
 import { getBookingUrlsByMovie } from '@/lib/cinema/booking-urls';
@@ -50,7 +50,7 @@ async function getTodayEvents(): Promise<TodayEvent[]> {
 
   // First pass: get one event per category (from soonest events)
   for (const category of categoryOrder) {
-    if (events.length >= 4) break;
+    if (events.length >= 8) break;
     const event = upcomingEvents.find(e => e.category === category && !seenCategories.has(e.category));
     if (event) {
       seenCategories.add(event.category);
@@ -72,10 +72,10 @@ async function getTodayEvents(): Promise<TodayEvent[]> {
   }
 
   // Second pass: fill remaining slots with soonest events
-  if (events.length < 4) {
+  if (events.length < 8) {
     const existingIds = new Set(events.map(e => e.id));
     for (const event of upcomingEvents) {
-      if (events.length >= 4) break;
+      if (events.length >= 8) break;
       if (!existingIds.has(event.id)) {
         const catInfo = categoryDisplay[event.category] || { label: event.category, icon: '📅' };
         events.push({
@@ -113,7 +113,7 @@ async function getMovies(): Promise<HomepageMovie[]> {
     // Must have a valid poster URL (starts with http)
     .like('poster_url', 'http%')
     .order('tmdb_rating', { ascending: false })
-    .limit(12); // Fetch more to filter duplicates
+    .limit(16); // Fetch more to filter duplicates and placeholder posters
 
   if (error) {
     console.error('Error fetching movies:', error);
@@ -139,223 +139,13 @@ async function getMovies(): Promise<HomepageMovie[]> {
     return true;
   });
 
-  return uniqueMovies.slice(0, 4);
-}
-
-// Fetch international events for homepage section
-async function getInternationalEvents() {
-  const today = new Date().toISOString().split('T')[0];
-
-  // Fetch events including ongoing ones (end_date in future)
-  // Filter: start_date >= today OR date >= today OR end_date >= today
-  const { data, error } = await supabaseAdmin
-    .from('events')
-    .select(`
-      id,
-      title,
-      slug,
-      description,
-      category,
-      venue_name,
-      date,
-      time,
-      start_date,
-      start_time,
-      end_date,
-      featured_image,
-      cover_url,
-      affiliate_url,
-      country,
-      city
-    `)
-    .neq('country', 'Bahrain')
-    .eq('status', 'published')
-    .eq('is_active', true)
-    .or(`start_date.gte.${today},date.gte.${today}`)
-    .order('start_date', { ascending: true, nullsFirst: false })
-    .limit(12);
-
-  if (error) {
-    console.error('Error fetching international events:', error);
-    return [];
-  }
-
-  // Post-process: filter out events with start_date more than 6 months in the past
-  const sixMonthsAgo = new Date();
-  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-  const sixMonthsAgoStr = sixMonthsAgo.toISOString().split('T')[0];
-
-  const filteredEvents = (data || [])
-    .filter(event => {
-      const startDate = event.start_date || event.date;
-      return startDate >= sixMonthsAgoStr;
-    })
-    // Descriptions come from scraped feeds — cap the length before they are
-    // serialised into the server-rendered HTML.
-    .map(event => ({
-      ...event,
-      description: event.description ? event.description.slice(0, 400) : event.description,
-    }))
-    .sort((a, b) => {
-      const getDisplayDate = (e: typeof a) => {
-        const start = e.start_date || e.date;
-        const end = e.end_date;
-        if (start >= today) return start;
-        if (end && end >= today) return end;
-        return start;
-      };
-      return getDisplayDate(a).localeCompare(getDisplayDate(b));
-    });
-
-  // Diversify by country: ensure we show events from different countries
-  // Take one event from each country first, then fill remaining slots
-  const countryPriority = ['UAE', 'Saudi Arabia', 'Qatar', 'UK', 'Egypt', 'Türkiye'];
-  const seenCountries = new Set<string>();
-  const diverseEvents: typeof filteredEvents = [];
-
-  // First pass: get one event per country (in priority order)
-  for (const country of countryPriority) {
-    const event = filteredEvents.find(e => e.country === country && !seenCountries.has(e.country));
-    if (event) {
-      seenCountries.add(event.country);
-      diverseEvents.push(event);
-    }
-  }
-
-  // Second pass: add any remaining countries not in priority list
-  for (const event of filteredEvents) {
-    if (!seenCountries.has(event.country)) {
-      seenCountries.add(event.country);
-      diverseEvents.push(event);
-    }
-  }
-
-  // Third pass: fill remaining slots with events from any country
-  const diverseEventIds = new Set(diverseEvents.map(e => e.id));
-  for (const event of filteredEvents) {
-    if (!diverseEventIds.has(event.id)) {
-      diverseEvents.push(event);
-    }
-  }
-
-  return diverseEvents;
+  // Homepage payload cap (Phase 4): at most 8 cinema cards on first paint.
+  // The section header links to /cinema for the rest.
+  return uniqueMovies.slice(0, 8);
 }
 
 // Fetch live event counts matching /events and /international sources
-async function getLiveEventCounts() {
-  const today = new Date().toISOString().split('T')[0];
-  
-  try {
-    // Local count: same filter as /events page (current/upcoming Bahrain events)
-    const localResult = await supabaseAdmin
-      .from('events')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'published')
-      .eq('is_hidden', false)
-      .eq('country', 'Bahrain')
-      .or(`start_date.gte.${today},date.gte.${today}`);
-
-    // International count: same filter as /international page (non-Bahrain, active, current)
-    const internationalResult = await supabaseAdmin
-      .from('events')
-      .select('id', { count: 'exact', head: true })
-      .neq('country', 'Bahrain')
-      .eq('status', 'published')
-      .eq('is_active', true)
-      .or(`start_date.gte.${today},date.gte.${today}`);
-
-    return {
-      local: localResult.count || 0,
-      international: internationalResult.count || 0,
-    };
-  } catch (error) {
-    console.error('Error fetching live event counts:', error);
-    return { local: 0, international: 0 };
-  }
-}
-
 // Fetch stats for the homepage
-async function getStats() {
-  const defaultStats = { events: 0, venues: 0, cinema: 0, offers: 0, explore: 0, attractions: 0, blog: 0 };
-
-  try {
-    // Fetch counts in parallel (only Bahrain events for event count)
-    const [eventsResult, venuesResult, moviesResult, attractionsResult, blogResult] = await Promise.all([
-      supabaseAdmin.from('events').select('id', { count: 'exact', head: true }).eq('status', 'published').eq('is_hidden', false).eq('country', 'Bahrain'),
-      supabaseAdmin.from('venues').select('id', { count: 'exact', head: true }),
-      supabaseAdmin.from('movies').select('id', { count: 'exact', head: true }).eq('is_now_showing', true),
-      supabaseAdmin.from('attractions').select('id', { count: 'exact', head: true }).eq('is_active', true),
-      supabaseAdmin.from('blog_articles').select('id', { count: 'exact', head: true }).eq('status', 'published'),
-    ]);
-
-    return {
-      events: eventsResult.count || 0,
-      venues: venuesResult.count || 0,
-      cinema: moviesResult.count || 0,
-      offers: 0, // Will be added later
-      explore: 0, // Will be added later
-      attractions: attractionsResult.count || 0,
-      blog: blogResult.count || 0,
-    };
-  } catch (error) {
-    console.error('Error fetching stats:', error);
-    return defaultStats;
-  }
-}
-
-// Fetch happening now events (events happening today)
-async function getHappeningNowEvents() {
-  const today = new Date().toISOString().split('T')[0];
-  
-  const { data, error } = await supabaseAdmin
-    .from('events')
-    .select('id, title, slug, venue_name, cover_url, category, date, time, end_time, affiliate_url, booking_url, source_url')
-    .eq('status', 'published')
-    .eq('is_hidden', false)
-    .eq('country', 'Bahrain')
-    .eq('date', today)
-    .order('time', { ascending: true })
-    .limit(6);
-
-  if (error) {
-    console.error('Error fetching happening now events:', error);
-    return [];
-  }
-
-  return data || [];
-}
-
-// Fetch trending data for Trending This Week section
-async function getTrendingData() {
-  const today = new Date().toISOString().split('T')[0];
-  
-  const [venuesResult, eventsResult] = await Promise.all([
-    // Top 5 venues by view count
-    supabaseAdmin
-      .from('venues')
-      .select('id, name, slug, category, area, rating, image_url, view_count')
-      .eq('status', 'approved')
-      .order('view_count', { ascending: false })
-      .limit(5),
-    // Top 3 upcoming events by view count  
-    supabaseAdmin
-      .from('events')
-      .select('id, title, slug, venue_name, date, cover_url, view_count')
-      .eq('status', 'published')
-      .eq('is_hidden', false)
-      .eq('country', 'Bahrain')
-      .gte('date', today)
-      .gt('end_at', endAtAfterNow())
-      .order('view_count', { ascending: false })
-      .limit(3),
-  ]);
-
-  return {
-    venues: venuesResult.data || [],
-    events: eventsResult.data || [],
-  };
-}
-
 // Fetch surprise me data (random events, places, attractions)
 async function getSurpriseData() {
   const today = new Date().toISOString().split('T')[0];
@@ -364,23 +154,37 @@ async function getSurpriseData() {
     // Random upcoming events
     supabaseAdmin
       .from('events')
-      .select('id, title, slug, venue_name, cover_url, category, time')
+      .select('id, title, slug, venue_name, cover_url, category, time, country')
       .eq('status', 'published')
       .eq('is_hidden', false)
       .eq('country', 'Bahrain')
-      .gte('date', today)
-      .limit(8),
-    // Random venues/places
+      .gt('end_at', new Date().toISOString())
+      .limit(50),
+    /*
+     * RANDOM VENUES / PLACES.
+     *
+     * Only APPROVED, VISIBLE venues — the same rows /api/public/venues
+     * returns. Before this, the picker could offer a venue that the Places
+     * page does not list at all.
+     */
     supabaseAdmin
       .from('venues')
       .select('id, name, slug, cover_url, category')
-      .limit(8),
-    // Random attractions
+      .eq('status', 'approved')
+      .eq('is_hidden', false)
+      .limit(50),
+    /*
+     * RANDOM ATTRACTIONS — ACTIVE ONLY.
+     *
+     * The attraction detail page looks the row up with
+     * `.eq('slug', slug).eq('is_active', true)`, so an inactive attraction
+     * links to a 404. 79 of the 116 attraction rows are inactive.
+     */
     supabaseAdmin
       .from('attractions')
       .select('id, name, slug, featured_image, category')
       .eq('is_active', true)
-      .limit(8),
+      .limit(50),
   ]);
 
   const events = (eventsResult.data || []).map(e => ({
@@ -388,11 +192,12 @@ async function getSurpriseData() {
     id: e.id,
     title: e.title,
     slug: e.slug,
-    image: e.cover_url || '/images/event-placeholder.jpg',
+    image: e.cover_url || '/images/event-placeholder.svg',
     venue: e.venue_name,
     category: e.category || 'Event',
     time: e.time,
     href: `/events/${e.slug}`,
+    country: e.country || 'Bahrain',
   }));
 
   const places = (venuesResult.data || []).map(v => ({
@@ -400,9 +205,12 @@ async function getSurpriseData() {
     id: v.id,
     title: v.name,
     slug: v.slug,
-    image: v.cover_url || '/images/venue-placeholder.jpg',
+    image: v.cover_url || '/placeholder-venue.svg',
     category: v.category || 'Venue',
-    href: `/venues/${v.slug}`,
+    // NOT /venues/<slug>: there is no [slug] route under /venues, so EVERY
+    // place "surprise" was a 404. The Places detail route is /places/<slug>.
+    href: `/places/${v.slug}`,
+    country: 'Bahrain',
   }));
 
   const attractions = (attractionsResult.data || []).map(a => ({
@@ -410,9 +218,10 @@ async function getSurpriseData() {
     id: a.id,
     title: a.name,
     slug: a.slug,
-    image: a.featured_image || '/images/attraction-placeholder.jpg',
+    image: a.featured_image || '/images/attraction-placeholder.svg',
     category: a.category || 'Attraction',
     href: `/attractions/${a.slug}`,
+    country: 'Bahrain',
   }));
 
   return { events, places, attractions };
@@ -421,14 +230,10 @@ async function getSurpriseData() {
 // Server Component - data is fetched BEFORE the page renders
 export default async function BahrainNightsHomepage() {
   // Fetch all data on the server - NO loading state needed!
-  const [movies, stats, todayEvents, internationalEvents, happeningNowEvents, surpriseData, trendingData, liveEventCounts, internationalCountries] = await Promise.all([
+  const [movies, todayEvents, surpriseData, liveEventCounts, internationalCountries] = await Promise.all([
     getMovies(),
-    getStats(),
     getTodayEvents(),
-    getInternationalEvents(),
-    getHappeningNowEvents(),
     getSurpriseData(),
-    getTrendingData(),
     getLiveEventCounts(),
     getInternationalCountrySummaries(),
   ]);
@@ -445,13 +250,10 @@ export default async function BahrainNightsHomepage() {
   return (
     <HomePageClient
       initialMovies={moviesWithUrls}
-      initialStats={stats}
       initialTodayEvents={todayEvents}
-      initialInternationalEvents={internationalEvents}
+      initialInternationalEvents={liveEventCounts.internationalEvents}
       initialInternationalCountries={internationalCountries}
-      initialHappeningNowEvents={happeningNowEvents}
       initialSurpriseData={surpriseData}
-      initialTrendingData={trendingData}
       initialLiveEventCounts={liveEventCounts}
     />
   );

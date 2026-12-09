@@ -8,7 +8,23 @@ on:
     # Allow manual trigger from GitHub Actions UI
 
 env:
-  NODE_VERSION: '20'
+  # NODE 22, NOT 20.
+  #
+  # The AWS SDK warns about this on every run:
+  #
+  #   Warning: NodeVersionSupportWarning: The AWS SDK for JavaScript (v3)
+  #   versions published after the first week of January 2027
+  #   will require node >=22. You are running node v20.20.2.
+  #
+  # And it is not only a warning. On node 20 the SDK's PUT timed out
+  # for every single flyer - 75 of them, all at once - while the SAME
+  # code, on node 22, uploaded all 75 with 0 failures:
+  #
+  #   [flyer] uploaded ...  the download 418ms  the PUT 1590ms  92121B
+  #
+  # The download was already over node's native https by then, so the
+  # only thing left was the PUT - and that is the SDK's own http stack.
+  NODE_VERSION: '22'
 
 jobs:
   sync:
@@ -17,7 +33,7 @@ jobs:
     # not broken today, but pinning it removes the class of surprise.
     runs-on: ubuntu-24.04
     name: Sync Bahrain & International Events
-    timeout-minutes: 30  # Increased for international events
+    timeout-minutes: 60  # Headroom: the sync walks a large API feed and upserts every row
 
     steps:
       - name: Checkout repository
@@ -39,6 +55,36 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # The flyers are uploaded to Bahrain Nights' own S3 bucket, so
+          # the rows carry OUR url rather than a hot link to the source's
+          # CDN. Without these the upload cannot happen and the row falls
+          # back to the source url - which is better than no image, but it
+          # is not ours.
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          # THE CDN URL NAMES THE BUCKET AND ITS REGION.
+          #
+          # AWS_REGION was set on 29 December 2025 and points at
+          # ap-northeast-2, while the bucket the site serves its images
+          # from lives in me-south-1. A PUT to the wrong region's endpoint
+          # for a bucket that is not there times out:
+          #
+          #   connect ETIMEDOUT 3.5.220.18:443
+          #
+          # 3.5.220.18 is in AWS's ap-northeast-2 range. The bucket is
+          # not there. So the uploader reads the bucket AND the region
+          # out of this url, and the two can no longer disagree.
+          NEXT_PUBLIC_CDN_URL: ${{ secrets.NEXT_PUBLIC_CDN_URL }}
+          # THE BUCKET THE SITE READS ITS IMAGES FROM.
+          #
+          # The uploader prefers this over the AWS_REGION setting, and
+          # it has to: AWS_REGION points at ap-northeast-2, while the
+          # bucket the site serves from is bahrainnights-production-us
+          # in us-east-1. Without this the uploader falls back to
+          # AWS_REGION and every PUT times out.
+          NEXT_PUBLIC_S3_URL: ${{ secrets.NEXT_PUBLIC_S3_URL }}
         run: |
           echo "🌙 Starting BahrainNights Platinumlist Sync"
           echo "🇧🇭 Bahrain Events & Attractions"

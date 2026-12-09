@@ -58,6 +58,12 @@ interface Country {
 
 interface Props {
   events: InternationalEvent[];
+  /**
+   * THE COUNT — passed in from the server, which took it from the SAME list
+   * it renders. The "All Countries (N)" header is the length of the list
+   * beneath it, by construction.
+   */
+  totalCount?: number;
   eventsByCountry: Record<string, InternationalEvent[]>;
   countries: Country[];
   /** Trailer films for the header hero, resolved on the server. */
@@ -69,6 +75,7 @@ export default function InternationalPageClient({
   eventsByCountry,
   countries,
   trailerFilms = [],
+  totalCount,
 }: Props) {
   const { t } = useTranslation();
   const [selectedEvent, setSelectedEvent] = useState<InternationalEvent | null>(null);
@@ -131,7 +138,7 @@ export default function InternationalPageClient({
       {/* Hero Section */}
       <div className="relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-r from-purple-900/50 via-blue-900/50 to-teal-900/50" />
-        <div className="absolute inset-0 bg-[url('/images/world-map-dots.png')] opacity-10" />
+        <div className="absolute inset-0 bg-[url('/images/world-map-dots.svg')] opacity-10" />
 
         <div className="relative container mx-auto px-4 py-20 text-center">
           <motion.div
@@ -172,7 +179,7 @@ export default function InternationalPageClient({
                   : 'bg-gray-700/50 text-gray-300 hover:bg-gray-600/50 active:bg-gray-500/50'
               }`}
             >
-              All Countries ({events.length})
+              All Countries ({totalCount ?? events.length})
             </button>
             {countries
               .filter(country => (eventsByCountry[country.name] || []).length > 0)
@@ -237,7 +244,7 @@ export default function InternationalPageClient({
                     {/* Image */}
                     <div className="relative aspect-[4/3] overflow-hidden">
                       <Image
-                        src={event.featured_image || event.cover_url || '/images/event-placeholder.jpg'}
+                        src={event.featured_image || event.cover_url || '/images/event-placeholder.svg'}
                         alt={event.title}
                         fill
                         className="object-cover transition-transform duration-500 group-hover:scale-110"

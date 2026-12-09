@@ -1,6 +1,7 @@
 import { OG_IMAGES } from '@/lib/og';
 import { Suspense } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import { applyLocalEventFilter } from '@/lib/events/counts';
 import EventsPageClient, { Event, Attraction } from '@/components/events/EventsPageClient';
 import InternationalEventsSection from '@/components/events/InternationalEventsSection';
 import EventListSchema from '@/components/SEO/EventListSchema';
@@ -121,13 +122,17 @@ async function getEvents(): Promise<Event[]> {
    * there is no fallback chain to get wrong. A row with a null end_at
    * would be EXPIRED - fail closed, never open.
    */
-  const { data, error } = await supabase
-    .from('events')
+  /*
+   * THE SHARED LOCAL EVENT FILTER.
+   *
+   * The counter and this listing must never disagree, so neither of them
+   * writes its own filter: both call `applyLocalEventFilter()`.
+   */
+  const { data, error } = await applyLocalEventFilter(
+    supabase
+      .from('events')
       .select(PUBLIC_EVENT_LISTING_SELECT)
-    .eq('status', 'published')
-    .eq('is_hidden', false)
-    .eq('country', 'Bahrain')
-    .gt('end_at', new Date().toISOString())
+  )
       .order('end_at', { ascending: true, nullsFirst: false })
       .order('id', { ascending: true });
 
@@ -321,8 +326,8 @@ function mapEvents(data: any[]) {
       title: event.title || 'Untitled Event',
       slug: event.slug || event.id,
       description: event.description || '',
-      image: event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.jpg',
-      coverUrl: event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.jpg',
+      image: event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.svg',
+      coverUrl: event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.svg',
       category: event.category || 'general',
       categoryColor: getCategoryColor(event.category),
       venue: event.venue_name || event.venue || 'Venue TBA',
@@ -379,7 +384,7 @@ async function getAttractions(): Promise<Attraction[]> {
     name: attraction.name,
     slug: attraction.slug || attraction.id,
     description: attraction.short_description || attraction.description?.substring(0, 200) || '',
-    image: attraction.image_url || '/images/event-placeholder.jpg',
+    image: attraction.image_url || '/images/event-placeholder.svg',
     area: attraction.area || 'Bahrain',
     priceFrom: attraction.price_from,
     priceRange: attraction.price_range,
@@ -574,18 +579,41 @@ export default async function EventsPage() {
         pageDescription="Discover concerts, nightlife, comedy, and more events in Bahrain"
         pageUrl="https://www.bahrainnights.com/events"
       />
+      {/*
+       * THE LOCAL EVENTS AND THE INTERNATIONAL SECTION SHARE ONE BOUNDARY.
+       *
+       * The international section used to sit OUTSIDE the Suspense
+       * boundary, so it rendered into the HTML immediately while the
+       * local event grid was still streaming behind the boundary.
+       *
+       * The measured order in the served HTML:
+       *
+       *     char   14,171   the international section's markup
+       *     char  111,296   the local grid's markup
+       *
+       * So the browser painted INTERNATIONAL EVENTS FIRST and then
+       * swapped in the local ones. That is the flash: opening /events
+       * showed the Middle East for a split second, then glitched to
+       * Bahrain.
+       *
+       * Both are now inside the same boundary, so the local grid - the
+       * page's actual subject - is the first thing painted, and the
+       * international section arrives with it.
+       *
+       * The ORDER inside the boundary is unchanged, so the finished page
+       * looks exactly as it did. This changes WHEN they arrive, not
+       * WHAT they are.
+       */}
       <Suspense fallback={null}>
         <EventsPageClient initialEvents={events} familyAttractions={attractions} />
+        {internationalData.events.length > 0 && (
+          <InternationalEventsSection
+            events={internationalData.events}
+            eventsByCountry={internationalData.eventsByCountry}
+            countries={internationalData.countries}
+          />
+        )}
       </Suspense>
-      
-      {/* International Events Section */}
-      {internationalData.events.length > 0 && (
-        <InternationalEventsSection
-          events={internationalData.events}
-          eventsByCountry={internationalData.eventsByCountry}
-          countries={internationalData.countries}
-        />
-      )}
       
       <EventServicesPromo />
       <InternalLinks title="Explore Bahrain" links={dedupeLinks(eventLinks, guideLinks, placeLinks)} />

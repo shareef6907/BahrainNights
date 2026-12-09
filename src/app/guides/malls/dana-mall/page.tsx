@@ -10,7 +10,7 @@ import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
 
 export const metadata: Metadata = {
   title: 'Dana Mall Sanabis - Shopping & Cinema Guide 2026',
-  description: 'Complete guide to Dana Mall in Sanabis, Bahrain. 100+ stores, Lulu Hypermarket, EPIX Cinemas with 10 screens, 1,800 free parking spaces and hours.',
+  description: 'Complete guide to Dana Mall in Sanabis, Bahrain. 100+ stores, Lulu Hypermarket, EPIX Cinemas with 10 screens and 1,800 free parking spaces.',
   keywords: 'Dana Mall Bahrain, Dana Mall Sanabis, shopping mall Seef, Lulu Hypermarket Dana Mall, EPIX Cinemas Bahrain, malls in Bahrain, budget shopping Bahrain',
   openGraph: {
     title: 'Dana Mall Sanabis - Shopping & Cinema Guide 2026',
@@ -30,13 +30,7 @@ const mallInfo = {
   tagline: 'Sanabis\'s community mall, built around a hypermarket',
   address: 'Sanabis, Seef District, Manama, Kingdom of Bahrain',
   website: 'https://danamallbh.com/',
-  mapsLink: 'https://www.google.com/maps/dir/?api=1&destination=Dana+Mall+Sanabis+Bahrain',
-  hours: {
-    regular: 'Sat-Wed: 9:00 AM - 10:00 PM',
-    weekend: 'Thu-Fri: 9:00 AM - 11:00 PM',
-    ramadan: 'Special hours during Ramadan',
-  },
-  parking: {
+  mapsLink: 'https://www.google.com/maps/dir/?api=1&destination=Dana+Mall+Sanabis+Bahrain',  parking: {
     spaces: '1,800',
     cost: 'Free',
     valet: 'Not available',
@@ -142,10 +136,6 @@ const tips = [
 ];
 
 const faqs = [
-  {
-    q: 'What are Dana Mall\'s opening hours?',
-    a: 'Dana Mall is open Saturday to Wednesday from 9 AM to 10 PM, and Thursday and Friday from 9 AM to 11 PM. Hours can change during Ramadan and public holidays.',
-  },
   {
     q: 'Is parking free at Dana Mall?',
     a: 'Yes. Dana Mall has 1,800 parking spaces and parking is free for visitors.',
@@ -295,27 +285,6 @@ export default function DanaMallPage() {
               </div>
             </div>
 
-            <div className="bg-white/5 rounded-2xl p-6">
-              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5 text-pink-400" />
-                Opening Hours
-              </h3>
-              <div className="space-y-2 text-gray-300">
-                <p><strong>Sat-Wed:</strong> 9:00 AM - 10:00 PM</p>
-                <p><strong>Thu-Fri:</strong> 9:00 AM - 11:00 PM</p>
-                <p className="text-sm text-gray-500 pt-2">
-                  * Hours may vary during Ramadan and public holidays
-                </p>
-              </div>
-
-              <h4 className="font-bold mt-6 mb-2 flex items-center gap-2">
-                <Car className="w-4 h-4 text-pink-400" />
-                Parking
-              </h4>
-              <p className="text-gray-300">
-                {mallInfo.parking.spaces} spaces • {mallInfo.parking.cost} • No valet service
-              </p>
-            </div>
           </div>
         </div>
       </section>
@@ -526,21 +495,7 @@ export default function DanaMallPage() {
               addressCountry: 'BH',
             },
             url: mallInfo.website,
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'],
-                opens: '09:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Thursday', 'Friday'],
-                opens: '09:00',
-                closes: '23:00',
-              },
-            ],
-            amenityFeature: [
+                        amenityFeature: [
               { '@type': 'LocationFeatureSpecification', name: 'Free Parking', value: true },
               { '@type': 'LocationFeatureSpecification', name: 'Cinema', value: true },
               { '@type': 'LocationFeatureSpecification', name: 'Hypermarket', value: true },

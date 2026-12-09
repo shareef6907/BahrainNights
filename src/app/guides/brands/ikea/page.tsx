@@ -21,11 +21,11 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'IKEA Bahrain: Salmabad Store Hours, Address & Map',
-  description: 'IKEA Bahrain is at Salmabad, Block 712, Road 100, Manama. Open daily 10 AM - 10 PM. Phone 8000 1120. Directions, IKEA Restaurant hours, Småland and shopping tips.',
-  keywords: 'IKEA Bahrain, IKEA store Bahrain, IKEA Sitra, IKEA Salmabad, IKEA Bahrain address, IKEA Bahrain phone number, IKEA Bahrain hours, IKEA Bahrain location, furniture Bahrain, home decor Bahrain, IKEA restaurant Bahrain, IKEA Smaland Bahrain',
+  description: 'IKEA Bahrain is at Salmabad, Block 712, Road 100, Manama. Phone 8000 1120. Directions, IKEA Restaurant, Småland and shopping tips.',
+  keywords: 'IKEA Bahrain, IKEA store Bahrain, IKEA Sitra, IKEA Salmabad, IKEA Bahrain address, IKEA Bahrain phone number, IKEA Bahrain location, furniture Bahrain, home decor Bahrain, IKEA restaurant Bahrain, IKEA Smaland Bahrain',
   openGraph: {
     title: 'IKEA Bahrain: Salmabad Store Hours, Address & Map',
-    description: 'IKEA Bahrain is at Salmabad, Block 712, Road 100, Manama. Open daily 10 AM - 10 PM. Phone 8000 1120. Directions, IKEA Restaurant hours and shopping tips.',
+    description: 'IKEA Bahrain is at Salmabad, Block 712, Road 100, Manama. Phone 8000 1120. Directions, IKEA Restaurant and shopping tips.',
     type: 'article',
     locale: 'en_US',
     url: 'https://www.bahrainnights.com/guides/brands/ikea',
@@ -43,8 +43,6 @@ const storeInfo = {
   area: 'Salmabad (Sitra), Manama',
   phone: '8000 1120',
   phoneHref: '+97380001120',
-  hours: 'Daily: 10:00 AM - 10:00 PM',
-  ramadanHours: 'Ramadan hours may vary',
   mapsLink: 'https://www.google.com/maps/search/IKEA+Bahrain+Salmabad',
   website: 'https://www.ikea.com/bh/',
   features: ['Full showroom', 'Market Hall', 'Self-serve warehouse', 'IKEA Restaurant', 'Swedish Food Market', 'Småland (kids play area)', 'Delivery & assembly services'],
@@ -116,10 +114,6 @@ const faqs = [
   {
     q: 'What is IKEA Bahrain\'s phone number?',
     a: 'You can reach IKEA Bahrain on 8000 1120 (+973 8000 1120). The same number handles online orders, delivery and customer service.',
-  },
-  {
-    q: 'What are IKEA Bahrain\'s opening hours?',
-    a: 'The IKEA Bahrain store is open Sunday to Saturday, 10:00 AM to 10:00 PM. The IKEA Restaurant, Swedish Food Market and cafe follow the same 10:00 AM - 10:00 PM hours. Hours may vary during Ramadan and public holidays.',
   },
   {
     q: 'Does IKEA Bahrain deliver?',
@@ -207,18 +201,10 @@ export default function IKEABahrainPage() {
                     {storeInfo.fullAddress}
                   </p>
                   <p className="flex items-center gap-2 text-gray-300">
-                    <Clock className="w-4 h-4 text-gray-500" />
-                    {storeInfo.hours}
-                  </p>
-                  <p className="flex items-center gap-2 text-gray-300">
                     <Phone className="w-4 h-4 text-gray-500" />
                     <a href={`tel:${storeInfo.phoneHref}`} className="hover:text-blue-400 transition-colors">
                       {storeInfo.phone}
                     </a>
-                  </p>
-                  <p className="flex items-center gap-2 text-yellow-400 text-xs">
-                    <Info className="w-4 h-4" />
-                    {storeInfo.ramadanHours}
                   </p>
                 </div>
 
@@ -411,15 +397,6 @@ export default function IKEABahrainPage() {
               latitude: 26.1798,
               longitude: 50.5045,
             },
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
-                opens: '10:00',
-                closes: '22:00',
-              },
-            ],
-            openingHours: 'Mo-Su 10:00-22:00',
             url: 'https://www.ikea.com/bh/',
           }),
         }}

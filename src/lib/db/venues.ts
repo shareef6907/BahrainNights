@@ -1,5 +1,6 @@
 import { getAdminClient } from '@/lib/supabase/server';
 import { ADMIN_VENUE_SELECT, PUBLIC_VENUE_SELECT } from '@/lib/public-venue-fields';
+import { DEFAULT_PLACES_COUNTRY } from '@/lib/places-country';
 import type { Venue, VenueInsert, VenueUpdate, VenueWithEvents } from '@/types/database';
 
 export interface VenueFilters {
@@ -319,11 +320,33 @@ export async function deleteVenue(id: string): Promise<void> {
 
 // Approve venue
 export async function approveVenue(id: string): Promise<Venue> {
-  return updateVenue(id, {
+  /*
+   * APPROVAL IS THE LAST CHANCE TO COMPLETE THE ROW.
+   *
+   * A venue with no country is dropped from the public listing, because
+   * the listing filters on `country = 'Bahrain'` and `country = NULL` is
+   * never true. So a row that reaches approval without a country is
+   * approved into invisibility.
+   *
+   * Nebo's Lounge was approved this way and did not appear on /places.
+   *
+   * So approval sets the country on a row that has none. It is the
+   * point where a human has confirmed the venue is real and belongs
+   * here. A row that already has a country is left alone - it may be a
+   * UAE or Saudi venue, and this site lists those too.
+   */
+  const existing = await getVenueById(id);
+  const updates: VenueUpdate = {
     status: 'approved',
     approved_at: new Date().toISOString(),
     rejection_reason: null,
-  });
+  };
+
+  if (existing && !String(existing.country || '').trim()) {
+    updates.country = DEFAULT_PLACES_COUNTRY;
+  }
+
+  return updateVenue(id, updates);
 }
 
 // Reject venue
@@ -461,7 +484,7 @@ export async function getVenueEvents(venueName: string): Promise<{
       day: 'numeric',
     }) : 'Date TBA',
     time: event.time || '',
-    image: event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.jpg',
+    image: event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.svg',
     category: event.category || 'general',
   }));
 }

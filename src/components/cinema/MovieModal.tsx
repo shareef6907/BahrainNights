@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Star, Clock, Calendar, Play, ExternalLink, Ticket } from 'lucide-react';
 import { hasPlayableTrailer } from '@/lib/cinema/trailer';
-import Image from 'next/image';
+import PosterImage from '@/components/cinema/PosterImage';
 import { Movie } from './MovieCard';
 import { useTranslation } from '@/lib/i18n';
 // The cinema list lives in ONE place: src/lib/cinema/booking-links.ts.
@@ -99,11 +99,12 @@ export default function MovieModal({
                 {/* Header with Backdrop - fallback to poster if no backdrop */}
                 {backdropSrc ? (
                   <div className="relative h-[250px] md:h-[300px]">
-                    <Image
+                    <PosterImage
                       src={backdropSrc}
                       alt={movie.title}
+                      title={movie.title}
                       fill
-                      className="object-cover"
+                      imageClassName="object-cover"
                       sizes="100vw"
                       unoptimized
                     />
@@ -131,22 +132,21 @@ export default function MovieModal({
                       {/*
                         THE POSTER.
 
-                        There is no fallback card. A film with no poster does
-                        not reach this modal at all — it is dropped from the
-                        page (see src/app/cinema/page.tsx). The branded
-                        "BAHRAIN NIGHTS" placeholder was what made the grid
-                        look broken, and it is gone from the rendering path.
+                        The shared <PosterImage> (3 Dec 2026) guarantees a
+                        poster is ALWAYS shown: the real artwork, or the
+                        branded placeholder in the same 2:3 box if the
+                        artwork is missing or 404s. Never a broken-image
+                        icon, never an empty box, never a layout jump.
                       */}
-                      {hasPoster ? (
-                        <Image
-                          src={movie.poster}
-                          alt={movie.title}
-                          fill
-                          className="object-cover"
-                          sizes="180px"
-                          unoptimized
-                        />
-                      ) : null}
+                      <PosterImage
+                        src={hasPoster ? movie.poster : ''}
+                        alt={movie.title}
+                        title={movie.title}
+                        fill
+                        imageClassName="object-cover"
+                        sizes="180px"
+                        unoptimized
+                      />
                     </div>
 
                     {/* Info */}

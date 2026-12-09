@@ -53,12 +53,7 @@ const mallInfo = {
   name: 'Moda Mall',
   tagline: 'Luxury Shopping at Bahrain World Trade Center',
   address: 'Bahrain World Trade Center, Manama, Kingdom of Bahrain',
-  mapsLink: 'https://www.google.com/maps/place/Moda+Mall/@26.2379,50.5841,17z',
-  hours: {
-    regular: 'Sat-Wed: 10:00 AM - 10:00 PM',
-    weekend: 'Thu-Fri: 10:00 AM - 12:00 AM',
-  },
-  parking: {
+  mapsLink: 'https://www.google.com/maps/place/Moda+Mall/@26.2379,50.5841,17z',  parking: {
     spaces: '1,500+',
     cost: 'Free',
     valet: 'Available',
@@ -127,10 +122,6 @@ const faqs = [
   {
     q: 'What type of stores are in Moda Mall?',
     a: 'Moda Mall focuses on luxury and designer brands, high-end fashion, and premium dining.',
-  },
-  {
-    q: 'What are Moda Mall opening hours?',
-    a: 'Saturday-Wednesday: 10 AM - 10 PM. Thursday-Friday: 10 AM - 12 Midnight.',
   },
   {
     q: 'Is parking available at Moda Mall?',
@@ -218,24 +209,6 @@ export default function ModaMallPage() {
               </div>
             </div>
             
-            <div className="bg-white/5 rounded-2xl p-6">
-              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5 text-rose-400" />
-                Opening Hours
-              </h3>
-              <div className="space-y-4 text-gray-300">
-                <p><strong>Sat-Wed:</strong> 10:00 AM - 10:00 PM</p>
-                <p><strong>Thu-Fri:</strong> 10:00 AM - 12:00 AM</p>
-              </div>
-              
-              <h4 className="font-bold mt-6 mb-2 flex items-center gap-2">
-                <Car className="w-4 h-4 text-rose-400" />
-                Parking
-              </h4>
-              <p className="text-gray-300">
-                {mallInfo.parking.spaces} spaces • {mallInfo.parking.cost} • Valet available
-              </p>
-            </div>
           </div>
         </div>
       </section>
@@ -404,21 +377,7 @@ export default function ModaMallPage() {
               addressLocality: 'Manama',
               addressCountry: 'BH',
             },
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'],
-                opens: '10:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Thursday', 'Friday'],
-                opens: '10:00',
-                closes: '00:00',
-              },
-            ],
-          }),
+                      }),
         }}
       />
       

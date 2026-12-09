@@ -3,8 +3,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Play, Star, Clock } from 'lucide-react';
-import Image from 'next/image';
 import { hasPlayableTrailer } from '@/lib/cinema/trailer';
+import PosterImage from '@/components/cinema/PosterImage';
 
 export interface Movie {
   id: string;
@@ -87,28 +87,24 @@ function MovieCard({ movie, index = 0, onMovieClick, onTrailerClick }: MovieCard
         {/*
           THE POSTER.
 
-          There is no fallback card. Shareef's rule: "If there is no poster,
-          take it from the cinema website in Bahrain. If the movie doesn't
-          exist in Bahrain, don't show it. No poster, no cinema on
-          bahrainnights.com."
+          Rendered through the shared <PosterImage> (3 Dec 2026): a film with
+          no artwork, or artwork that 404s, shows the branded placeholder in
+          the SAME box — never a broken-image icon, never an empty grey box,
+          never a grid that jumps.
 
-          The poster now comes from the cinema's own listing for every film
-          it screens (see scripts/scrape-vox.ts and scripts/scrape-cineco.ts),
-          and a film that STILL has no poster is dropped from the page
-          entirely rather than rendered as a branded placeholder. The
-          placeholder grid is what visitors were seeing, and it read as a
-          broken site.
+          A film with no poster at all is still dropped upstream (the cinema
+          page filters it out before it reaches the grid); what <PosterImage>
+          guarantees is that the poster a film DOES carry can never break.
         */}
-        {movie.poster ? (
-          <Image
-            src={movie.poster}
-            alt={movie.title}
-            fill
-            className="object-cover group-hover:scale-105 transition-transform duration-500"
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            unoptimized
-          />
-        ) : null}
+        <PosterImage
+          src={movie.poster}
+          alt={movie.title}
+          title={movie.title}
+          fill
+          imageClassName="object-cover group-hover:scale-105 transition-transform duration-500"
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+          unoptimized
+        />
 
         {/* Rating Badge — hidden when there is no rating.
             A rating of 0 means "unrated" (unreleased films have no TMDB score),

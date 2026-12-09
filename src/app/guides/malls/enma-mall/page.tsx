@@ -42,13 +42,7 @@ const mallInfo = {
   tagline: 'Riffa\'s Premier Family Shopping Destination',
   address: 'Riffa, Southern Governorate, Kingdom of Bahrain',
   website: '', // Website unavailable
-  mapsLink: 'https://www.google.com/maps/dir/?api=1&destination=Enma+Mall+Riffa+Bahrain',
-  hours: {
-    regular: 'Sat-Wed: 9:00 AM - 10:00 PM',
-    weekend: 'Thu-Fri: 9:00 AM - 11:00 PM',
-    ramadan: 'Special hours during Ramadan',
-  },
-  parking: {
+  mapsLink: 'https://www.google.com/maps/dir/?api=1&destination=Enma+Mall+Riffa+Bahrain',  parking: {
     spaces: '2,000+',
     cost: 'Free',
     valet: 'Not available',
@@ -188,10 +182,6 @@ const tips = [
 
 const faqs = [
   {
-    q: 'What are Enma Mall\'s opening hours?',
-    a: 'Enma Mall is open Saturday-Wednesday 9 AM - 10 PM, and Thursday-Friday 9 AM - 11 PM. Hours may vary during Ramadan and public holidays.',
-  },
-  {
     q: 'Is parking free at Enma Mall?',
     a: 'Yes, Enma Mall offers free parking with over 2,000 spaces available. Both covered and open-air parking are available.',
   },
@@ -290,27 +280,6 @@ export default function EnmaMallPage() {
               </div>
             </div>
             
-            <div className="bg-white/5 rounded-2xl p-6">
-              <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                <Clock className="w-5 h-5 text-pink-400" />
-                Opening Hours
-              </h3>
-              <div className="space-y-2 text-gray-300">
-                <p><strong>Sat-Wed:</strong> 9:00 AM - 10:00 PM</p>
-                <p><strong>Thu-Fri:</strong> 9:00 AM - 11:00 PM</p>
-                <p className="text-sm text-gray-500 pt-2">
-                  * Hours may vary during Ramadan and public holidays
-                </p>
-              </div>
-              
-              <h4 className="font-bold mt-6 mb-2 flex items-center gap-2">
-                <Car className="w-4 h-4 text-pink-400" />
-                Parking
-              </h4>
-              <p className="text-gray-300">
-                {mallInfo.parking.spaces} spaces • {mallInfo.parking.cost} • Covered parking available
-              </p>
-            </div>
           </div>
         </div>
       </section>
@@ -490,21 +459,7 @@ export default function EnmaMallPage() {
               addressCountry: 'BH',
             },
             url: mallInfo.website,
-            openingHoursSpecification: [
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday'],
-                opens: '09:00',
-                closes: '22:00',
-              },
-              {
-                '@type': 'OpeningHoursSpecification',
-                dayOfWeek: ['Thursday', 'Friday'],
-                opens: '09:00',
-                closes: '23:00',
-              },
-            ],
-            amenityFeature: [
+                        amenityFeature: [
               { '@type': 'LocationFeatureSpecification', name: 'Free Parking', value: true },
               { '@type': 'LocationFeatureSpecification', name: 'Family Entertainment', value: true },
               { '@type': 'LocationFeatureSpecification', name: 'Hypermarket', value: true },

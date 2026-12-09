@@ -21,7 +21,7 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Costa Coffee Bahrain - All Locations & Guide 2026',
-  description: 'Find all Costa Coffee locations in Bahrain. Complete guide to Costa cafes at malls, standalone stores & drive-thrus. Menu, WiFi, hours & tips.',
+  description: 'Find all Costa Coffee locations in Bahrain. Complete guide to Costa cafes at malls, standalone stores & drive-thrus. Menu, WiFi and tips.',
   keywords: 'Costa Coffee Bahrain, Costa locations Bahrain, Costa menu Bahrain, Costa City Centre Bahrain, coffee shops Bahrain',
   openGraph: {
     title: 'Costa Coffee Bahrain - All Locations & Guide 2026',
@@ -41,7 +41,6 @@ const mallLocations = [
     name: 'Costa Coffee City Centre Bahrain',
     type: 'Mall',
     address: 'City Centre Bahrain, Seef',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     features: ['Seating', 'Free WiFi', 'Full Menu'],
     mapsLink: 'https://www.google.com/maps/search/Costa+Coffee+City+Centre+Bahrain',
   },
@@ -49,7 +48,6 @@ const mallLocations = [
     name: 'Costa Coffee Seef Mall',
     type: 'Mall',
     address: 'Seef Mall, Seef',
-    hours: 'Sun-Thu: 10:00 AM - 10:00 PM, Fri-Sat: 10:00 AM - 11:00 PM',
     features: ['Seating', 'Free WiFi'],
     mapsLink: 'https://www.google.com/maps/search/Costa+Coffee+Seef+Mall+Bahrain',
   },
@@ -57,7 +55,6 @@ const mallLocations = [
     name: 'Costa Coffee The Avenues',
     type: 'Mall',
     address: 'The Avenues Bahrain',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     features: ['Seating', 'Free WiFi'],
     mapsLink: 'https://www.google.com/maps/search/Costa+Coffee+Avenues+Bahrain',
   },
@@ -204,7 +201,6 @@ export default function CostaCoffeeBahrainPage() {
               >
                 <h3 className="font-bold text-red-400 mb-2">{store.name}</h3>
                 <p className="text-sm text-gray-400 mb-2">{store.address}</p>
-                <p className="text-xs text-gray-500 mb-3">{store.hours}</p>
                 <div className="flex flex-wrap gap-2 mb-3">
                   {store.features.map((feature) => (
                     <span key={feature} className="px-2 py-1 bg-red-500/10 text-red-300 text-xs rounded">

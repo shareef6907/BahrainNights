@@ -52,7 +52,10 @@ const mockAdData: Record<string, {
     subtitle: 'An Unforgettable Evening of Celebration',
     ctaButtonText: 'Book Now',
     targetUrl: 'https://ritzcarlton.com/bahrain/nye',
-    imageUrl: '/images/ads/nye-gala.jpg',
+    // The file this used to point at (/images/ads/nye-gala.jpg) does not
+    // exist in /public, so the admin preview rendered a broken image. These
+    // are the site's own existing assets, and the two subjects match.
+    imageUrl: '/og-ladies-night.jpg',
     startDate: '2024-12-15',
     endDate: '2025-01-15',
     slotPosition: 1,
@@ -72,7 +75,7 @@ const mockAdData: Record<string, {
     subtitle: 'The Ultimate Weekend Experience',
     ctaButtonText: 'Reserve Table',
     targetUrl: 'https://fourseasons.com/bahrain/brunch',
-    imageUrl: '/images/ads/brunch.jpg',
+    imageUrl: '/og-brunch.jpg',
     startDate: '2024-12-01',
     endDate: '2025-02-28',
     slotPosition: 2,

@@ -21,7 +21,7 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Nike Bahrain - All Store Locations & Shopping Guide 2026',
-  description: 'Find Nike stores in Bahrain. Complete guide to Nike locations at City Centre, Seef Mall, The Avenues & more. Store hours, directions & shopping tips.',
+  description: 'Find Nike stores in Bahrain. Complete guide to Nike locations at City Centre, Seef Mall, The Avenues & more. Directions and shopping tips.',
   keywords: 'Nike Bahrain, Nike store Bahrain, Nike City Centre Bahrain, Nike shoes Bahrain, where to buy Nike Bahrain, Nike Jordan Bahrain',
   openGraph: {
     title: 'Nike Bahrain - All Store Locations & Shopping Guide 2026',
@@ -42,7 +42,6 @@ const storeLocations = [
     mall: 'City Centre Bahrain',
     address: 'City Centre Bahrain, Seef District, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Running Shoes', 'Basketball', 'Football', 'Training', 'Lifestyle', 'Jordan', 'Apparel', 'Kids'],
     features: ['Largest Nike store', 'Jordan section', 'Nike by You customization'],
     mapsLink: 'https://www.google.com/maps/search/Nike+City+Centre+Bahrain',
@@ -53,7 +52,6 @@ const storeLocations = [
     mall: 'Seef Mall',
     address: 'Seef Mall, Seef District, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Thu: 10:00 AM - 10:00 PM, Fri-Sat: 10:00 AM - 11:00 PM',
     products: ['Running Shoes', 'Training', 'Lifestyle', 'Apparel', 'Kids'],
     features: ['Good selection', 'Popular location'],
     mapsLink: 'https://www.google.com/maps/search/Nike+Seef+Mall+Bahrain',
@@ -64,7 +62,6 @@ const storeLocations = [
     mall: 'The Avenues Bahrain',
     address: 'The Avenues, Bahrain Bay, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Running Shoes', 'Basketball', 'Training', 'Lifestyle', 'Jordan', 'Apparel'],
     features: ['Modern store', 'Full collection'],
     mapsLink: 'https://www.google.com/maps/search/Nike+Avenues+Bahrain',
@@ -75,7 +72,6 @@ const storeLocations = [
     mall: 'Marassi Galleria',
     address: 'Marassi Galleria, Diyar Al Muharraq, Bahrain',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Running Shoes', 'Training', 'Lifestyle', 'Apparel', 'Kids'],
     features: ['Beachfront mall', 'Premium location', 'Near Marassi Aquarium'],
     mapsLink: 'https://www.google.com/maps/search/Nike+Marassi+Galleria+Bahrain',
@@ -241,10 +237,6 @@ export default function NikeBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <Info className="w-4 h-4 text-gray-500" />
                         {store.floor}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 

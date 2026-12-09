@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/server';
 import { PUBLIC_VENUE_SELECT } from '@/lib/public-venue-fields';
+import { DEFAULT_PLACES_COUNTRY, resolvePlacesCountry } from '@/lib/places-country';
 
 // Get approved venues for public display
 export async function GET(request: NextRequest) {
@@ -14,6 +15,26 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '50');
     const offset = parseInt(searchParams.get('offset') || '0');
     const featured = searchParams.get('featured') === 'true';
+    /*
+     * THE COUNTRY FILTER.
+     *
+     * Bahrain is the default: unless the visitor has chosen another
+     * country, the listing is Bahrain only. The count of every country is
+     * returned alongside the list so the selector can show what is actually
+     * available — and a country with no rows can be shown as unavailable
+     * rather than leading the visitor to an empty page.
+     */
+    /*
+     * THE COUNTRY IS RESOLVED, NOT TAKEN VERBATIM.
+     *
+     * The page writes `?country=bahrain` - the slug. If the API compares
+     * that raw string to the stored country name, it matches NOTHING and
+     * the page renders an empty list. The shared resolver accepts the
+     * slug, the display name and any casing, and resolves an unknown
+     * value to the default.
+     */
+    const country = resolvePlacesCountry(searchParams.get('country'));
+    const includeCounts = searchParams.get('includeCounts') === 'true';
 
     const supabase = getAdminClient();
 
@@ -44,6 +65,36 @@ export async function GET(request: NextRequest) {
 
       if (area) {
         query = query.eq('area', area);
+      }
+
+      /*
+       * THE COUNTRY FILTER MUST MATCH THE SHARED RULE.
+       *
+       * It used to be `query.eq('country', country)`. That is an EXACT
+       * SQL equality, and `country = NULL` is never true - so a venue
+       * registered without a country was SILENTLY DROPPED from the
+       * listing, with no error anywhere.
+       *
+       * That is not hypothetical. Nebo's Lounge registered with
+       * `country = NULL`, was approved, and did not appear on /places
+       * for hours while the client stood next to Shareef. The row was in
+       * the database the whole time.
+       *
+       * `venueCountry()` is the shared rule: a row with no country is
+       * Bahrain, because this is a Bahrain site and untagged content is
+       * local content. The server-side /places page has always used it.
+       * The API must use it too, or the two drift again - which is
+       * exactly what the module's own docstring warns about.
+       *
+       * So: the Bahrain filter matches `country = 'Bahrain'` OR
+       * `country IS NULL`. Any other country matches exactly.
+       */
+      if (country) {
+        if (country === DEFAULT_PLACES_COUNTRY) {
+          query = query.or(`country.eq.${country},country.is.null`);
+        } else {
+          query = query.eq('country', country);
+        }
       }
 
       if (featured) {
@@ -169,9 +220,32 @@ export async function GET(request: NextRequest) {
       .select('id', { count: 'exact', head: true })
       .eq('status', 'approved');
 
+    /*
+     * THE COUNTRY COUNTS.
+     *
+     * The Places country selector needs to know what is actually available
+     * before it offers a country. A country with no rows is shown as
+     * unavailable rather than leading the visitor to an empty page.
+     */
+    let countryCounts: Record<string, number> | undefined;
+    if (includeCounts) {
+      const { data: byCountry } = await supabase
+        .from('venues')
+        .select('country')
+        .eq('status', 'approved')
+        .eq('is_hidden', false);
+      const rows = (byCountry || []) as unknown as { country: string | null }[];
+      countryCounts = {};
+      for (const v of rows) {
+        const c = String(v.country || 'Bahrain');
+        countryCounts[c] = (countryCounts[c] || 0) + 1;
+      }
+    }
+
     return NextResponse.json({
       venues: venues || [],
       total: count || 0,
+      ...(countryCounts ? { countryCounts } : {}),
       limit,
       offset,
     }, {

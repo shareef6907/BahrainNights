@@ -1091,3 +1091,52 @@ Year 2:      BD 8,000-10,000/month
 ---
 
 *© 2025 BahrainNights.com. All rights reserved.*
+
+---
+
+# 🚨 FROZEN CODE — CINEMA + REGIONAL TRAILERS (added 2026-12-03)
+
+The cinema-page trailer and the regional/GCC-page trailer **work perfectly right now.**
+They have broken repeatedly in the past. They are now **FROZEN.**
+
+> These files are FROZEN. No agent may edit, refactor, rename, move, reformat or
+> 'clean up' these files. If a change appears necessary, STOP and ask Shareef in chat
+> with the specific reason and the exact diff proposed. This applies to drive-by edits
+> during unrelated work, including SEO, performance and lint passes.
+
+## TIER 1 — FULLY FROZEN (no edit of any kind)
+
+- `src/components/cinema/TrailerPlayer.tsx`
+- `src/components/cinema/TrailerModal.tsx`
+- `src/lib/cinema/trailer.ts`
+- `src/lib/cinema/use-prefers-reduced-motion.ts`
+- `src/lib/cinema/featured-trailers.ts`
+- `src/components/cinema/NetflixHero.tsx`
+- `src/components/regional/RegionalTrailerHero.tsx`
+- `src/components/international/InternationalTrailerHeader.tsx`
+- `src/app/cinema/layout.tsx`
+- `src/app/regional/layout.tsx`
+
+## TIER 2 — PROTECTED REGIONS (trailer logic only; rest of file editable)
+
+- `src/app/cinema/page.tsx` — `getFeaturedTrailers()` + `hasPlayableTrailer()` filters
+- `src/app/regional/page.tsx` — `getRegionalTrailerFilms()` + its filter
+- `src/app/international/page.tsx` — `getFeaturedTrailers()` + `trailerFilms` mapping
+- `src/components/cinema/CinemaPageClient.tsx` — modal state + `<TrailerModal>` mount
+- `src/app/regional/RegionalPageClient.tsx` — `<RegionalTrailerHero>` mount
+- `src/app/international/InternationalPageClient.tsx` — `<InternationalTrailerHeader>` mount
+- `src/components/cinema/MovieCard.tsx` — trailer-button blocks
+- `src/components/cinema/MovieModal.tsx` — trailer-button block + `onTrailerClick`
+- `src/components/cinema/FeaturedMovie.tsx` — trailer-button block
+- `src/components/home/HomePageClient.tsx` — trailer-button blocks + `<TrailerModal>` mount
+
+**Tier 2 exception (Shareef, 3 Dec 2026):** the shared `<PosterImage>` component is
+permitted in `MovieModal.tsx` / `MovieCard.tsx`. Their trailer blocks may not change.
+
+## DO NOT REINSTATE (removed by Shareef's decision, 3 Dec 2026)
+
+> Explore by Category and Trending This Week were removed by Shareef's decision on
+> 3 Dec 2026. Do not reinstate them during SEO or engagement work.
+
+Full detail: `docs/agents/PROTECTED-CODE.md` (with the agent briefs).
+

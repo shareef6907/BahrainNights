@@ -1,0 +1,114 @@
+name: event-quality-gate
+
+# A row whose date range is over 14 days and which carries no recurrence
+# rule may not render on a recency page until a human has confirmed it.
+#
+# WHY THIS GATE EXISTS
+# --------------------
+# On 6-7 December 2026 the Platinumlist adapter wrote rows whose date
+# ranges came straight from the source's start/end timestamps. For a
+# recurring listing those are the SEASON bounds, so a weekly venue night
+# became one row spanning months:
+#
+#   "Friday - Cielo Oriental Night"   2026-11-13 -> 2026-12-26   (43 days)
+#   "Tiki Brunch at Buffalo Wings"    2025-05-16 -> 2026-12-25   (588 days)
+#
+# A range matches every date in it, so those rendered on /today and
+# /this-weekend every single day, forever.
+#
+# The site-health check did not catch it, because it checks the TIME
+# fields and never checks the DATES.
+#
+# FOUR RULES
+# ----------
+#   1. range-over-14-days-unconfirmed  a long range with no rule must be
+#      unpublished, with the reason recorded
+#   2. category-unmapped-default       an unmapped event must be
+#      UNCATEGORISED, never defaulted to Concerts
+#   3. time-field-not-a-time           "till late" is prose, not a time
+#   4. start-date-in-the-past          a finished event must not be
+#      published and visible
+#
+# WHY IT RUNS IN DIFF MODE
+# -------------------------
+# A gate that fails on a pre-existing defect a PR did not cause is a gate
+# that gets disabled. So a PR that touches an event row must not leave
+# that row breaking a rule; a PR that touches no event row is unaffected.
+# The whole-repo scan runs as a separate, non-blocking job so the list
+# stays visible.
+
+on:
+  push:
+    branches:
+      - main
+      - 'max/**'
+      - 'nova/**'
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  event-quality:
+    name: No broken event rows in the rows this PR touches
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the trusted copy
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+
+      - name: Check out the tree under test
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: pr-head
+          fetch-depth: 0
+
+      - name: Take the check script from the trusted copy
+        run: |
+          # On the PR that INTRODUCES the gate, main does not have the
+          # script yet. Fall back to the PR head for that one run.
+          if [ -f trusted/scripts/check-event-quality.mjs ]; then
+            cp trusted/scripts/check-event-quality.mjs pr-head/scripts/check-event-quality.mjs
+            echo "gate script taken from the trusted copy on main"
+          else
+            echo "main does not have the gate script yet (this PR introduces it); using the PR head copy"
+          fi
+
+      - name: Get the diff
+        run: |
+          cd pr-head
+          git fetch origin main
+          git diff origin/main...HEAD > /tmp/pr.diff || true
+          wc -l /tmp/pr.diff
+
+      - name: Run the event quality gate
+        working-directory: pr-head
+        env:
+          # The gate needs the service key to read the rows. It is already
+          # in the repository secrets.
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node scripts/check-event-quality.mjs --mode=diff --diff=/tmp/pr.diff
+
+  full-scan:
+    name: Whole-repo event scan (report only, does not fail the build)
+    runs-on: ubuntu-latest
+    needs: event-quality
+    continue-on-error: true
+    steps:
+      - name: Check out the tree
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Scan every event row
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node scripts/check-event-quality.mjs --mode=tree || true

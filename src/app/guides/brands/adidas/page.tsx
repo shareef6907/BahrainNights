@@ -21,7 +21,7 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Adidas Bahrain - All Store Locations & Shopping Guide 2026',
-  description: 'Find Adidas stores in Bahrain. Complete guide to Adidas locations at City Centre, Seef Mall, The Avenues & more. Store hours, directions & shopping tips.',
+  description: 'Find Adidas stores in Bahrain. Complete guide to Adidas locations at City Centre, Seef Mall, The Avenues & more. Directions and shopping tips.',
   keywords: 'Adidas Bahrain, Adidas store Bahrain, Adidas City Centre Bahrain, Adidas shoes Bahrain, where to buy Adidas Bahrain, Adidas Originals Bahrain',
   openGraph: {
     title: 'Adidas Bahrain - All Store Locations & Shopping Guide 2026',
@@ -42,7 +42,6 @@ const storeLocations = [
     mall: 'City Centre Bahrain',
     address: 'City Centre Bahrain, Seef District, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Running', 'Football', 'Training', 'Originals', 'Lifestyle', 'Kids', 'Apparel'],
     features: ['Largest Adidas store', 'Originals section', 'Full collection'],
     mapsLink: 'https://www.google.com/maps/search/Adidas+City+Centre+Bahrain',
@@ -53,7 +52,6 @@ const storeLocations = [
     mall: 'Seef Mall',
     address: 'Seef Mall, Seef District, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Thu: 10:00 AM - 10:00 PM, Fri-Sat: 10:00 AM - 11:00 PM',
     products: ['Running', 'Training', 'Lifestyle', 'Apparel', 'Kids'],
     features: ['Good selection', 'Popular location'],
     mapsLink: 'https://www.google.com/maps/search/Adidas+Seef+Mall+Bahrain',
@@ -64,7 +62,6 @@ const storeLocations = [
     mall: 'The Avenues Bahrain',
     address: 'The Avenues, Bahrain Bay, Manama',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Running', 'Football', 'Training', 'Originals', 'Lifestyle', 'Apparel'],
     features: ['Modern store', 'Good Originals selection'],
     mapsLink: 'https://www.google.com/maps/search/Adidas+Avenues+Bahrain',
@@ -224,10 +221,6 @@ export default function AdidasBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <Info className="w-4 h-4 text-gray-500" />
                         {store.floor}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 

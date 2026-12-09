@@ -212,7 +212,7 @@ export default function AdminEventDetailPage() {
     }
   };
 
-  const eventImage = event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.jpg';
+  const eventImage = event.cover_url || event.image_url || event.featured_image || '/images/event-placeholder.svg';
   const bookingUrl = event.booking_url || event.booking_link;
   const eventTime = event.time && !event.time.toLowerCase().includes('tba') ? event.time : null;
 

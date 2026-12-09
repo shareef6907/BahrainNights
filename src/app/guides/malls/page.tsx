@@ -37,7 +37,6 @@ const malls = [
     brands: ['Zara', 'H&M', 'Marks & Spencer', 'Apple', 'Nike', 'Sephora', 'Virgin Megastore'],
     dining: 'Food court + 60+ restaurants',
     parking: '7,000+ spaces (free)',
-    hours: 'Sat-Wed 10AM-10PM, Thu-Fri 10AM-12AM',
     bestFor: 'One-stop shopping, families, entertainment',
     href: '/guides/malls/city-centre-bahrain',
   },
@@ -53,7 +52,6 @@ const malls = [
     brands: ['Massimo Dutti', 'Mango', 'Next', 'Marks & Spencer', 'Pottery Barn', 'Bath & Body Works'],
     dining: 'Food court + restaurants',
     parking: '5,000+ spaces (free)',
-    hours: 'Sat-Wed 10AM-10PM, Thu-Fri 10AM-12AM',
     bestFor: 'Family shopping, mid-range brands, entertainment',
     href: '/guides/malls/seef-mall',
   },
@@ -69,7 +67,6 @@ const malls = [
     brands: ['Al Fardan Jewellery', 'Aigner', 'ALDO', 'Ajmal Perfumes', 'AZADEA brands'],
     dining: 'Premium restaurants + international cuisine',
     parking: 'Covered parking (free)',
-    hours: 'Sat-Wed 10AM-10PM, Thu-Fri 10AM-12AM',
     bestFor: 'Luxury shopping, beachfront dining, family entertainment',
     href: '/guides/malls/marassi-galleria',
   },
@@ -85,7 +82,6 @@ const malls = [
     brands: ['Christian Dior', 'Swarovski', 'H&M', 'Cheesecake Factory', 'Shake Shack'],
     dining: 'Premium restaurants + waterfront cafes (50% of outlets)',
     parking: '1,400+ spaces',
-    hours: 'Sat-Wed 10AM-10PM, Thu-Fri 10AM-12AM',
     bestFor: 'Waterfront dining, ice skating, evening strolls',
     href: '/guides/malls/the-avenues',
   },
@@ -101,7 +97,6 @@ const malls = [
     brands: ['Louis Vuitton', 'Dior', 'Gucci', 'Bvlgari', 'Rolex', 'Cartier'],
     dining: 'Premium restaurants + cafes',
     parking: 'BWTC parking (paid)',
-    hours: 'Sat-Thu 10AM-10PM, Fri 2PM-10PM',
     bestFor: 'Luxury shopping, business travelers',
     href: '/guides/malls/moda-mall',
   },
@@ -117,7 +112,6 @@ const malls = [
     brands: ['Max', 'Splash', 'Lifestyle', 'Shoe Mart', 'various retail'],
     dining: 'Food court + restaurants',
     parking: '1,800 spaces (free)',
-    hours: 'Sat-Wed 9AM-10PM, Thu-Fri 9AM-11PM',
     bestFor: 'Grocery shopping, cinema, local community',
     href: '/guides/malls/dana-mall',
   },
@@ -133,7 +127,6 @@ const malls = [
     brands: ['Centrepoint', 'Max', 'Splash', 'Home Centre', 'LC Waikiki'],
     dining: 'Food court + restaurants',
     parking: '1,600+ spaces (free)',
-    hours: 'Sat-Wed 9AM-10PM, Thu-Fri 9AM-11PM',
     bestFor: 'Budget shopping, families with kids',
     href: '/guides/malls/bahrain-mall',
   },
@@ -149,7 +142,6 @@ const malls = [
     brands: ['Lifestyle', 'Shoe Mart', 'Sports Corner', 'Claire\'s'],
     dining: 'Food court + casual dining',
     parking: '1,500+ spaces (free)',
-    hours: 'Sat-Wed 9AM-10PM, Thu-Fri 9AM-11PM',
     bestFor: 'Juffair residents, quick shopping',
     href: '/guides/malls/oasis-mall',
   },
@@ -165,7 +157,6 @@ const malls = [
     brands: ['Centrepoint', 'Mothercare', 'Payless', 'Claire\'s'],
     dining: 'Food court',
     parking: '2,000+ spaces (free)',
-    hours: 'Sat-Wed 9AM-10PM, Thu-Fri 9AM-11PM',
     bestFor: 'Riffa residents, family shopping',
     href: '/guides/malls/enma-mall',
   },
@@ -181,7 +172,6 @@ const malls = [
     brands: ['Centrepoint', 'Max', 'Lifestyle', 'various retail'],
     dining: 'Food court + restaurants',
     parking: '2,000+ spaces (free)',
-    hours: 'Sat-Wed 10AM-10PM, Thu-Fri 10AM-11PM',
     bestFor: 'Riffa residents, family shopping',
     href: null,
   },
@@ -197,7 +187,6 @@ const malls = [
     brands: 'Various local and international retailers',
     dining: 'Cafes + restaurants',
     parking: '500+ spaces (free)',
-    hours: 'Sat-Wed 9AM-10PM, Thu-Fri 9AM-11PM',
     bestFor: 'Saar residents, convenience shopping',
     href: null,
   },
@@ -213,7 +202,6 @@ const malls = [
     brands: 'Various wholesale vendors',
     dining: 'Chinese restaurants + food stalls',
     parking: '3,000+ spaces (free)',
-    hours: 'Sat-Thu 10AM-10PM, Fri 4PM-10PM',
     bestFor: 'Bargain hunting, bulk buying, electronics',
     href: '/guides/malls/dragon-city',
   },
@@ -229,7 +217,6 @@ const malls = [
     brands: 'Local boutiques, traditional shops',
     dining: 'Waterfront restaurants + cafes',
     parking: '500+ spaces (free)',
-    hours: 'Daily 10AM-10PM, Thu-Fri until 12AM',
     bestFor: 'Waterfront dining, evening walks, photography',
     href: '/guides/malls/souq-al-baraha',
   },
@@ -246,7 +233,7 @@ const shoppingTips = [
   },
   {
     title: 'Best Days',
-    content: 'Weekday mornings are quietest. Friday afternoons and Saturday evenings are busiest. Ramadan hours differ (often 9PM-2AM).',
+    content: 'Weekday mornings are quietest. Friday afternoons and Saturday evenings are busiest.',
   },
   {
     title: 'Gold Shopping',
@@ -335,7 +322,7 @@ export default function MallsPage() {
         <div className="max-w-6xl mx-auto">
           <h2 className="text-3xl font-bold mb-4 text-center">All Malls in Bahrain</h2>
           <p className="text-gray-400 text-center mb-12 max-w-2xl mx-auto">
-            Complete directory of shopping malls with hours, brands, and facilities.
+            Complete directory of shopping malls with brands, and facilities.
           </p>
           
           <div className="space-y-6">
@@ -398,7 +385,6 @@ export default function MallsPage() {
                     <p><strong className="text-gray-400">Size:</strong> {mall.size}</p>
                     <p><strong className="text-gray-400">Dining:</strong> {mall.dining}</p>
                     <p><strong className="text-gray-400">Parking:</strong> {mall.parking}</p>
-                    <p><strong className="text-gray-400">Hours:</strong> {mall.hours}</p>
                     <p className="text-pink-400 italic pt-2">Best for: {mall.bestFor}</p>
                   </div>
                 </div>
@@ -493,10 +479,6 @@ export default function MallsPage() {
               {
                 q: 'Is there VAT on shopping in Bahrain?',
                 a: 'Bahrain has 0% VAT on retail shopping (as of 2026), making it excellent value compared to UAE\'s 5% VAT. What you see is what you pay.',
-              },
-              {
-                q: 'What are mall hours in Bahrain?',
-                a: 'Most malls open 10AM-10PM Saturday-Wednesday, and 10AM-12AM on Thursday-Friday. Moda Mall opens at 2PM on Fridays. Hypermarkets often open earlier (9AM).',
               },
             ].map((faq, i) => (
               <div key={i} className="bg-white/5 rounded-xl p-6">

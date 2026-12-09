@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
-import Image from 'next/image';
+import SafeImage from '@/components/common/SafeImage';
 
 interface EventGalleryProps {
   images: string[];
@@ -56,11 +56,12 @@ export default function EventGallery({ images, title }: EventGalleryProps) {
           className="relative aspect-video rounded-xl overflow-hidden cursor-pointer group mb-3"
           onClick={() => openLightbox(0)}
         >
-          <Image
+          <SafeImage
             src={images[0]}
             alt={`${title} - Main`}
+            title={`${title} - Main`}
             fill
-            className="object-cover group-hover:scale-105 transition-transform duration-300"
+            imageClassName="object-cover group-hover:scale-105 transition-transform duration-300"
             sizes="(max-width: 768px) 100vw, 60vw"
           />
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
@@ -83,11 +84,12 @@ export default function EventGallery({ images, title }: EventGalleryProps) {
                     : 'border-transparent hover:border-white/30'
                 }`}
               >
-                <Image
+                <SafeImage
                   src={image}
                   alt={`${title} - ${index + 1}`}
+                  title={`${title} - ${index + 1}`}
                   fill
-                  className="object-cover"
+                  imageClassName="object-cover"
                   sizes="80px"
                 />
               </button>
@@ -155,11 +157,12 @@ export default function EventGallery({ images, title }: EventGalleryProps) {
               exit={{ opacity: 0, scale: 0.9 }}
               onClick={(e) => e.stopPropagation()}
             >
-              <Image
+              <SafeImage
                 src={images[currentIndex]}
                 alt={`${title} - ${currentIndex + 1}`}
+                title={`${title} - ${currentIndex + 1}`}
                 fill
-                className="object-contain"
+                imageClassName="object-contain"
                 sizes="100vw"
                 priority
               />
@@ -186,11 +189,12 @@ export default function EventGallery({ images, title }: EventGalleryProps) {
                         : 'border-transparent opacity-60 hover:opacity-100'
                     }`}
                   >
-                    <Image
+                    <SafeImage
                       src={image}
                       alt={`Thumbnail ${index + 1}`}
+                      title={`Thumbnail ${index + 1}`}
                       fill
-                      className="object-cover"
+                      imageClassName="object-cover"
                       sizes="64px"
                     />
                   </button>

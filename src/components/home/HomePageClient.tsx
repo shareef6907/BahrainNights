@@ -4,25 +4,21 @@ import { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import PremieraLiveCompanyLine from '@/components/PremieraLiveCompanyLine';
-import Image from 'next/image';
 // framer-motion removed for performance - using CSS animations instead
 import { MapPin, Clock, Star, ChevronRight, ChevronDown, Menu, X, Play, Building2, LogIn } from 'lucide-react';
 import { hasPlayableTrailer } from '@/lib/cinema/trailer';
-import { displayTitleFor } from '@/lib/cinema/film-identity';
+import { displayTitleFor, isUsableImage } from '@/lib/cinema/film-identity';
+import PosterImage from '@/components/cinema/PosterImage';
 import GlobalSearch from '@/components/search/GlobalSearch';
 import { useTranslation } from '@/lib/i18n/TranslationContext';
 import type { InternationalCountrySummary } from '@/lib/international-events';
 import { cardClickHandler } from '@/lib/crawlable-card';
+import { COUNTRY_FLAGS } from '@/lib/country-flags';
 import { Movie } from '@/components/cinema/MovieCard';
 import HeroVideo from '@/components/home/HeroVideo';
 import Deferred from '@/components/common/Deferred';
 
 // Lazy load below-fold components for faster initial load
-const AdBanner = dynamic(() => import('@/components/ads/AdBanner'), {
-  loading: () => <div className="h-[280px] md:h-[500px] bg-slate-800/50 rounded-2xl animate-pulse" />,
-  ssr: false,
-});
-
 const SponsorsSection = dynamic(
   () => import('@/components/sponsors').then(mod => ({ default: mod.SponsorsSection })),
   { loading: () => null, ssr: false }
@@ -46,7 +42,6 @@ const TrailerModal = dynamic(() => import('@/components/cinema/TrailerModal'), {
 
 const InternationalEventsSection = dynamic(() => import('@/components/home/InternationalEventsSection'), {
   loading: () => <div className="h-[400px] bg-slate-800/50 rounded-2xl animate-pulse" />,
-  ssr: false,
 });
 
 // Lazy load event modal - only loaded when user clicks on today's event
@@ -55,22 +50,9 @@ const EventModal = dynamic(() => import('@/components/events/EventModal'), {
   ssr: false,
 });
 
-// Ad Banner - lazy loaded
-
-// NEW UNIQUE FEATURES - Lazy load for performance
-const HappeningNow = dynamic(() => import('@/components/home/HappeningNow'), {
-  loading: () => null,
-  ssr: false,
-});
-
+// SurpriseMe - lazy loaded
 const SurpriseMe = dynamic(() => import('@/components/home/SurpriseMe'), {
   loading: () => null,
-  ssr: false,
-});
-
-// Trending Section - lazy loaded
-const TrendingSection = dynamic(() => import('@/components/home/TrendingSection'), {
-  loading: () => <div className="h-[400px] bg-slate-800/50 rounded-2xl animate-pulse" />,
   ssr: false,
 });
 
@@ -82,26 +64,14 @@ const NewsletterPopup = dynamic(
 
 // NEW FEATURE COMPONENTS - Feb 2025
 // WeatherWidget removed for performance - nobody comes to BahrainNights for weather
-
-// Tonight Quick View - Shows what's happening tonight with filters
-const TonightQuickView = dynamic(() => import('@/components/home/TonightQuickView'), {
-  loading: () => <div className="h-[300px] bg-slate-800/50 rounded-2xl animate-pulse" />,
-  ssr: false,
-});
-
-// Category Showcase - Beautiful animated category cards
-const CategoryShowcase = dynamic(() => import('@/components/home/CategoryShowcase'), {
-  loading: () => <div className="h-[400px] bg-slate-800/50 rounded-2xl animate-pulse" />,
-  ssr: false,
-});
-
-const FavoritesBar = dynamic(() => import('@/components/home/FavoritesBar'), {
-  loading: () => null,
-  ssr: false,
-});
+//
+// Removed 3 Dec 2026 by Shareef's decision (see PROTECTED-CODE.md):
+//   "Explore by Category" (CategoryShowcase), "Trending This Week" (TrendingSection),
+//   "Happening Now" (HappeningNow), "Tonight Quick View" (TonightQuickView),
+//   "Your Favorites" bar (FavoritesBar) and the homepage ad slider.
+//   Do not reinstate them during SEO or engagement work.
 
 // Import types for new features
-import type { HappeningNowEvent } from '@/components/home/HappeningNow';
 import type { SurpriseOption } from '@/components/home/SurpriseMe';
 
 // Animation variants removed - using CSS animations for performance
@@ -158,6 +128,7 @@ export interface TodayEvent {
 
 // Import EventData type for modal
 import type { EventData } from '@/components/events/EventModal';
+import SafeImage from '@/components/common/SafeImage';
 
 // Helper to convert TodayEvent to EventData format for modal
 function convertTodayEventToEventData(event: TodayEvent): EventData {
@@ -176,28 +147,6 @@ function convertTodayEventToEventData(event: TodayEvent): EventData {
     category: event.category,
     start_date: event.date,
     start_time: event.time?.includes(':') ? event.time : null,
-    affiliate_url: affiliateUrl,
-  };
-}
-
-// Helper to convert HappeningNowEvent to EventData format for modal
-function convertHappeningNowEventToEventData(event: HappeningNowEvent): EventData {
-  // Use affiliate_url if available, fallback to booking_url, then source_url, then event page
-  const affiliateUrl = event.affiliate_url || event.booking_url || event.source_url || `/events/${event.slug}`;
-  return {
-    id: event.id,
-    title: event.title,
-    description: null,
-    price: null,
-    price_currency: '',
-    image_url: event.cover_url,
-    cover_url: event.cover_url,
-    venue_name: event.venue_name,
-    location: event.venue_name,
-    category: event.category,
-    start_date: event.date,
-    start_time: event.time?.includes(':') ? event.time : null,
-    end_time: event.end_time?.includes(':') ? event.end_time : null,
     affiliate_url: affiliateUrl,
   };
 }
@@ -241,19 +190,42 @@ function convertToMovieFormat(movie: HomepageMovie): Movie {
       ? `${hours}h ${mins}min`
       : `${mins}min`;
 
-  // Handle poster URL
+  /*
+   * THE COVER.
+   *
+   * These two helpers used to return '/images/movie-placeholder.jpg' and
+   * '/images/backdrop-placeholder.jpg' when a film had no artwork. Neither
+   * file exists in /public, so every such film rendered a 404 as a broken
+   * image where the cover should be. That is every newly added movie: the
+   * sync writes a poster_url and leaves backdrop_url null.
+   *
+   * A placeholder path is also a TRUTHY string, which made MovieModal's own
+   * `movie.backdrop || movie.poster` fallback dead code on this path — the
+   * homepage overrode it with a broken image instead.
+   *
+   * So: return '' when there is no usable image, and let the caller decide.
+   * The backdrop falls back to the poster — a film with no cover of its own
+   * is covered by its poster, which is the behaviour that was there before.
+   *
+   * The guard is isUsableImage from @/lib/cinema/film-identity, the same one
+   * the cinema page uses, so the page, the card, the hero and the modal
+   * cannot disagree about what counts as artwork.
+   */
   const getPosterUrl = (url: string | null): string => {
-    if (!url) return '/images/movie-placeholder.jpg';
-    if (url.startsWith('http')) return url;
+    if (!isUsableImage(url)) return '';
+    if (url!.startsWith('http')) return url!;
     return `https://image.tmdb.org/t/p/w500${url}`;
   };
 
-  // Handle backdrop URL
   const getBackdropUrl = (url: string | null): string => {
-    if (!url) return '/images/backdrop-placeholder.jpg';
-    if (url.startsWith('http')) return url;
+    if (!isUsableImage(url)) return '';
+    if (url!.startsWith('http')) return url!;
     return `https://image.tmdb.org/t/p/w1280${url}`;
   };
+
+  const poster = getPosterUrl(movie.poster_url);
+  // No cover of its own? The poster IS the cover.
+  const backdrop = getBackdropUrl(movie.backdrop_url) || poster;
 
   return {
     id: movie.id,
@@ -261,8 +233,11 @@ function convertToMovieFormat(movie: HomepageMovie): Movie {
     // a mangled title and its twin show the same, correct name.
     title: displayTitleFor(movie.title),
     slug: movie.slug,
-    poster: getPosterUrl(movie.poster_url),
-    backdrop: getBackdropUrl(movie.backdrop_url),
+    poster: poster,
+    // False when there is no usable poster artwork, so the modal renders a
+    // branded fallback instead of an image with an empty src.
+    hasPoster: !!poster,
+    backdrop: backdrop,
     rating: movie.tmdb_rating || 0,
     genres: movie.genre || [],
     duration: durationStr,
@@ -289,41 +264,57 @@ function convertToMovieFormat(movie: HomepageMovie): Movie {
   };
 }
 
-// Trending data types
-interface TrendingVenue {
-  id: string;
-  name: string;
-  slug: string;
-  category: string;
-  area: string;
-  rating: number;
-  image_url: string | null;
-  view_count: number;
-}
-
-interface TrendingEvent {
-  id: string;
-  title: string;
-  slug: string;
-  venue_name: string;
-  date: string;
-  cover_url: string | null;
-  view_count: number;
-}
-
 interface HomePageClientProps {
   initialMovies: HomepageMovie[];
-  initialStats: { events: number; venues: number; cinema: number; offers: number; explore: number; attractions: number; blog: number };
   initialTodayEvents: TodayEvent[];
   initialInternationalEvents: HomepageInternationalEvent[];
   initialInternationalCountries?: InternationalCountrySummary[];
-  initialHappeningNowEvents: HappeningNowEvent[];
   initialSurpriseData: { events: SurpriseOption[], places: SurpriseOption[], attractions: SurpriseOption[] };
-  initialTrendingData?: { venues: TrendingVenue[], events: TrendingEvent[] };
   initialLiveEventCounts?: { local: number; international: number };
 }
 
-export default function HomePageClient({ initialMovies, initialStats, initialTodayEvents, initialInternationalEvents, initialInternationalCountries, initialHappeningNowEvents, initialSurpriseData, initialTrendingData, initialLiveEventCounts }: HomePageClientProps) {
+/*
+ * THE HEADER NAV BREAKPOINT — MEASURED, NOT GUESSED.
+ *
+ * The full desktop navigation is 8 items (Attractions, Events, Artists, Dining
+ * & Nightlife, Cinema, Offers, Explore, International) plus Search, Register
+ * Venue and Login. Measured in the browser against production on 3 Dec 2026:
+ *
+ *   viewport  header row   content needed   overflow   items cut
+ *   1920      1856         1856             0          none
+ *   1440      1376         1745             369        International
+ *   1366      1302         1745             443        International
+ *   1280      1216         1745             529        Explore, International
+ *   1194      1130         1745             615        Explore, International
+ *   1024       960         1745             785        Offers, Explore, International
+ *
+ * Measured in the browser again after the fix: the header row's content is
+ * 1792px wide (logo 222 + nav 1200 + actions 370), and the row carries 64px
+ * of horizontal padding, so the full navigation needs a 1856px viewport. At
+ * 1850 the right-hand actions are still 6px off the edge; at 1900 everything
+ * fits exactly. The breakpoint is therefore 1860px.
+ *
+ * NOTE FOR SHAREEF: the desktop navigation does not fit at 1440 either —
+ * it never did. "International" has been painted outside the viewport and
+ * unreachable since before this fix, because <body> never gains a horizontal
+ * scroll. If the full desktop navigation is wanted at 1440, the nav has to
+ * give something up: dropping the eight emoji icons saves 208px, and
+ * shortening "Dining & Nightlife" saves about 75px more. That is a design
+ * decision, so the measurement is reported rather than assumed.
+ *
+ * The old breakpoint was `lg` (1024px), so EVERY tablet width — 768, 834,
+ * 1024 — got a desktop navigation that could not fit. Worse, the desktop
+ * navigation did not fit at 1440 either: the overflowing items were painted
+ * outside the viewport, and because <body> never gains a horizontal scroll,
+ * they were unreachable. "Cannot be scrolled right" was the symptom of an
+ * overflow that was never handled.
+ *
+ * Below this width the COMPACT navigation is served instead: it lists every
+ * top-level item and every dropdown entry, and it opens on tap.
+ */
+const HEADER_NAV_MIN_WIDTH = 1860;
+
+export default function HomePageClient({ initialMovies, initialTodayEvents, initialInternationalEvents, initialInternationalCountries, initialSurpriseData, initialLiveEventCounts }: HomePageClientProps) {
   const { t } = useTranslation();
 
   // International dropdown — built dynamically from real data, sorted by event count (desc)
@@ -347,11 +338,27 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
       href: '/attractions',
       dropdown: [
         { name: t.nav.allAttractions, icon: '🎯', href: '/attractions' },
-        { name: t.nav.tours, icon: '🗺️', href: '/attractions?category=tour' },
+        /*
+         * THE CATEGORY SLUGS ARE THE ONES THE `attractions.category` COLUMN
+         * ACTUALLY STORES.
+         *
+         * They used to be `tour`, `indoor` and `boat-tour` — which match
+         * nothing — so every one of these links landed on the unfiltered
+         * page. `sightseeing` has no category of its own: the Muharraq
+         * heritage walks and the archaeology tour ARE the sightseeing, and
+         * the source stores them under `tours`.
+         *
+         * `desert-safari` has NO rows on the site at all. It is left pointing
+         * at its own slug so the page can say plainly that there is nothing
+         * there yet — rather than quietly rendering the boat tours under a
+         * Desert Safari heading. (Logged for Shareef: add the listings or
+         * drop the nav item.)
+         */
+        { name: t.nav.tours, icon: '🗺️', href: '/attractions?category=tours' },
         { name: t.nav.waterSports, icon: '🏄', href: '/attractions?category=water-sports' },
-        { name: t.nav.indoorActivities, icon: '🎮', href: '/attractions?category=indoor' },
+        { name: t.nav.indoorActivities, icon: '🎮', href: '/attractions?category=indoor-activities' },
         { name: t.nav.sightseeing, icon: '🏛️', href: '/attractions?category=sightseeing' },
-        { name: t.nav.boatTours, icon: '⛵', href: '/attractions?category=boat-tour' },
+        { name: t.nav.boatTours, icon: '⛵', href: '/attractions?category=boat-tours' },
         { name: t.nav.desertSafari, icon: '🏜️', href: '/attractions?category=desert-safari' },
       ]
     },
@@ -439,12 +446,83 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [mobileAccordion, setMobileAccordion] = useState<string | null>(null);
+  /*
+   * HOVER IS NOT A TOUCH INTERACTION.
+   *
+   * The dropdowns used to open on mouseenter/mouseleave only. On a touch
+   * device that is the "touch is unresponsive" symptom exactly: the browser
+   * fires a synthetic mouseenter on tap, the panel opens, and the synthetic
+   * mouseleave never arrives because there was no real pointer to leave —
+   * so the menu sticks open and the next tap lands on the panel instead of
+   * the item under it.
+   *
+   * `hoverCapable` is true only for a device that can genuinely hover
+   * (a mouse or a trackpad). On such a device the hover behaviour is
+   * unchanged. On a touch device the panel opens and closes on TAP, with
+   * aria-expanded, Escape, and a tap outside to dismiss.
+   */
+  const [hoverCapable, setHoverCapable] = useState(false);
+  /** The header element — used for the tap-outside dismissal. */
+  const headerRef = useRef<HTMLElement | null>(null);
+  /** The dropdown that was opened by a TAP, so hover cannot steal it. */
+  const tappedDropdownRef = useRef<string | null>(null);
+  /*
+   * THE POINTER TYPE, FROM THE EVENTS.
+   *
+   * The media query decides whether HOVER may open a panel. It is not enough
+   * for the TAP path: a device can report a fine pointer at load and be
+   * touched later (a hybrid laptop, a tablet with a keyboard), and a media
+   * query alone does not know what the FINGER did. The event does.
+   *
+   * `pointerType === 'touch'` is the authoritative signal that this
+   * interaction was a tap.
+   */
+  const pointerTypeRef = useRef<string>('mouse');
+
+  /* ── Does this device genuinely hover? ─────────────────────────────── */
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const update = () => setHoverCapable(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
+  /* ── ESCAPE closes an open panel; so does a tap outside ───────────── */
+  useEffect(() => {
+    if (!activeDropdown && !mobileMenuOpen) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveDropdown(null);
+        setMobileMenuOpen(false);
+        setMobileAccordion(null);
+        tappedDropdownRef.current = null;
+      }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      // A tap inside the header is not a dismissal — it may be a tap on
+      // another dropdown's trigger, which opens that one instead.
+      if (target && headerRef.current && headerRef.current.contains(target)) return;
+      setActiveDropdown(null);
+      setMobileMenuOpen(false);
+      tappedDropdownRef.current = null;
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [activeDropdown, mobileMenuOpen]);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [showAds, setShowAds] = useState(false); // Defer ads for performance
 
   // Data from server - no loading needed!
   const [movies] = useState<HomepageMovie[]>(initialMovies);
-  const [stats] = useState(initialStats);
   const [todayEvents] = useState<TodayEvent[]>(initialTodayEvents);
 
   // Movie modal states
@@ -453,17 +531,9 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
   const [trailerMovie, setTrailerMovie] = useState<Movie | null>(null);
   const [isTrailerModalOpen, setIsTrailerModalOpen] = useState(false);
 
-  // Event modal states (for Happening Today and Happening Now)
+  // Event modal states (for Happening Today)
   const [selectedEvent, setSelectedEvent] = useState<TodayEvent | null>(null);
-  const [selectedHappeningNowEvent, setSelectedHappeningNowEvent] = useState<HappeningNowEvent | null>(null);
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
-
-  // Handler for Happening Now event clicks
-  const handleHappeningNowEventClick = (event: HappeningNowEvent) => {
-    setSelectedHappeningNowEvent(event);
-    setSelectedEvent(null); // Clear other event type
-    setIsEventModalOpen(true);
-  };
 
   const handleMovieClick = (movie: HomepageMovie) => {
     const convertedMovie = convertToMovieFormat(movie);
@@ -492,38 +562,27 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = () => setActiveDropdown(null);
-    document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, []);
-
-  // Defer ads loading for better initial page performance
-  useEffect(() => {
-    const timer = setTimeout(() => setShowAds(true), 1500);
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Data - ads are now fetched via AdBanner component
+  /*
+   * THE OLD "CLOSE ON CLICK OUTSIDE" HANDLER IS GONE.
+   *
+   * It was:
+   *
+   *     document.addEventListener('click', () => setActiveDropdown(null));
+   *
+   * — a listener on EVERY document click, with no check for whether the
+   * click was outside. It therefore closed the dropdown on the very click
+   * that OPENED it. Hovering opened a panel (the mouse never clicks), which
+   * is why the bug was invisible on a desktop and why a TAP on a tablet
+   * appeared to do nothing at all.
+   *
+   * The dismissal is handled properly above: a `pointerdown` listener that
+   * checks whether the pointer landed inside the header, so a click on a
+   * trigger, a link inside a panel, or the panel itself is never a
+   * dismissal.
+   */
 
   // Categories with real counts from API - ordered and filtered to hide empty categories
-  const allCategories = [
-    { icon: "🎢", name: t.categories.attractions, description: t.categories.attractionsDesc, count: stats.attractions, color: "from-teal-500 to-emerald-500", href: "/attractions", countLabel: t.categories.listings },
-    { icon: "🎭", name: t.categories.events, description: t.categories.eventsDesc, count: stats.events, color: "from-purple-500 to-pink-500", href: "/events", countLabel: t.categories.listings },
-    { icon: "🎤", name: "Artists", description: "Book entertainment for your event", count: 33, color: "from-amber-500 to-orange-500", href: "/artists", countLabel: "artists" },
-    { icon: "📝", name: t.categories.blog, description: t.categories.blogDesc, count: stats.blog, color: "from-rose-500 to-pink-500", href: "/regional", countLabel: t.categories.articles },
-    { icon: "🍽️", name: t.categories.dining, description: t.categories.diningDesc, count: stats.venues, color: "from-orange-500 to-red-500", href: "/places", countLabel: t.categories.listings },
-    { icon: "🎬", name: t.categories.cinema, description: t.categories.cinemaDesc, count: stats.cinema, color: "from-blue-500 to-cyan-500", href: "/cinema", countLabel: t.categories.listings },
-    { icon: "🏷️", name: t.categories.offers, description: t.categories.offersDesc, count: stats.offers, color: "from-green-500 to-emerald-500", href: "/offers", countLabel: t.categories.listings },
-    { icon: "🧭", name: t.categories.explore, description: t.categories.exploreDesc, count: stats.explore, color: "from-indigo-500 to-purple-500", href: "/explore", countLabel: t.categories.listings }
-  ];
-  // Filter out categories with 0 listings
-  const categories = allCategories.filter(category => category.count > 0);
-
-
-
-  // Auto-advance slider - handled by AdBanner component now
+  // (The "Explore by Category" grid that used these was removed 3 Dec 2026.)
 
   // Quick filter buttons with direct page links (not search)
   const quickFilters = [
@@ -545,7 +604,11 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
       </div>
 
       {/* Navigation */}
-      <nav className={`fixed top-0 w-full z-[70] transition-all duration-300 ${isScrolled ? 'bg-slate-950/95 backdrop-blur-xl border-b border-white/10 shadow-xl shadow-black/20' : ''}`}>
+      <nav
+        ref={headerRef}
+        onPointerDownCapture={(e) => { pointerTypeRef.current = e.pointerType; }}
+        className={`fixed top-0 w-full z-[70] transition-all duration-300 ${isScrolled ? 'bg-slate-950/95 backdrop-blur-xl border-b border-white/10 shadow-xl shadow-black/20' : ''}`}
+      >
         <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-20">
             {/* Logo */}
@@ -560,29 +623,105 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
               </Link>
             </div>
 
-            {/* Desktop Navigation - Centered */}
-            <div className="hidden lg:flex items-center space-x-1">
+            {/* Desktop Navigation - Centered.
+                The breakpoint is the MEASURED width at which the full nav fits
+                without overflow (see HEADER_NAV_MIN_WIDTH). Below it the
+                compact navigation is served instead — never a nav that is
+                silently cut off. */}
+            <div className="hidden min-[1860px]:flex items-center space-x-1">
               {menuItems.map((item) => (
                 <div
                   key={item.name}
                   className="relative pb-2"
-                  onMouseEnter={() => setActiveDropdown(item.name)}
-                  onMouseLeave={() => setActiveDropdown(null)}
+                  onMouseEnter={() => {
+                    // Only a device that can genuinely hover opens on hover.
+                    // A touch device must not get a sticky synthetic hover.
+                    if (!hoverCapable) return;
+                    if (pointerTypeRef.current === 'touch') return;
+                    if (tappedDropdownRef.current) return;
+                    setActiveDropdown(item.name);
+                  }}
+                  onMouseLeave={() => {
+                    if (!hoverCapable) return;
+                    if (pointerTypeRef.current === 'touch') return;
+                    if (tappedDropdownRef.current) return;
+                    setActiveDropdown(null);
+                  }}
                 >
                   <button
                     className={`nav-item-glow flex items-center space-x-1.5 px-4 py-2.5 rounded-lg text-white hover:text-white transition-all duration-200 group ${activeDropdown === item.name ? 'text-white' : ''}`}
-                    onClick={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      // The parent does NOT navigate on the first tap: the
+                      // panel opens instead, and the panel's own "View all"
+                      // row is the way to the parent page. That is the same
+                      // rule on every device, so it is predictable.
+                      const touchLike =
+                        pointerTypeRef.current === 'touch' || !hoverCapable;
+                      if (touchLike) {
+                        const isOpen = activeDropdown === item.name;
+                        if (!isOpen) {
+                          // Open it, and remember that THIS interaction
+                          // opened it.
+                          setActiveDropdown(item.name);
+                          tappedDropdownRef.current = item.name;
+                        } else if (tappedDropdownRef.current === item.name) {
+                          // It was opened by a tap, and this is a second
+                          // tap: close it.
+                          setActiveDropdown(null);
+                          tappedDropdownRef.current = null;
+                        }
+                        /*
+                         * If it was already open because the pointer HOVERED
+                         * it, the tap must NOT close it — that is the
+                         * "tap on a hovered item closes the menu" bug. The
+                         * tap takes ownership instead, so the panel stays
+                         * open and a later mouseleave cannot close it.
+                         */
+                      }
+                    }}
+                    aria-expanded={activeDropdown === item.name}
+                    aria-haspopup="true"
+                    aria-controls={`nav-panel-${item.name.replace(/\s+/g, '-')}`}
                   >
-                    <span className="text-lg">{item.icon}</span>
+                    <span className="text-lg" aria-hidden="true">{item.icon}</span>
                     <span className="font-medium">{item.name}</span>
-                    <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${activeDropdown === item.name ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${activeDropdown === item.name ? 'rotate-180' : ''}`} aria-hidden="true" />
                   </button>
 
                   {/* Desktop Dropdown - CSS animations instead of framer-motion */}
                   {activeDropdown === item.name && (
                     <div
-                      className="absolute top-full left-0 w-64 bg-slate-900/98 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/50 overflow-hidden animate-dropdown-in"
+                      id={`nav-panel-${item.name.replace(/\s+/g, '-')}`}
+                      role="group"
+                      onKeyDown={(e) => {
+                        // Arrow keys move between the panel's links.
+                        const links = e.currentTarget.querySelectorAll<HTMLAnchorElement>('a[href]');
+                        if (!links.length) return;
+                        const current = Array.from(links).indexOf(document.activeElement as HTMLAnchorElement);
+                        let next = -1;
+                        if (e.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % links.length;
+                        else if (e.key === 'ArrowUp') next = current <= 0 ? links.length - 1 : current - 1;
+                        else if (e.key === 'Home') next = 0;
+                        else if (e.key === 'End') next = links.length - 1;
+                        if (next >= 0) {
+                          e.preventDefault();
+                          links[next].focus();
+                        }
+                      }}
+                      className="absolute top-full left-0 w-64 bg-slate-900/98 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl shadow-black/50 animate-dropdown-in"
                     >
+                      {/*
+                        THE SCROLLER.
+                        The panel is bounded to the viewport and scrolls
+                        INTERNALLY, so a long menu (Attractions has seven
+                        entries) is always fully reachable and never extends
+                        past the bottom of the screen with the last item
+                        stranded. `overflow-hidden` lives on this inner
+                        element, not on the panel, so it clips the content to
+                        the rounded corners WITHOUT clipping the panel away.
+                      */}
+                      <div className="max-h-[min(70vh,28rem)] overflow-y-auto overscroll-contain rounded-2xl">
                       <div className="py-2">
                         {item.dropdown.map((subItem, index) => (
                           <Link
@@ -600,10 +739,12 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
                         <Link
                           href={item.href}
                           className="flex items-center justify-center space-x-2 py-2 text-yellow-500 hover:text-yellow-400 font-medium transition-colors"
+                          onClick={() => setActiveDropdown(null)}
                         >
                           <span>{t.nav.viewAll} {item.name}</span>
                           <ChevronRight className="w-4 h-4" />
                         </Link>
+                      </div>
                       </div>
                     </div>
                   )}
@@ -612,7 +753,7 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
             </div>
 
             {/* Right Side Actions */}
-            <div className="hidden lg:flex items-center space-x-2">
+            <div className="hidden min-[1860px]:flex items-center space-x-2 flex-shrink-0">
               <GlobalSearch variant="navbar" />
               <Link
                 href="/register-venue"
@@ -632,7 +773,7 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
 
             {/* Mobile Menu Button */}
             <button
-              className="lg:hidden text-white p-2 hover:bg-white/5 rounded-lg transition-colors"
+              className="min-[1860px]:hidden text-white p-2 hover:bg-white/5 rounded-lg transition-colors"
               data-testid="mobile-menu-button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
@@ -646,7 +787,7 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
         {/* Mobile Menu - CSS animation */}
         {mobileMenuOpen && (
           <div
-            className="lg:hidden bg-slate-900/98 backdrop-blur-xl border-t border-white/10 max-h-[calc(100vh-5rem)] overflow-y-auto animate-slide-down"
+            className="min-[1860px]:hidden bg-slate-900/98 backdrop-blur-xl border-t border-white/10 max-h-[calc(100vh-5rem)] overflow-y-auto overscroll-contain animate-slide-down"
             data-testid="mobile-menu"
           >
               <div className="px-4 py-4 space-y-1">
@@ -697,6 +838,16 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
 
                 {/* Mobile CTA */}
                 <div className="pt-4 space-y-3">
+                  {/*
+                    SEARCH.
+                    The header's search box lives in the right-hand actions,
+                    which only appear above the measured desktop breakpoint.
+                    Without this row the search would disappear on every
+                    tablet and phone.
+                  */}
+                  <div className="pb-2">
+                    <GlobalSearch variant="navbar" />
+                  </div>
                   <Link
                     href="/register-venue"
                     className="w-full flex items-center justify-center space-x-2 bg-yellow-500 text-black px-6 py-4 rounded-xl font-semibold"
@@ -734,16 +885,17 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
         <div className="relative z-10 max-w-7xl mx-auto text-center">
           {/* Hero content - CSS animations instead of framer-motion for faster load */}
           <div
-            className="inline-block mb-6 px-6 py-3 bg-white/5 backdrop-blur-sm rounded-full border border-white/10 hover:border-orange-400/50 transition-colors animate-fade-in-up"
+            className="inline-block mb-6 px-6 py-3 bg-white/5 backdrop-blur-sm rounded-full border border-white/10 hover:border-orange-400/50 transition-colors hero-enter"
           >
             <span className="text-sm text-gray-300 flex items-center gap-2">
-              <span className="text-xl">🇧🇭</span>
+              {/* Sourced from the shared map - see @/lib/country-flags. */}
+              <span className="text-xl">{COUNTRY_FLAGS.BH}</span>
               {t.home.hero.tagline}
             </span>
           </div>
 
           <h1
-            className="text-4xl md:text-6xl lg:text-7xl font-black mb-6 leading-tight drop-shadow-2xl animate-fade-in-up animation-delay-100"
+            className="text-4xl md:text-6xl lg:text-7xl font-black mb-6 leading-tight drop-shadow-2xl hero-enter hero-enter-d1"
           >
             <span
               className="bg-gradient-to-r from-yellow-500 via-amber-400 to-yellow-600 bg-clip-text text-transparent"
@@ -756,17 +908,17 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
           </h1>
 
           <p
-            className="text-xl md:text-2xl text-gray-200 mb-10 max-w-2xl mx-auto drop-shadow-lg animate-fade-in animation-delay-200"
+            className="text-xl md:text-2xl text-gray-200 mb-10 max-w-2xl mx-auto drop-shadow-lg hero-enter hero-enter-d2"
             style={{ textShadow: '0 2px 8px rgba(0, 0, 0, 0.8)' }}
           >
             {t.home.hero.subtitle} •
-            <span className="text-white font-semibold"> {initialLiveEventCounts?.local || stats.events || 0} local events</span> •
-            <span className="text-white font-semibold">{initialLiveEventCounts?.international || initialInternationalEvents.length || 0} Events in GCC and UK</span>
+            <span className="text-white font-semibold"> {initialLiveEventCounts?.local || 0} local events</span> •
+            <span className="text-white font-semibold">{initialLiveEventCounts?.international ?? initialInternationalEvents.length} International Events</span>
           </p>
 
           {/* Intro copy — visible descriptive text for search engines */}
           <p
-            className="text-base md:text-lg text-gray-300 mb-8 max-w-2xl mx-auto drop-shadow-lg animate-fade-in animation-delay-250"
+            className="text-base md:text-lg text-gray-300 mb-8 max-w-2xl mx-auto drop-shadow-lg hero-enter hero-enter-d2"
             style={{ textShadow: '0 2px 8px rgba(0, 0, 0, 0.8)' }}
           >
             Bahrain Nights is your guide to events, dining, cinema and nightlife across the Kingdom of Bahrain. Discover what&apos;s on tonight, this weekend, and beyond.
@@ -774,7 +926,7 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
 
           {/* Search Bar */}
           <div
-            className="max-w-2xl mx-auto animate-fade-in-up animation-delay-300"
+            className="max-w-2xl mx-auto hero-enter hero-enter-d3"
           >
             <GlobalSearch
               variant="hero"
@@ -798,52 +950,9 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
       </section>
 
       {/* Regional Disruption Notice - below hero */}
-
-      {/* Premium Ad Slider - Deferred loading for performance */}
-      {showAds && (
-        <section className="relative z-10 px-4 mt-6 mb-10 md:mb-20">
-          <div className="max-w-7xl mx-auto">
-            <AdBanner
-              targetPage="homepage"
-              placement="slider"
-              limit={5}
-              className="h-[280px] md:h-[500px]"
-            />
-          </div>
-        </section>
-      )}
-
-      {/* 🆕 HAPPENING NOW - Real-time events with countdown (UNIQUE FEATURE!) */}
-      {initialHappeningNowEvents && initialHappeningNowEvents.length > 0 && (
-        <Deferred minHeight={420}>
-          <HappeningNow 
-            events={initialHappeningNowEvents} 
-            onEventClick={handleHappeningNowEventClick}
-          />
-        </Deferred>
-      )}
-
-      {/* 🆕 TONIGHT QUICK VIEW - Expandable section with what's on tonight */}
-      {initialHappeningNowEvents && initialHappeningNowEvents.length > 0 && (
-        <TonightQuickView 
-          events={initialHappeningNowEvents.map(e => ({
-            id: e.id,
-            title: e.title,
-            slug: e.slug,
-            venue_name: e.venue_name,
-            time: e.time,
-            cover_url: e.cover_url,
-            category: e.category,
-            affiliate_url: `/events/${e.slug}`
-          }))} 
-          onEventClick={(event) => {
-            const happeningEvent = initialHappeningNowEvents.find(e => e.id === event.id);
-            if (happeningEvent) {
-              handleHappeningNowEventClick(happeningEvent);
-            }
-          }}
-        />
-      )}
+      {/* Premium Ad Slider - removed 3 Dec 2026 (the homepage's only ad slot;
+          /offers and /places keep theirs). See PROTECTED-CODE.md. */}
+      {/* "Happening Now" and "Tonight Quick View" - removed 3 Dec 2026. */}
 
       {/* Cinema Section - NO LOADING STATE! Data pre-fetched on server */}
       <section className="px-4 mb-12 md:mb-24">
@@ -864,15 +973,17 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
                   onClick={() => handleMovieClick(movie)}
                   className="group relative rounded-2xl overflow-hidden cursor-pointer block hover:scale-[1.02] transition-transform duration-200"
                 >
-                  <Image
-                    src={movie.poster_url?.startsWith('http') ? movie.poster_url : movie.poster_url ? `https://image.tmdb.org/t/p/w500${movie.poster_url}` : 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=300&h=450&fit=crop'}
+                  <PosterImage
+                    src={movie.poster_url}
                     alt={movie.title}
+                    title={movie.title}
                     width={300}
                     height={450}
-                    className="w-full h-[280px] md:h-[450px] object-cover group-hover:scale-105 transition-transform duration-300"
+                    className="w-full h-[280px] md:h-[450px]"
+                    imageClassName="object-cover group-hover:scale-105 transition-transform duration-300"
                     sizes="(max-width: 768px) 50vw, 25vw"
                     priority={index < 2}
-                    loading={index < 2 ? 'eager' : 'lazy'}
+                    unoptimized
                   />
                   {/*
                     The play buttons.
@@ -931,12 +1042,25 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
         </div>
       </section>
 
-      {/* Upcoming Events */}
+      {/* Upcoming Local Events */}
       <section className="px-4 mb-12 md:mb-24">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-between mb-10">
             <h2 className="text-3xl md:text-5xl font-bold flex items-center gap-3">
-              🔥 {t.home.sections.upcomingEvents || 'Upcoming Events'}
+              {/*
+               * THE FLAG COMES FROM THE SHARED MAP.
+               *
+               * Not a hand-typed emoji. The flag of Bahrain was once
+               * typed as U+1F1E7 U+1F1EE - B + I, the flag of BURUNDI -
+               * and every visitor to /places saw it. A hand-typed emoji
+               * is invisible to the compiler, to ESLint and to every
+               * other tool in the build.
+               *
+               * So it is derived from the country code, from the same
+               * registry the /places chip uses. One map, one answer.
+               */}
+              <span aria-hidden="true">{COUNTRY_FLAGS.BH}</span>
+              🔥 {t.home.sections.upcomingEvents || 'Upcoming Local Events'}
             </h2>
             <Link href="/events" className="text-yellow-500 hover:text-yellow-400 flex items-center space-x-2 transition-colors group">
               <span className="font-medium">{t.home.sections.viewAll}</span>
@@ -968,7 +1092,8 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
                   className="group relative bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl overflow-hidden cursor-pointer hover:border-orange-400/50 hover:scale-[1.02] transition-all duration-200 block"
                 >
                   <div className="relative h-72 overflow-hidden">
-                    <Image src={event.image} alt={event.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
+                    <SafeImage src={event.image} alt={event.title}
+                    title={event.title} fill sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw" imageClassName="object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
                     <div className="absolute top-4 right-4 px-4 py-1.5 bg-yellow-500 text-black text-xs font-bold rounded-full">
                       {event.category}
@@ -999,27 +1124,10 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
         </div>
       </section>
 
-      {/* 🆕 CATEGORY SHOWCASE - Beautiful animated category cards with 3D effects */}
-      <CategoryShowcase stats={stats} />
+      {/* "Explore by Category", "Trending This Week" and the "Your Favorites" bar
+          were removed 3 Dec 2026 by Shareef's decision. See PROTECTED-CODE.md. */}
 
-      {/* Trending This Week Section */}
-      {initialTrendingData && (initialTrendingData.venues.length > 0 || initialTrendingData.events.length > 0) && (
-        <section className="px-4 mb-12 md:mb-24">
-          <div className="max-w-7xl mx-auto">
-            <Deferred minHeight={400}>
-              <TrendingSection 
-                venues={initialTrendingData.venues} 
-                events={initialTrendingData.events} 
-              />
-            </Deferred>
-          </div>
-        </section>
-      )}
-
-      {/* 🆕 YOUR FAVORITES - Shows saved items from localStorage */}
-      <FavoritesBar />
-
-      {/* International Events Section - After Trending */}
+      {/* International Events Section */}
       {initialInternationalEvents && initialInternationalEvents.length > 0 && (
         <Deferred minHeight={400}>
           <InternationalEventsSection events={initialInternationalEvents} />
@@ -1055,19 +1163,52 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
                 Bahrain Nights
               </div>
               <p className="text-gray-400 mb-6">{t.footer.tagline}</p>
+              {/*
+               * THE SOCIAL BLOCK — EXACTLY ONE ICON.
+               *
+               * The Facebook icon and its link are gone entirely, not
+               * hidden and not commented out: there was never a live
+               * Bahrain Nights Facebook page to link to, and a link to a
+               * page that does not exist is an SEO liability.
+               *
+               * The glyph is the REAL Instagram mark as an inline SVG,
+               * committed to the repo. It used to be the emoji 📸, which
+               * was a hand-written placeholder in the JSX, never a real
+               * icon — the icon library was not failing, these were simply
+               * emoji standing in for a mark that was never drawn.
+               */}
               <div className="flex space-x-4">
-                <a href="https://www.instagram.com/bh.nights" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-white/5 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors">
-                  <span className="text-xl">📸</span>
-                </a>
-                <a href="https://facebook.com/BahrainNights" target="_blank" rel="noopener noreferrer" className="w-10 h-10 bg-white/5 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors">
-                  <span className="text-xl">👤</span>
+                <a
+                  href="https://www.instagram.com/bh.nights/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Bahrain Nights on Instagram"
+                  className="w-10 h-10 bg-white/5 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    width="20"
+                    height="20"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                  </svg>
                 </a>
               </div>
             </div>
             {[
-              { title: t.footer.events, links: [{ name: t.footer.todaysEvents, href: '/events?filter=today' }, { name: t.footer.thisWeekend, href: '/events?filter=weekend' }, { name: t.footer.concerts, href: '/events?category=concerts' }, { name: t.footer.fullCalendar, href: '/events/calendar' }] },
+              { title: t.footer.events, links: [{ name: t.footer.todaysEvents, href: '/events?filter=today' }, { name: t.footer.thisWeekend, href: '/events?filter=weekend' }, { name: t.footer.concerts, href: '/events?category=concerts' }, { name: 'Sports', href: '/events?category=sports' }, { name: 'Family & Kids', href: '/events?category=family' }, { name: t.footer.fullCalendar, href: '/events/calendar' }] },
               { title: t.footer.dining, links: [{ name: t.footer.restaurants, href: '/places?category=restaurant' }, { name: t.footer.cafes, href: '/places?category=cafe' }, { name: t.footer.nightlife, href: '/places?category=nightclub' }, { name: t.footer.viewAll, href: '/places' }] },
-              { title: 'Explore', links: [{ name: 'Blog & Guides', href: '/blogs' }, { name: 'Regional Events', href: '/regional' }, { name: '🇧🇭 Bahrain', href: '/regional/places-to-go/bahrain' }, { name: '🇦🇪 UAE', href: '/regional/places-to-go/uae' }, { name: '🇸🇦 Saudi Arabia', href: '/regional/places-to-go/saudi-arabia' }, { name: '🎥 Premiera Live', href: 'https://www.premieralive.com', external: true }] },
+              { title: 'Explore', links: [{ name: 'Blog & Guides', href: '/blogs' }, { name: 'Family & Kids', href: '/family-kids' }, { name: 'Regional Events', href: '/regional' }, { name: `${COUNTRY_FLAGS.BH} Bahrain`, href: '/regional/places-to-go/bahrain' }, { name: '🇦🇪 UAE', href: '/regional/places-to-go/uae' }, { name: '🇸🇦 Saudi Arabia', href: '/regional/places-to-go/saudi-arabia' }, { name: '🎥 Premiera Live', href: 'https://www.premieralive.com', external: true }] },
               { title: t.footer.forBusinesses, links: [{ name: t.footer.registerYourVenue, href: '/register-venue' }, { name: t.footer.venueLogin, href: '/venue-portal/login' }, { name: t.footer.listYourEvent, href: '/list-event' }, { name: t.footer.advertise, href: '/advertise' }, { name: t.footer.contact, href: '/contact' }] }
             ].map(section => (
               <div key={section.title}>
@@ -1131,18 +1272,6 @@ export default function HomePageClient({ initialMovies, initialStats, initialTod
           onClose={() => {
             setIsEventModalOpen(false);
             setSelectedEvent(null);
-          }}
-        />
-      )}
-
-      {/* Happening Now Event Modal */}
-      {selectedHappeningNowEvent && (
-        <EventModal
-          event={convertHappeningNowEventToEventData(selectedHappeningNowEvent)}
-          isOpen={isEventModalOpen}
-          onClose={() => {
-            setIsEventModalOpen(false);
-            setSelectedHappeningNowEvent(null);
           }}
         />
       )}

@@ -20,7 +20,7 @@ const mallLinks: Record<string, string> = {
 
 export const metadata: Metadata = {
   title: 'Zara Bahrain - Store Location & Shopping Guide 2026',
-  description: 'Find Zara in Bahrain at City Centre Bahrain. Complete guide to Zara store location, hours, directions & shopping tips.',
+  description: 'Find Zara in Bahrain at City Centre Bahrain. Complete guide to Zara store location, directions and shopping tips.',
   keywords: 'Zara Bahrain, Zara store Bahrain, Zara City Centre Bahrain, where to buy Zara Bahrain',
   openGraph: {
     title: 'Zara Bahrain - All Store Locations & Shopping Guide 2026',
@@ -41,7 +41,6 @@ const storeLocations = [
     mall: 'City Centre Bahrain',
     address: 'City Centre Bahrain Building 2758, Shaikh Khalifa Bin Salman Hwy, Seef',
     floor: 'Ground Floor & First Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
     products: ['Women\'s Fashion', 'Men\'s Fashion', 'Kids\' Fashion', 'TRF Collection', 'Shoes', 'Accessories'],
     features: ['Two floors', 'Full collection', 'Click & Collect'],
     mapsLink: 'https://www.google.com/maps/search/Zara+City+Centre+Bahrain',
@@ -54,7 +53,6 @@ const storeLocations = [
     mall: 'Marassi Galleria',
     address: 'Marassi Galleria Mall, Diyar Al Muharraq',
     floor: 'Ground Floor',
-    hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 11:00 PM',
     products: ['Women\'s Fashion', 'Men\'s Fashion', 'Kids\' Fashion', 'TRF Collection', 'Shoes', 'Accessories'],
     features: ['Newer location', 'Full collection', 'Click & Collect'],
     mapsLink: 'https://www.google.com/maps/search/Zara+Marassi+Galleria+Bahrain',
@@ -68,7 +66,6 @@ const zaraHome = {
   name: 'Zara Home - City Centre Bahrain',
   mall: 'City Centre Bahrain',
   address: 'Bahrain City Center',
-  hours: 'Sun-Wed: 10:00 AM - 10:00 PM, Thu-Sat: 10:00 AM - 12:00 AM',
   products: ['Home Decor', 'Bedding', 'Towels', 'Tableware', 'Fragrances'],
   features: ['Home goods', 'Decor items', 'Same mall as Zara'],
   mapsLink: 'https://www.google.com/maps/search/Zara+Home+City+Centre+Bahrain',
@@ -211,10 +208,6 @@ export default function ZaraBahrainPage() {
                       <p className="flex items-center gap-2 text-gray-300">
                         <Info className="w-4 h-4 text-gray-500" />
                         {store.floor}
-                      </p>
-                      <p className="flex items-center gap-2 text-gray-300">
-                        <Clock className="w-4 h-4 text-gray-500" />
-                        {store.hours}
                       </p>
                     </div>
 

@@ -317,7 +317,7 @@ export default function AdminVenuesPage() {
   };
 
   const getVenueImage = (venue: Venue) => {
-    return venue.logo_url || venue.cover_image_url || '/placeholder-venue.jpg';
+    return venue.logo_url || venue.cover_image_url || '/placeholder-venue.svg';
   };
 
   const getTierBadge = (venue: Venue) => {
