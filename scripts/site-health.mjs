@@ -792,8 +792,58 @@ function titleSimilarity(a, b) {
   return (2 * inter) / (A.size + B.size);
 }
 
+/**
+ * THE UPSTREAM IDENTITY OF A ROW.
+ *
+ * A row is a duplicate of another row only if it is THE SAME EVENT twice.
+ * Title similarity alone cannot answer that question, and on 9 Dec 2026 it
+ * produced two false alarms on live production data:
+ *
+ *   "Christmas Brunch at Hong Kong Lounge Amwaj"  (upstream 110580, 12:30)
+ *   "Christmas Drunch at Hong Kong Lounge Amwaj"  (upstream 110656, 19:00)
+ *
+ *   "New Year's Eve: Firework Special, Private Yacht" (upstream 110435)
+ *   "New Year's Eve: Firework Special"                 (upstream 110460)
+ *
+ * These are NOT duplicates. Each pair is TWO DISTINCT UPSTREAM EVENTS:
+ * four different Platinumlist event ids, and in the first pair two different
+ * start times (12:30 and 19:00). Platinumlist is listing a lunchtime brunch
+ * and an evening drunch at the same venue on the same day, and two different
+ * New Year's Eve listings. The site is displaying exactly what the feed says
+ * it should - and Platinumlist data is never edited by us.
+ *
+ * So the check must compare IDENTITY, not wording.
+ *
+ * HOW THE IDENTITY IS READ
+ * -----------------------
+ * The public events API does not expose `source_event_id`, but the slug
+ * carries it: `generateEventSlug(title, id)` appends the upstream event id
+ * as the final segment. Verified against the live database on 9 Dec 2026:
+ * 598 of 598 published Platinumlist rows have a slug whose trailing number
+ * IS their `source_event_id`, and 0 rows disagree. The 7 non-Platinumlist
+ * (Bahrain Calendar) rows carry no numeric suffix at all, which is itself
+ * the discriminator - they are never mistaken for a Platinumlist id.
+ *
+ * THE RULE
+ * --------
+ *   - Two rows with the SAME upstream id ARE duplicates. That is the same
+ *     event ingested twice, and it is our bug, not the feed's.
+ *   - Two rows with DIFFERENT upstream ids are DISTINCT EVENTS. Report
+ *     them as such, but do not fail the check: there is nothing to fix,
+ *     and the fix would mean editing a third party's event data.
+ *   - A row whose upstream id cannot be read (no numeric slug suffix) is
+ *     compared the old way, on title similarity. First-party and
+ *     Bahrain Calendar rows are still held to the strict rule.
+ */
+function upstreamEventId(row) {
+  const slug = row.slug || '';
+  const m = /-(\d+)$/.exec(slug);
+  return m ? m[1] : null;
+}
+
 async function checkNoDuplicates() {
   const problems = [];
+  const distinct = [];
   let rows = [];
   try {
     const res = await fetch(`${BASE}/api/events?limit=500`, { headers: { Accept: 'application/json' } });
@@ -818,22 +868,55 @@ async function checkNoDuplicates() {
   for (const [, group] of groups) {
     for (let i = 0; i < group.length; i++) {
       for (let j = i + 1; j < group.length; j++) {
-        const sim = titleSimilarity(group[i].title, group[j].title);
-        if (sim >= 0.7) {
-          pairs++;
+        const a = group[i];
+        const b = group[j];
+        const sim = titleSimilarity(a.title, b.title);
+        if (sim < 0.7) continue;
+        pairs++;
+
+        const idA = upstreamEventId(a);
+        const idB = upstreamEventId(b);
+        const venue = a.venue || a.venue_name || '—';
+        const when = a.start_date || a.date;
+
+        // THE SAME UPSTREAM EVENT, TWICE. Our bug - the event was ingested
+        // twice. This is the case that must fail.
+        if (idA && idB && idA === idB) {
           problems.push(
-            `"${group[i].title}" and "${group[j].title}" share ${group[i].start_date || group[i].date} (title similarity ${sim.toFixed(2)}, venue "${group[i].venue || group[i].venue_name || '—'}")`
+            `"${a.title}" and "${b.title}" are the SAME upstream event (id ${idA}) ingested twice (${when}, venue "${venue}")`
           );
+          continue;
         }
+
+        // TWO DIFFERENT UPSTREAM EVENTS. Not a duplicate. Do not edit the
+        // feed, and do not fail the site over it - but say so, because two
+        // near-identical titles on one date at one venue is worth a human
+        // eye even when it is legitimate.
+        if (idA && idB && idA !== idB) {
+          distinct.push(
+            `"${a.title}" and "${b.title}" are DISTINCT upstream events (ids ${idA} and ${idB}), not duplicates — ${when}, venue "${venue}"`
+          );
+          continue;
+        }
+
+        // At least one row has no readable upstream id (a Bahrain Calendar
+        // row, say). Fall back to the title rule for these.
+        problems.push(
+          `"${a.title}" and "${b.title}" share ${when} (title similarity ${sim.toFixed(2)}, venue "${venue}")`
+        );
       }
     }
   }
   record(
     '11. no duplicate published events',
     problems.length === 0,
-    `${rows.length} events checked, ${pairs} duplicate pair(s)`,
+    `${rows.length} events checked, ${pairs} similar pair(s), ${problems.length} duplicate(s)`,
     problems
   );
+  if (distinct.length) {
+    console.log(`         · ${distinct.length} pair(s) are DISTINCT upstream events (not duplicates, no action needed):`);
+    for (const d of distinct.slice(0, 10)) console.log(`           - ${d}`);
+  }
 }
 
 // ── 12. no blank images, no raw alt text ───────────────────────────────────

@@ -403,14 +403,31 @@ function PlacesPageContent({ initialVenues = [], initialCountryCounts = {} }: { 
 
   return (
     <>
-      {/* SEO */}
-      <head>
-        <title>Best Restaurants, Lounges & Nightlife in Bahrain | Bahrain Nights</title>
-        <meta
-          name="description"
-          content="Discover the best dining and nightlife spots in Bahrain. Explore top restaurants, cafes, lounges, and nightclubs across Manama, Seef, Juffair, and more."
-        />
-      </head>
+      {/*
+        THE <head> THAT USED TO BE HERE IS GONE, AND IT WAS NEVER ALLOWED HERE.
+
+        This component rendered a literal <head> element with its own <title>
+        and <meta name="description">. Two things were wrong with it:
+
+        1. A <head> is not a valid child of <body>. The HTML parser hoists it
+           out, which moves the server-rendered page around before React ever
+           hydrates it -- and that is what produced the React error #418
+           ("text content does not match server-rendered HTML") on this page.
+           React responded by discarding the server HTML and re-rendering the
+           whole subtree in the browser.
+
+        2. It duplicated metadata that `src/app/places/page.tsx` already
+           exports, and the copy had gone STALE: the <title> here read
+           "Best Restaurants, Lounges & Nightlife in Bahrain" while the real
+           one had been updated to "Best Restaurants, Lounges, Cafes & Nightlife
+           in Bahrain". The served page carried TWO <title> elements and TWO
+           <meta name="description"> elements, and which one Google read
+           depended on parser order.
+
+        The metadata belongs to the server component that owns the route.
+        It is already there, with the canonical, the Open Graph tags and the
+        Twitter card. Nothing was lost by deleting this.
+      */}
 
       <main className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
         {/* Hero Section */}

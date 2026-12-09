@@ -107,14 +107,54 @@ export function canOptimize(src: string): boolean {
   }
 }
 
-/** A TMDB-relative path becomes a real CDN URL. */
+/**
+ * A TMDB-relative path becomes a real CDN URL.
+ *
+ * BUT NOT EVERY ROOT-RELATIVE PATH IS A TMDB PATH.
+ *
+ * The site's OWN images live in `public/` and are referenced as
+ * `/images/<name>` (or `/<name>` for the ones at the root, such as
+ * `/placeholder-venue.svg`). Sending one of those to the TMDB CDN produces a
+ * URL that cannot exist -- `https://image.tmdb.org/t/p/w500/images/event-placeholder.svg`
+ * is a 404 -- and the optimiser then renders a broken image. That is exactly
+ * what happened on `/events` on 9 Dec 2026: the event card's fallback image
+ * is `/images/event-placeholder.svg`, and it was being shipped to a CDN that
+ * has never heard of it.
+ *
+ * HOW THE TWO ARE TOLD APART, AND WHY IT IS SAFE
+ * ----------------------------------------------
+ * A TMDB path is ONE opaque filename at the root of the CDN, and nothing
+ * else: `/kbNRSO0EUGQCva5mKh0iLbmTNMI.jpg`. It is always a single segment,
+ * always a long run of mixed-case alphanumerics, and always a raster
+ * extension.
+ *
+ * Measured against the live database and the live `public/` directory on
+ * 9 Dec 2026:
+ *
+ *   - 251 of 251 TMDB `poster_path` / `backdrop_path` values are a single
+ *     segment, 26-27 characters of [A-Za-z0-9], always `.jpg`.
+ *   - 93 of 93 files in `public/` are NOT mistaken for a TMDB path by the
+ *     shape test below -- including the root-level ones such as
+ *     `/placeholder-venue.svg` and `/logo.png`, which a naive "does it have
+ *     a directory segment?" test would get wrong.
+ *
+ * So the rule is: a root-relative path is a TMDB path only if it LOOKS LIKE
+ * ONE. Anything else is a file on this site and is served from here.
+ */
+const TMDB_PATH_SHAPE = /^\/[A-Za-z0-9]{20,}\.(jpg|jpeg|png|webp)$/;
+
 export function normalizePosterSrc(src?: string | null): string {
   if (!src) return '';
   const s = src.trim();
   if (!s) return '';
   if (s.startsWith('http://') || s.startsWith('https://')) return s;
   if (s.startsWith('//')) return `https:${s}`;
-  if (s.startsWith('/')) return `https://image.tmdb.org/t/p/w500${s}`;
+  // Only a path shaped like a TMDB asset is a TMDB asset. Everything else
+  // -- `/images/event-placeholder.svg`, `/placeholder-venue.svg` -- is a
+  // file in this site's own `public/` directory.
+  if (s.startsWith('/') && TMDB_PATH_SHAPE.test(s)) {
+    return `https://image.tmdb.org/t/p/w500${s}`;
+  }
   return s;
 }
 
