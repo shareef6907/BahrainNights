@@ -1,3 +1,4 @@
+import { toSafeJsonLd } from '@/lib/json-ld';
 export default function FAQSchema({ faqs }: { faqs: { q: string; a: string }[] }) {
   const schema = {
     '@context': 'https://schema.org',
@@ -15,7 +16,7 @@ export default function FAQSchema({ faqs }: { faqs: { q: string; a: string }[] }
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: toSafeJsonLd(schema) }}
     />
   );
 }

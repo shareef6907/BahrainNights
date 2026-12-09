@@ -9,6 +9,7 @@ import {
   ArrowRight, Music, PartyPopper, Film, Users
 } from 'lucide-react';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
+import { toSafeJsonLd } from '@/lib/json-ld';
 import { parseDate, toISODateString, BAHRAIN_TIMEZONE } from '@/lib/utils/date';
 import { applyLocalEventFilter } from '@/lib/events/counts';
 
@@ -394,7 +395,7 @@ export default async function WeekendEventsPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'CollectionPage',
             name: 'Events in Bahrain This Weekend',

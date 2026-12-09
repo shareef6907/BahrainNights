@@ -7,6 +7,7 @@ import { LOCATION_DATA } from '@/types/blog';
 import EventSchema from '@/components/SEO/EventSchema';
 import { PUBLIC_BLOG_SELECT } from '@/lib/public-fields';
 import SafeImage from '@/components/common/SafeImage';
+import { decodeEventRow } from '@/lib/entities';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -127,7 +128,9 @@ async function getArticle(slug: string) {
     if (event) {
       eventSlug = event.slug;
       eventAffiliateUrl = event.affiliate_url;
-      eventData = event;
+      // The description goes straight into the Event JSON-LD, so it is
+      // decoded here — a `<script>` block does not decode entities.
+      eventData = decodeEventRow(event) as LinkedEvent;
     }
   }
 

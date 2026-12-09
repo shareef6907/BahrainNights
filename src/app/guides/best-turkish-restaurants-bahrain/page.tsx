@@ -5,6 +5,7 @@ import InternalLinks from '@/components/SEO/InternalLinks';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { MapPin, Star, DollarSign, Utensils, Flame } from 'lucide-react';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 export const metadata: Metadata = {
   title: 'Best Turkish Restaurants in Bahrain 2026 | Kebabs, Grills & More',
@@ -225,7 +226,7 @@ export default function BestTurkishRestaurantsPage() {
     <div className="min-h-screen bg-gradient-to-b from-slate-950 via-red-950/20 to-slate-950 text-white">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(generateSchema()) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(generateSchema()) }}
       />
       <BreadcrumbSchema items={[
         { name: 'Home', url: 'https://www.bahrainnights.com' },

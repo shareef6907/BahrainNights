@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import FamilyKidsPageClient, { Attraction } from '@/components/attractions/FamilyKidsPageClient';
 import { PUBLIC_ATTRACTION_SELECT } from '@/lib/public-fields';
+import { decodeAttractionRows } from '@/lib/entities';
 
 // Force dynamic rendering
 export const dynamic = 'force-dynamic';
@@ -39,7 +40,7 @@ async function getAttractions(): Promise<Attraction[]> {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return data.map((attraction: any) => ({
+  return decodeAttractionRows(data).map((attraction: any) => ({
     id: attraction.id,
     name: attraction.name,
     slug: attraction.slug || attraction.id,

@@ -10,6 +10,7 @@
  * - endDate, offers (with price), performer, organizer, image, description
  */
 
+import { toSafeJsonLd } from '@/lib/json-ld';
 interface EventSchemaProps {
   event: {
     title: string;
@@ -210,7 +211,7 @@ export default function EventSchema({ event }: EventSchemaProps) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: toSafeJsonLd(schema) }}
     />
   );
 }

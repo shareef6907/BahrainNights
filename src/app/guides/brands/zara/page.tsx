@@ -6,6 +6,7 @@ import {
   Sparkles, ShoppingBag, Star, Info, Users
 } from 'lucide-react';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 // Mall page links mapping
 const mallLinks: Record<string, string> = {
@@ -340,7 +341,7 @@ export default function ZaraBahrainPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'Article',
             headline: 'Zara Bahrain - All Store Locations & Shopping Guide 2026',
@@ -364,7 +365,7 @@ export default function ZaraBahrainPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'FAQPage',
             mainEntity: faqs.map((faq) => ({

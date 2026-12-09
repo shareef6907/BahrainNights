@@ -5,6 +5,7 @@ import {
   BookOpen, ArrowRight, ShoppingBag, Sparkles, Utensils, Landmark, MapPin
 } from 'lucide-react';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 export const metadata: Metadata = {
   title: 'Bahrain Guides — Malls, Brands, Restaurants & Souks',
@@ -534,7 +535,7 @@ export default function GuidesPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'CollectionPage',
             name: 'Bahrain Guides — Malls, Brands, Restaurants & Souks',
@@ -559,7 +560,7 @@ export default function GuidesPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'FAQPage',
             mainEntity: faqs.map((faq) => ({

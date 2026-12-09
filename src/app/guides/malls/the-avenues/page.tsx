@@ -7,6 +7,7 @@ import {
   Star, Baby, Hotel, Waves
 } from 'lucide-react';
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 // Brand page links mapping
 const brandLinks: Record<string, string> = {
@@ -493,7 +494,7 @@ export default function TheAvenuesPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'ShoppingCenter',
             name: 'The Avenues Bahrain',
@@ -512,7 +513,7 @@ export default function TheAvenuesPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: toSafeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'FAQPage',
             mainEntity: faqs.map((faq) => ({

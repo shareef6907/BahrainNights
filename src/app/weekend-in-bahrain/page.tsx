@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { createClient } from '@supabase/supabase-js';
 import { endAtAfterNow } from '@/lib/utils/event-filter';
+import { toSafeJsonLd } from '@/lib/json-ld';
 import { 
   MapPin, Clock, Calendar, Sun, Moon, Sunrise, Sunset,
   Coffee, Utensils, Waves, Camera, Landmark, ShoppingBag,
@@ -474,7 +475,7 @@ export default async function WeekendPage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(generateSchema()) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(generateSchema()) }}
       />
       
       <main className="min-h-screen bg-gradient-to-b from-gray-900 via-gray-900 to-black text-white">

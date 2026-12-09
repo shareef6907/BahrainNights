@@ -1,5 +1,6 @@
 import { getAdminClient } from '@/lib/supabase/server';
 import { PUBLIC_ARTIST_SELECT } from '@/lib/public-fields';
+import { decodeArtistRow, decodeArtistRows } from '@/lib/entities';
 import type { Artist, ArtistInsert, ArtistUpdate, ArtistBookingRequest, ArtistBookingRequestInsert, ArtistCategory, ArtistStatus, ArtistTier } from '@/types/database';
 
 // ============ ARTIST FILTERS ============
@@ -145,7 +146,7 @@ async function getPublicArtists(filters: ArtistFilters): Promise<Artist[]> {
     throw new Error('Failed to fetch artists');
   }
 
-  return (data || []) as Artist[];
+  return decodeArtistRows(data || []) as Artist[];
 }
 
 // Get pending artists (admin)
@@ -169,7 +170,7 @@ export async function getArtistById(id: string): Promise<Artist | null> {
     throw new Error('Failed to fetch artist');
   }
 
-  return data as Artist;
+  return decodeArtistRow(data) as Artist;
 }
 
 // Get artist by slug (public)
@@ -194,7 +195,7 @@ export async function getArtistBySlug(slug: string): Promise<Artist | null> {
     throw new Error('Failed to fetch artist');
   }
 
-  return data as Artist;
+  return decodeArtistRow(data) as Artist;
 }
 
 // Get artist by slug (admin - any status)

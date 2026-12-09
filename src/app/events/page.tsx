@@ -11,6 +11,7 @@ import EventServicesPromo from '@/components/events/EventServicesPromo';
 import { parseDate, toISODateString, todayInBahrain, formatEventDateForDisplay } from '@/lib/utils/date';
 import { endAtAfterNow } from '@/lib/utils/event-filter';
 import { PUBLIC_EVENT_LISTING_SELECT, PUBLIC_EVENT_LISTING_FIELDS, PUBLIC_ATTRACTION_LISTING_SELECT } from '@/lib/public-fields';
+import { decodeEventRows, decodeAttractionRows } from '@/lib/entities';
 
 // Force dynamic rendering to ensure fresh data on every request
 export const dynamic = 'force-dynamic';
@@ -216,10 +217,17 @@ async function getEvents(): Promise<Event[]> {
  *
  * Split out of the query so the fallback path can use exactly the same
  * mapping - the only difference between the two paths is the FILTER.
+ *
+ * THE DESCRIPTIONS ARE DECODED HERE.
+ *
+ * This page queries `events` DIRECTLY rather than through `lib/db/events`,
+ * so it does not get the data-layer decode. This mapping is the one place
+ * every row on this page passes through, so decoding here covers both the
+ * main query and the fallback query above.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapEvents(data: any[]) {
-  return data.map((event: any) => {
+  return decodeEventRows(data).map((event: any) => {
     // Handle date formatting - support both date and start_date fields
     const eventDate = event.date || event.start_date;
     const rawDate = normalizeToISODate(eventDate); // Normalize to ISO format for filtering
@@ -379,7 +387,7 @@ async function getAttractions(): Promise<Attraction[]> {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return data.map((attraction: any) => ({
+  return decodeAttractionRows(data).map((attraction: any) => ({
     id: attraction.id,
     name: attraction.name,
     slug: attraction.slug || attraction.id,
@@ -486,8 +494,11 @@ async function getInternationalEvents() {
    * repeated here. The old client-side "last 6 months" filter ran against
    * a UTC-derived date and compared a start date, which is how an
    * international event that had already finished stayed on the page.
+   *
+   * The rows are decoded here for the same reason as the local listing:
+   * this is a direct query, so it does not pass through `lib/db/events`.
    */
-  const filteredEvents = data.map((e) => ({
+  const filteredEvents = decodeEventRows(data).map((e) => ({
     ...e,
     /*
      * A SHORT EXCERPT, NOT THE FULL DESCRIPTION.

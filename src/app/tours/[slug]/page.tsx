@@ -15,6 +15,7 @@ import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
 import FAQSchema from '@/components/SEO/FAQSchema';
 import InternalLinks from '@/components/SEO/InternalLinks';
 import { getTourBySlug, Tour } from '@/lib/db/tours';
+import { toSafeJsonLd } from '@/lib/json-ld';
 
 const BASE_URL = 'https://www.bahrainnights.com';
 
@@ -275,7 +276,7 @@ export default async function TourDetailPage({ params }: PageProps) {
       <FAQSchema faqs={editorial.faqs} />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(tripSchema) }}
+        dangerouslySetInnerHTML={{ __html: toSafeJsonLd(tripSchema) }}
       />
 
       {/* Hero */}

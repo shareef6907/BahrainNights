@@ -133,7 +133,9 @@ export default async function AttractionsPage({
         attractions={visible}
         pageTitle="Attractions & Experiences in Bahrain"
         pageDescription="Discover tours, water sports, and experiences in Bahrain"
-        pageUrl="https://www.bahrainnights.com/attractions"
+        pageUrl={category
+          ? `https://www.bahrainnights.com/attractions?category=${encodeURIComponent(category)}`
+          : 'https://www.bahrainnights.com/attractions'}
       />
       <Suspense fallback={<AttractionsLoadingSkeleton />}>
         <AttractionsPageClient

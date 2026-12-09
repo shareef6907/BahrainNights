@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import EventDetailClient from './EventDetailClient';
 import EventSchema from '@/components/SEO/EventSchema';
 import { PUBLIC_EVENT_DETAIL_SELECT } from '@/lib/public-fields';
+import { decodeEventRow, decodeEventRows } from '@/lib/entities';
 
 // Revalidate every 5 minutes
 export const revalidate = 300;
@@ -164,7 +165,16 @@ async function getEvent(slug: string) {
     return null;
   }
 
-  return event as DBEvent;
+  /*
+   * THE DESCRIPTION IS DECODED HERE.
+   *
+   * The stored `description` contains `&rsquo;` and friends as literal
+   * characters. This page queries `events` directly rather than through
+   * `lib/db/events`, so it does not get the data-layer decode. Decoding at
+   * the single fetch point covers the metadata, the JSON-LD and the page
+   * body together — the description is used in all three.
+   */
+  return decodeEventRow(event) as DBEvent;
 }
 
 // Fetch venue by ID
@@ -221,7 +231,7 @@ async function getSimilarEvents(category: string, excludeId: string) {
     .order('date', { ascending: true })
     .limit(4);
 
-  return events || [];
+  return decodeEventRows(events || []);
 }
 
 // Generate metadata

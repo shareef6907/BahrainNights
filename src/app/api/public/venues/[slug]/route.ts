@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/server';
 import { PUBLIC_VENUE_SELECT } from '@/lib/public-venue-fields';
 import type { Venue } from '@/types/database';
+import { decodeVenueRow } from '@/lib/entities';
 
 // Get a single venue by slug (approved venues only)
 export async function GET(
@@ -54,7 +55,7 @@ export async function GET(
       );
     }
 
-    const venue = data as Venue;
+    const venue = decodeVenueRow(data) as Venue;
 
     // Increment view count in the background (don't wait)
     const venueId = venue.id;
