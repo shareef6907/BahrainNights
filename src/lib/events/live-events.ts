@@ -58,6 +58,17 @@
  *    The international events have their own section, and they never
  *    appear here.
  *
+ * 7. A CONFIRMED VENUE AND A CONFIRMED TIME.
+ *
+ *    An event with no venue is not something a visitor can go to, so
+ *    it is not "happening now" in any useful sense - it is an
+ *    announcement. "Winter Village Returns to The Avenues" came
+ *    through with `venue_name: null` and rendered as a card reading
+ *    "TBA", which is a card that cannot be acted on.
+ *
+ *    So: no confirmed venue means not in the section. A confirmed
+ *    time is already rule 5.
+ *
  * WHAT THIS MODULE DELIBERATELY DOES NOT DO
  * ------------------------------------------
  *
@@ -90,6 +101,14 @@ export interface LiveEventRow {
   venue_name?: string | null;
   cover_url?: string | null;
   category?: string | null;
+  /** The source's own description. */
+  description?: string | null;
+  /** The affiliate link. */
+  affiliate_url?: string | null;
+  /** The source's own booking link. */
+  booking_url?: string | null;
+  /** The source's listing URL. */
+  source_url?: string | null;
   /** The row's date. */
   date?: string | null;
   /** The row's range start. */
@@ -121,6 +140,14 @@ export interface LiveEvent {
   venue_name: string | null;
   cover_url: string | null;
   category: string | null;
+  /** The source's own description, for the modal. */
+  description: string | null;
+  /** The affiliate link - the ticket link the modal's button uses. */
+  affiliate_url: string | null;
+  /** The source's own booking link. */
+  booking_url: string | null;
+  /** The source's listing URL. */
+  source_url: string | null;
   /** The occurrence's date, Bahrain. */
   theDate: string;
   /** The occurrence's start time, Bahrain, HH:MM. */
@@ -185,6 +212,24 @@ export function parseRecurrenceRule(row: LiveEventRow): RecurrenceRule | null {
     until: r.until ?? null,
     time: startTime,
   };
+}
+
+/**
+ * IS THERE A CONFIRMED VENUE?
+ *
+ * An event with no venue cannot be acted on, so it is not "happening
+ * now" - it is an announcement. "Winter Village Returns to The
+ * Avenues" came through with `venue_name: null` and rendered as a
+ * card reading "TBA".
+ *
+ * A venue the source itself marked as unknown - "TBA", "to be
+ * announced", "check listing" - is not a confirmed venue either.
+ */
+export function hasConfirmedVenue(row: LiveEventRow): boolean {
+  const venue = (row.venue_name || '').trim();
+  if (!venue) return false;
+  if (NOT_A_REAL_TIME.test(venue)) return false;
+  return true;
 }
 
 /** Is this a real time the source gave us? */
@@ -300,6 +345,9 @@ export function liveEventFor(
       : null;
   if (!startTime) return null;
 
+  /* 7. a confirmed venue, or nothing */
+  if (!hasConfirmedVenue(row)) return null;
+
   /*
    * 3. TODAY'S OCCURRENCE, OR YESTERDAY'S THAT RAN INTO TODAY.
    *
@@ -344,6 +392,10 @@ export function liveEventFor(
     venue_name: row.venue_name || null,
     cover_url: row.cover_url || null,
     category: row.category || null,
+    description: row.description || null,
+    affiliate_url: row.affiliate_url || null,
+    booking_url: row.booking_url || null,
+    source_url: row.source_url || null,
     theDate: today,
     theStartTime: startTime,
     theEndTime: endTime,
@@ -394,6 +446,9 @@ export function startingSoon(
         : null;
     if (!startTime) continue;
 
+    /* 7. a confirmed venue, or nothing */
+    if (!hasConfirmedVenue(row)) continue;
+
     const startsAt = bahrainInstant(today, startTime);
     if (startsAt <= at || startsAt.getTime() > horizon) continue;
 
@@ -408,6 +463,10 @@ export function startingSoon(
       venue_name: row.venue_name || null,
       cover_url: row.cover_url || null,
       category: row.category || null,
+      description: row.description || null,
+      affiliate_url: row.affiliate_url || null,
+      booking_url: row.booking_url || null,
+      source_url: row.source_url || null,
       theDate: today,
       theStartTime: startTime,
       theEndTime: hasRealEnd ? normaliseTime(row.end_time as string) : null,
