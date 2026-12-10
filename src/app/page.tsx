@@ -3,10 +3,74 @@ import { getLiveEventCounts } from '@/lib/events/counts';
 import HomePageClient, { HomepageMovie, TodayEvent } from '@/components/home/HomePageClient';
 import { getInternationalCountrySummaries } from '@/lib/international-events';
 import { getBookingUrlsByMovie } from '@/lib/cinema/booking-urls';
+import {
+  liveEventsAt,
+  startingSoon,
+  type LiveEvent,
+  type LiveEventRow,
+} from '@/lib/events/live-events';
 
 // ISR: Regenerate page every 2 minutes for fresh data without hitting DB on every request
 // This is the KEY performance optimization - cached HTML served instantly
 export const revalidate = 120;
+
+/**
+ * THE LIVE EVENTS, FOR THE HOMEPAGE'S "HAPPENING NOW" SECTION.
+ *
+ * The section was removed on 3 December 2026 (commit 7ddc5771) and
+ * restored on 10 December 2026.
+ *
+ * The rule lives in src/lib/events/live-events.ts, and it is stated
+ * there once and tested once. This function only FETCHES and hands the
+ * rows over.
+ *
+ * WHY THE ROWS ARE FETCHED HERE AND NOT IN THE API
+ * ----------------------------------------------
+ *
+ * The section must be in the FIRST PAINT - it must never flash in late
+ * - so the data has to be on the server when the page renders. That
+ * means one query here, not a client fetch.
+ *
+ * THE COUNTRY FILTER
+ * ------------------
+ *
+ * `country = 'Bahrain' OR country IS NULL`, which is the shared rule
+ * in src/lib/places-country.ts: a row with no country IS Bahrain, and
+ * a row is never excluded for lacking a tag. A plain
+ * `.eq('country', 'Bahrain')` would drop every row whose country is
+ * NULL, which is exactly how Nebo's Lounge once vanished from /places.
+ */
+async function getLiveEvents(): Promise<{
+  live: LiveEvent[];
+  soon: LiveEvent[];
+}> {
+  const SELECT = [
+    'id', 'title', 'slug', 'venue_name', 'cover_url', 'category',
+    'date', 'start_date', 'end_date', 'time', 'start_time', 'end_time',
+    'starts_at', 'end_at', 'country', 'status', 'is_hidden',
+    'is_recurring', 'recurrence_pattern',
+  ].join(',');
+
+  const { data, error } = await supabaseAdmin
+    .from('events')
+    .select(SELECT)
+    .eq('status', 'published')
+    .eq('is_hidden', false)
+    .or('country.eq.Bahrain,country.is.null')
+    .limit(2000);
+
+  if (error) {
+    console.error('Error fetching live events:', error);
+    return { live: [], soon: [] };
+  }
+
+  const rows = (data || []) as unknown as LiveEventRow[];
+  const now = new Date();
+  return {
+    live: liveEventsAt(rows, now),
+    soon: startingSoon(rows, now, 6),
+  };
+}
 
 // Category mapping for display
 const categoryDisplay: Record<string, { label: string; icon: string }> = {
@@ -230,12 +294,13 @@ async function getSurpriseData() {
 // Server Component - data is fetched BEFORE the page renders
 export default async function BahrainNightsHomepage() {
   // Fetch all data on the server - NO loading state needed!
-  const [movies, todayEvents, surpriseData, liveEventCounts, internationalCountries] = await Promise.all([
+  const [movies, todayEvents, surpriseData, liveEventCounts, internationalCountries, liveEvents] = await Promise.all([
     getMovies(),
     getTodayEvents(),
     getSurpriseData(),
     getLiveEventCounts(),
     getInternationalCountrySummaries(),
+    getLiveEvents(),
   ]);
 
   // The per-film booking URLs are read in a separate, fault-tolerant query —
@@ -255,6 +320,8 @@ export default async function BahrainNightsHomepage() {
       initialInternationalCountries={internationalCountries}
       initialSurpriseData={surpriseData}
       initialLiveEventCounts={liveEventCounts}
+      initialLiveEvents={liveEvents.live}
+      initialStartingSoonEvents={liveEvents.soon}
     />
   );
 }
