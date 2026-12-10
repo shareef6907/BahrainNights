@@ -62,10 +62,20 @@ test('no named imports cross the ESM/CommonJS boundary in scripts/platinumlist-a
 });
 
 test('the cross-boundary modules actually load and expose functions', async () => {
-  const utils = await import('../../scripts/platinumlist-api/utils.ts');
+  // The specifiers are held in variables on purpose. A *literal* import here
+  // would pull scripts/platinumlist-api into the root TypeScript program, and
+  // the root program type-checks that package with the Next.js compiler —
+  // which rejects its default-import pattern (TS1192). The package is
+  // deliberately excluded from the root tsconfig, so it must stay out of it.
+  // A non-literal specifier still resolves at runtime (tsx maps it to the
+  // .ts file) but TypeScript cannot follow it, so the program is untouched.
+  const utilsSpecifier = '../../scripts/platinumlist-api/utils.ts';
+  const sharedSpecifier = '../../scripts/platinumlist-api/shared.ts';
+
+  const utils = (await import(utilsSpecifier)) as Record<string, unknown>;
   assert.equal(typeof utils.cleanDescription, 'function');
   assert.equal(typeof utils.mapEventCategory, 'function');
 
-  const shared = await import('../../scripts/platinumlist-api/shared.ts');
+  const shared = (await import(sharedSpecifier)) as Record<string, unknown>;
   assert.equal(typeof shared.generateEventSlug, 'function');
 });
