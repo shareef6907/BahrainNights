@@ -153,6 +153,37 @@ function convertTodayEventToEventData(event: TodayEvent): EventData {
   };
 }
 
+/**
+ * THE LIVE EVENT, IN THE MODAL'S SHAPE.
+ *
+ * The same modal the "Upcoming Local Events" cards open, so the live
+ * cards must hand it the same shape. It is the SAME converter
+ * mechanism - one function, one shape - not a second modal and not a
+ * second copy of the shape.
+ */
+function convertLiveEventToEventData(event: LiveEvent): EventData {
+  // Use affiliate_url if available, fallback to booking_url, then source_url, then the event page
+  const affiliateUrl =
+    event.affiliate_url || event.booking_url || event.source_url || `/events/${event.slug}`;
+  return {
+    id: event.id,
+    title: event.title,
+    description: event.description,
+    price: null,
+    price_currency: '',
+    image_url: event.cover_url,
+    cover_url: event.cover_url,
+    venue_name: event.venue_name,
+    location: event.venue_name,
+    category: event.category,
+    start_date: event.theDate,
+    start_time: event.theStartTime,
+    end_date: event.theEndTime ? event.theDate : null,
+    end_time: event.theEndTime,
+    affiliate_url: affiliateUrl,
+  };
+}
+
 // International event type for homepage section
 export interface HomepageInternationalEvent {
   id: string;
@@ -555,6 +586,19 @@ export default function HomePageClient({
   // Event modal states (for Happening Today)
   const [selectedEvent, setSelectedEvent] = useState<TodayEvent | null>(null);
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
+
+  /*
+   * THE LIVE EVENT MODAL - THE SAME MODAL.
+   *
+   * The live section opens the SAME EventModal the "Upcoming Local
+   * Events" cards open. There is no second modal: one modal, one
+   * piece of state, one close button, one scroll lock.
+   *
+   * A separate state pair would mean two modals fighting over the
+   * body's scroll lock, and whichever closed last would unlock a page
+   * the other still had open.
+   */
+  const [selectedLiveEvent, setSelectedLiveEvent] = useState<LiveEvent | null>(null);
 
   const handleMovieClick = (movie: HomepageMovie) => {
     const convertedMovie = convertToMovieFormat(movie);
@@ -990,6 +1034,13 @@ export default function HomePageClient({
       <LiveEventsSection
         liveEvents={initialLiveEvents || []}
         startingSoonEvents={initialStartingSoonEvents || []}
+        onEventClick={(event) => {
+          /* THE SAME MODAL. The live event takes over the one modal the
+             "Upcoming Local Events" cards use - there is no second
+             modal, and the scroll lock stays with one component. */
+          setSelectedLiveEvent(event);
+          setIsEventModalOpen(true);
+        }}
       />
 
       {/* Cinema Section - NO LOADING STATE! Data pre-fetched on server */}
@@ -1302,14 +1353,27 @@ export default function HomePageClient({
         />
       )}
 
-      {/* Today Event Modal */}
-      {selectedEvent && (
+      {/*
+        THE EVENT MODAL - ONE MODAL.
+        Today Event Modal
+        The live section's event takes precedence, because the live
+        section is ABOVE the "Upcoming Local Events" section and a
+        visitor can only have one modal open at a time. Both render
+        THIS component, so there is one scroll lock, one close button
+        and one modal in the DOM.
+      */}
+      {(selectedLiveEvent || selectedEvent) && (
         <EventModal
-          event={convertTodayEventToEventData(selectedEvent)}
+          event={
+            selectedLiveEvent
+              ? convertLiveEventToEventData(selectedLiveEvent)
+              : convertTodayEventToEventData(selectedEvent!)
+          }
           isOpen={isEventModalOpen}
           onClose={() => {
             setIsEventModalOpen(false);
             setSelectedEvent(null);
+            setSelectedLiveEvent(null);
           }}
         />
       )}

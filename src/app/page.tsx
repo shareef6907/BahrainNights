@@ -49,6 +49,8 @@ async function getLiveEvents(): Promise<{
     'date', 'start_date', 'end_date', 'time', 'start_time', 'end_time',
     'starts_at', 'end_at', 'country', 'status', 'is_hidden',
     'is_recurring', 'recurrence_pattern',
+    /* the modal needs the source's own text and its ticket links */
+    'description', 'affiliate_url', 'booking_url', 'source_url',
   ].join(',');
 
   const { data, error } = await supabaseAdmin

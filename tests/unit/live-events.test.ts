@@ -38,6 +38,7 @@ import {
   occurrencesOn,
   parseRecurrenceRule,
   isRealTime,
+  hasConfirmedVenue,
   bahrainDate,
   bahrainWallClock,
   type LiveEventRow,
@@ -231,6 +232,35 @@ test('isRealTime rejects the words that are not times', () => {
   assert.equal(isRealTime('till late'), false);
   assert.equal(isRealTime(null), false);
   assert.equal(isRealTime(''), false);
+});
+
+test('an event with NO CONFIRMED VENUE is not live - it cannot be acted on', () => {
+  /*
+   * "Winter Village Returns to The Avenues" came through with
+   * venue_name: null and rendered as a card reading "TBA".
+   */
+  const noVenue = tonightRow({ id: 'no-venue', venue_name: null });
+  assert.equal(liveEventFor(noVenue, AT_20_00_BAHRAIN), null);
+  /* and it is not in the "starting soon" list either */
+  assert.equal(
+    startingSoon([noVenue], AT_18_00_BAHRAIN, 6).length,
+    0
+  );
+  /* an empty string is the same as none */
+  assert.equal(liveEventFor(tonightRow({ id: 'e', venue_name: '' }), AT_20_00_BAHRAIN), null);
+  /* and a venue the source itself called unknown is not confirmed */
+  assert.equal(liveEventFor(tonightRow({ id: 't', venue_name: 'TBA' }), AT_20_00_BAHRAIN), null);
+  /* a real venue is live */
+  assert.ok(liveEventFor(tonightRow({ id: 'v', venue_name: 'Premier Club' }), AT_20_00_BAHRAIN));
+});
+
+test('hasConfirmedVenue rejects an unknown venue and accepts a real one', () => {
+  assert.equal(hasConfirmedVenue({ id: 'a', venue_name: null }), false);
+  assert.equal(hasConfirmedVenue({ id: 'b', venue_name: '  ' }), false);
+  assert.equal(hasConfirmedVenue({ id: 'c', venue_name: 'TBA' }), false);
+  assert.equal(hasConfirmedVenue({ id: 'd', venue_name: 'to be announced' }), false);
+  assert.equal(hasConfirmedVenue({ id: 'e', venue_name: 'Premier Club' }), true);
+  assert.equal(hasConfirmedVenue({ id: 'f', venue_name: 'Beyon Al Dana Amphitheatre' }), true);
 });
 
 test('an INTERNATIONAL event is never in the live section', () => {

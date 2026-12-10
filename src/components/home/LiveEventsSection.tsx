@@ -64,11 +64,26 @@ interface LiveEventsSectionProps {
   liveEvents: LiveEvent[];
   /** Tonight's next events, used when nothing is running. */
   startingSoonEvents: LiveEvent[];
+  /**
+   * OPEN THE EVENT MODAL.
+   *
+   * The SAME modal the "Upcoming Local Events" cards open - the one
+   * already on the page - and the same click rule. There is no second
+   * modal, and no parallel route.
+   *
+   * The card stays a real <a href="/events/<slug>">, so a modified
+   * click, a middle click, or "open in a new tab" follows the link to
+   * the event page, and a crawler reaches it. A plain click opens the
+   * modal. That is `cardClickHandler`, and it is the shared helper the
+   * other cards use - not a copy of it.
+   */
+  onEventClick?: (event: LiveEvent) => void;
 }
 
 export default function LiveEventsSection({
   liveEvents,
   startingSoonEvents,
+  onEventClick,
 }: LiveEventsSectionProps) {
   const isLive = liveEvents.length > 0;
   const events = isLive ? liveEvents : startingSoonEvents;
@@ -141,7 +156,11 @@ export default function LiveEventsSection({
               <Link
                 key={event.id}
                 href={`/events/${event.slug}`}
-                onClick={(e) => cardClickHandler(e, () => undefined)}
+                onClick={(e) =>
+                  cardClickHandler(e, () => {
+                    onEventClick?.(event);
+                  })
+                }
                 className={cardClassName}
                 data-testid="live-event-card"
               >
