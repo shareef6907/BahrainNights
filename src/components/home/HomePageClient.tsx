@@ -16,6 +16,8 @@ import { cardClickHandler } from '@/lib/crawlable-card';
 import { COUNTRY_FLAGS } from '@/lib/country-flags';
 import { Movie } from '@/components/cinema/MovieCard';
 import HeroVideo from '@/components/home/HeroVideo';
+import LiveEventsSection from '@/components/home/LiveEventsSection';
+import type { LiveEvent } from '@/lib/events/live-events';
 import Deferred from '@/components/common/Deferred';
 
 // Lazy load below-fold components for faster initial load
@@ -271,6 +273,16 @@ interface HomePageClientProps {
   initialInternationalCountries?: InternationalCountrySummary[];
   initialSurpriseData: { events: SurpriseOption[], places: SurpriseOption[], attractions: SurpriseOption[] };
   initialLiveEventCounts?: { local: number; international: number };
+  /**
+   * THE EVENTS RUNNING RIGHT NOW.
+   *
+   * The "Happening Now" section, restored on 10 December 2026. The
+   * times were computed on the SERVER by src/lib/events/live-events.ts,
+   * so the section is in the first paint and never flashes in late.
+   */
+  initialLiveEvents?: LiveEvent[];
+  /** Tonight's next events - shown when nothing is running. */
+  initialStartingSoonEvents?: LiveEvent[];
 }
 
 /*
@@ -314,7 +326,16 @@ interface HomePageClientProps {
  */
 const HEADER_NAV_MIN_WIDTH = 1860;
 
-export default function HomePageClient({ initialMovies, initialTodayEvents, initialInternationalEvents, initialInternationalCountries, initialSurpriseData, initialLiveEventCounts }: HomePageClientProps) {
+export default function HomePageClient({
+  initialMovies,
+  initialTodayEvents,
+  initialInternationalEvents,
+  initialInternationalCountries,
+  initialSurpriseData,
+  initialLiveEventCounts,
+  initialLiveEvents,
+  initialStartingSoonEvents,
+}: HomePageClientProps) {
   const { t } = useTranslation();
 
   // International dropdown — built dynamically from real data, sorted by event count (desc)
@@ -953,6 +974,23 @@ export default function HomePageClient({ initialMovies, initialTodayEvents, init
       {/* Premium Ad Slider - removed 3 Dec 2026 (the homepage's only ad slot;
           /offers and /places keep theirs). See PROTECTED-CODE.md. */}
       {/* "Happening Now" and "Tonight Quick View" - removed 3 Dec 2026. */}
+
+      {/*
+        THE LIVE EVENTS - "Happening Now".
+        Restored 10 December 2026; removed 3 December 2026 in 7ddc5771.
+
+        It sits DIRECTLY AFTER THE HERO AND BEFORE THE MOVIES, which is
+        where it sat before it was removed. Nothing else on the page is
+        reordered or restyled.
+
+        The component renders NOTHING when there is no event to show -
+        no empty box, no gap. The times were computed on the server, so
+        it is in the first paint.
+      */}
+      <LiveEventsSection
+        liveEvents={initialLiveEvents || []}
+        startingSoonEvents={initialStartingSoonEvents || []}
+      />
 
       {/* Cinema Section - NO LOADING STATE! Data pre-fetched on server */}
       <section className="px-4 mb-12 md:mb-24">

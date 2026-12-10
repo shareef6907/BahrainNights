@@ -1,6 +1,6 @@
 # Event quarantine list
 
-Generated 2026-12-09 by `scripts/backfill-event-quality.mjs`.
+Generated 2026-12-10 by `scripts/backfill-event-quality.mjs`.
 
 These rows are in the database and UNPUBLISHED. Each one has a date range
 over 14 days and its source states no recurrence pattern, so it may not
@@ -53,7 +53,7 @@ is_active to true, and clear rejection_reason.
 | 38 | Dirty Dancing Music in London | 2026-12-16 → 2027-03-21 | 95 | cultural | https://united-kingdom.platinumlist.net/gbp/event-tickets/dirty-dancing-music-in-london |
 | 39 | Dining experience at Doors Dubai Mall | 2025-11-27 → 2027-02-28 | 458 | dining | https://dubai.platinumlist.net/aed/event-tickets/doors-dubai-mall |
 | 40 | The Smartest Giant in Town Play in London | 2026-12-09 → 2027-01-03 | 25 | family | https://united-kingdom.platinumlist.net/gbp/event-tickets/the-smartest-giant-in-town-play-in-london |
-| 41 | Unicorn Yogalates | 2026-11-12 → 2027-02-27 | 107 | events | https://dubai.platinumlist.net/aed/event-tickets/unicorn-yogalates |
+| 41 | Unicorn Yogalates | 2026-11-12 → 2027-02-27 | 107 | wellness | https://dubai.platinumlist.net/aed/event-tickets/unicorn-yogalates |
 | 42 | Avenue Q The Musical in London | 2026-03-20 → 2027-01-03 | 289 | sports | https://united-kingdom.platinumlist.net/gbp/event-tickets/avenue-q-the-musical-in-london |
 | 43 | Musical - Come Alive! The Greatest Showman Circus Spectacular in London | 2026-04-02 → 2027-02-14 | 318 | cultural | https://united-kingdom.platinumlist.net/gbp/event-tickets/musical-come-alive-the-greatest-showman-circus-spectacular-in-london |
 | 44 | ISHQ by Chef Bhatia - Love by the Course | 2026-11-06 → 2027-01-31 | 86 | dining | https://dubai.platinumlist.net/aed/event-tickets/ishq-by-chef-bhatia-love-by-the-course |
@@ -63,11 +63,11 @@ is_active to true, and clear rejection_reason.
 | 48 | AINAWI Membership 2026/2027 | 2026-07-30 → 2027-05-31 | 305 | — | https://al-ain.platinumlist.net/aed/event-tickets/107467/ainawi-membership-20262027 |
 | 49 | Kids Hip Hop Course at Latinos Locos | 2026-10-26 → 2026-12-28 | 63 | family | https://jeddah.platinumlist.net/sar/event-tickets/109264/kids-hip-hop-course-at-latinos-locos |
 | 50 | Julius Caesar Play in London | 2026-11-06 → 2027-02-14 | 100 | cultural | https://united-kingdom.platinumlist.net/gbp/event-tickets/julius-caesar-play-in-london |
-| 51 | Giardino Breakfast Buffet | 2026-12-10 → 2026-12-30 | 20 | dining | https://dubai.platinumlist.net/aed/event-tickets/giardino-breakfast-buffet |
+| 51 | Giardino Breakfast Buffet | 2026-12-11 → 2026-12-30 | 19 | dining | https://dubai.platinumlist.net/aed/event-tickets/giardino-breakfast-buffet |
 | 52 | We Need to Talk in Jeddah | 2026-06-06 → 2026-12-17 | 194 | comedy | https://jeddah.platinumlist.net/sar/event-tickets/109896/we-need-to-talk-in-jeddah |
 | 53 | Naughty Noodles at Maiden Shanghai | 2026-02-07 → 2027-02-27 | 385 | dining | https://dubai.platinumlist.net/aed/event-tickets/naughty-noodles-brunch |
 | 54 | Battlekart Ladies Night - Riyadh | 2025-06-16 → 2027-03-29 | 651 | sports | https://riyadh.platinumlist.net/sar/event-tickets/99763/battlekart-ladies-night-riyadh |
-| 55 | En Fuego Fiesta Mexicana Saturday Brunch | 2026-06-13 → 2031-06-13 | 1826 | events | https://dubai.platinumlist.net/aed/event-tickets/en-fuego-fiesta-mexicana-saturday-brunch |
+| 55 | En Fuego Fiesta Mexicana Saturday Brunch | 2026-06-13 → 2031-06-13 | 1826 | dining | https://dubai.platinumlist.net/aed/event-tickets/en-fuego-fiesta-mexicana-saturday-brunch |
 | 56 | Sinatra The Musical in London | 2025-06-07 → 2027-04-10 | 672 | family | https://united-kingdom.platinumlist.net/gbp/event-tickets/sinatra-the-musical-in-london |
 | 57 | Creekside Mediterranean Brunch at Skafos | 2026-10-24 → 2026-12-26 | 63 | dining | https://dubai.platinumlist.net/aed/event-tickets/creekside-mediterranean-brunch-at-skafos |
 | 58 | Belly Dance Course at Latinos Locos | 2026-10-27 → 2026-12-29 | 63 | — | https://jeddah.platinumlist.net/sar/event-tickets/belly-dance-course |
@@ -81,9 +81,9 @@ is_active to true, and clear rejection_reason.
 | 66 | Kashtah in Abha | 2026-12-07 → 2026-12-31 | 24 | family | https://abha.platinumlist.net/sar/event-tickets/kashtah-in-abha |
 | 67 | A Christmas Carol Musical in London | 2026-11-12 → 2027-01-09 | 58 | cultural | https://united-kingdom.platinumlist.net/gbp/event-tickets/a-christmas-carol-musical |
 | 68 | Body Sculpt & Breakfast at African Queen | 2026-10-03 → 2026-12-29 | 87 | dining | https://dubai.platinumlist.net/aed/event-tickets/body-sculpt-breakfast-at-african-queen |
-| 69 | Activate Game Experience | 2025-01-02 → 2026-11-12 | 679 | cultural | https://dubai.platinumlist.net/aed/event-tickets/activate-game-experience |
+| 69 | Activate Game Experience | 2025-01-02 → 2026-11-12 | 679 | comedy | https://dubai.platinumlist.net/aed/event-tickets/activate-game-experience |
 | 70 | Enigma - 3 Course Sharing Style Set Menu | 2026-12-10 → 2026-12-30 | 20 | dining | https://dubai.platinumlist.net/aed/event-tickets/enigma-3-course-sharing-style-set-menu |
-| 71 | The Nutcracker in KRASOTA Restaurant | 2025-12-24 → 2026-12-30 | 371 | dining | https://dubai.platinumlist.net/aed/event-tickets/imaginary-nutcracker-in-krasota-restaurant |
+| 71 | The Nutcracker in KRASOTA Restaurant | 2025-12-24 → 2026-12-31 | 372 | dining | https://dubai.platinumlist.net/aed/event-tickets/imaginary-nutcracker-in-krasota-restaurant |
 | 72 | Cocktails & Comedy - Mad Cat Comedy Show in Dubai | 2026-08-12 → 2026-12-24 | 134 | comedy | https://dubai.platinumlist.net/aed/event-tickets/cocktails-comedy-show |
 | 73 | IMAGINARY Dubai Show in KRASOTA Restaurant | 2026-11-20 → 2026-12-11 | 21 | dining | https://dubai.platinumlist.net/aed/event-tickets/imaginary-dubai-show-in-krasota-restaurant |
 | 74 | Furusiyya: The Return to Origins | 2026-09-12 → 2027-01-09 | 119 | cultural | https://abu-dhabi.platinumlist.net/aed/event-tickets/furusiyya-the-return-to-origins |
@@ -94,12 +94,12 @@ is_active to true, and clear rejection_reason.
 | 79 | Amara Sky Muhayil | 2026-11-29 → 2027-01-21 | 53 | family | https://muhayil-aseer.platinumlist.net/sar/event-tickets/amara-sky-muhayil |
 | 80 | Verve In Riyadh | 2026-11-17 → 2027-01-01 | 45 | cultural | https://riyadh.platinumlist.net/sar/event-tickets/110013/verve-in-riyadh |
 | 81 | Wikit Batting Cages 1-Hour Gameplay Voucher | 2026-07-20 → 2026-12-18 | 151 | family | https://dubai.platinumlist.net/aed/event-tickets/wikit-batting-cages-1-hour-gameplay-voucher |
-| 82 | Saturday Ritual at Time Out Market Terrace | 2026-11-07 → 2026-11-28 | 21 | events | https://dubai.platinumlist.net/aed/event-tickets/saturday-ritual |
+| 82 | Saturday Ritual at Time Out Market Terrace | 2026-11-07 → 2026-11-28 | 21 | dining | https://dubai.platinumlist.net/aed/event-tickets/saturday-ritual |
 | 83 | The Pianist Musical in London | 2026-10-15 → 2027-11-28 | 409 | cultural | https://united-kingdom.platinumlist.net/gbp/event-tickets/the-pianist-musical-in-london |
 | 84 | Horse Back Riding Desert Hack | 2023-09-27 → 2027-01-10 | 1201 | family | https://sharjah.platinumlist.net/aed/event-tickets/horse-back-riding-desert-hack |
 | 85 | London - The Play That Goes Wrong | 2025-11-28 → 2027-01-31 | 429 | comedy | https://united-kingdom.platinumlist.net/gbp/event-tickets/the-play-that-goes-wrong |
 | 86 | Yofit Hot Studios - DIFC | 2026-09-07 → 2026-12-31 | 115 | wellness | https://dubai.platinumlist.net/aed/event-tickets/yofit-hot-studios |
-| 87 | Bag After Bag - All You Can Eat in Jeddah | 2026-10-25 → 2026-12-01 | 37 | events | https://jeddah.platinumlist.net/sar/event-tickets/109368/bag-after-bag-all-you-can-eat |
+| 87 | Bag After Bag - All You Can Eat in Jeddah | 2026-10-25 → 2026-12-01 | 37 | dining | https://jeddah.platinumlist.net/sar/event-tickets/109368/bag-after-bag-all-you-can-eat |
 | 88 | Storytellers Present in Jeddah | 2026-06-06 → 2026-11-10 | 157 | comedy | https://jeddah.platinumlist.net/sar/event-tickets/109565/storytellers-present-in-jeddah |
 | 89 | Stranger Things Play: The First Shadow in London | 2025-11-07 → 2026-12-23 | 411 | family | https://united-kingdom.platinumlist.net/gbp/event-tickets/stranger-things-play-the-first-shadow-in-london |
 | 90 | Samtah Event in Taif | 2026-01-01 → 2027-01-01 | 365 | shopping | https://taif.platinumlist.net/sar/event-tickets/samtah-event-in-taif |
@@ -113,20 +113,20 @@ is_active to true, and clear rejection_reason.
 | 98 | Wonder Festival by Wen W Bkm (7th Edition) | 2026-12-02 → 2026-12-19 | 17 | festivals | https://manama.platinumlist.net/bhd/event-tickets/110409/wonder-festival-by-wen-w-bkm-7th-edition |
 | 99 | Business Lunch at Reef & Beef Steakhouse & Seafood Dubai | 2026-07-29 → 2027-02-28 | 214 | dining | https://dubai.platinumlist.net/aed/event-tickets/business-lunch-at-reef-beef-steakhouse-seafood-dubai |
 | 100 | Dabke Dance Course at Latinos Locos | 2026-11-02 → 2026-12-28 | 56 | cultural | https://jeddah.platinumlist.net/sar/event-tickets/dabke-dance-course |
-| 101 | Cairo: Dinner at The Great Pyramid Inn + Transfers | 2026-11-29 → 2027-02-07 | 70 | dining | https://giza.platinumlist.net/eur/event-tickets/cairo-dinner-at-the-great-pyramid-inn-transfers |
-| 102 | Afternoon Tea at Plato's Atlantis the Palm | 2025-08-21 → 2026-12-31 | 497 | — | https://dubai.platinumlist.net/aed/event-tickets/afternoon-tea-at-platos-atlantis-the-palm |
+| 101 | Cairo: Dinner at The Great Pyramid Inn + Transfers | 2026-11-29 → 2027-02-08 | 71 | dining | https://giza.platinumlist.net/eur/event-tickets/cairo-dinner-at-the-great-pyramid-inn-transfers |
+| 102 | Afternoon Tea at Plato's Atlantis the Palm | 2025-08-21 → 2026-12-30 | 496 | — | https://dubai.platinumlist.net/aed/event-tickets/afternoon-tea-at-platos-atlantis-the-palm |
 | 103 | Women's Vitality Yoga Flow Every Tuesday | 2026-06-30 → 2026-12-29 | 182 | community | https://jordan.platinumlist.net/jod/event-tickets/womens-vitality-yoga-flow-tuesday |
 | 104 | Potted Panto Play in London | 2026-12-06 → 2027-01-03 | 28 | comedy | https://united-kingdom.platinumlist.net/gbp/event-tickets/potted-panto-play-in-london |
 | 105 | Gastronomy Dinner Buffet at Atlantis the Royal | 2024-05-24 → 2026-12-17 | 937 | dining | https://dubai.platinumlist.net/aed/event-tickets/gastronomy-dinner-buffet-at-atlantis-the-royal |
 | 106 | “Waqt Al Rabee’ Wal Ward” Festival Souq Al Baraha | 2025-12-01 → 2025-12-30 | 29 | festivals | https://www.bahrain.com/en/waqt-al-rabee-wal-ward-festival |
 | 107 | Six the Musical in London | 2025-06-07 → 2027-01-31 | 603 | festivals | https://united-kingdom.platinumlist.net/gbp/event-tickets/six-the-musical |
 | 108 | The Lives of Others Play in London | 2026-10-15 → 2027-01-09 | 86 | cultural | https://united-kingdom.platinumlist.net/gbp/event-tickets/the-lives-of-others-play-in-london |
-| 109 | Celebrate Bahrain Shopping Festival | 2026-12-01 → 2026-12-30 | 29 | festivals | https://www.bahrain.com/en/celebrate-bahrain-shopping-festival |
+| 109 | Celebrate Bahrain Shopping Festival | 2026-12-01 → 2026-12-30 | 29 | shopping | https://www.bahrain.com/en/celebrate-bahrain-shopping-festival |
 | 110 | Nine Night Play in London | 2026-11-02 → 2027-01-09 | 68 | festivals | https://united-kingdom.platinumlist.net/gbp/event-tickets/nine-night-play-in-london |
 | 111 | Cultural Magic: Muharraq's Historic Pearling Path Festival | 2025-12-01 → 2025-12-30 | 29 | festivals | https://www.bahrain.com/en/muharraq-nights |
 | 112 | Bachata Class | 2024-09-12 → 2026-12-28 | 837 | — | https://muscat.platinumlist.net/omr/event-tickets/bachata-class |
 | 113 | Jump Saudi - Riyadh | 2026-11-26 → 2026-12-12 | 16 | family | https://riyadh.platinumlist.net/sar/event-tickets/jump-saudi |
-| 114 | Imaginary Art Show in KRASOTA Restaurant | 2023-10-19 → 2026-11-15 | 1123 | cultural | https://dubai.platinumlist.net/aed/event-tickets/imaginary-art-show-in-krasota-restaurant |
+| 114 | Imaginary Art Show in KRASOTA Restaurant | 2023-10-19 → 2026-11-15 | 1123 | dining | https://dubai.platinumlist.net/aed/event-tickets/imaginary-art-show-in-krasota-restaurant |
 | 115 | The Sunday Experience at The Theater Dubai | 2026-11-22 → 2027-02-01 | 71 | dining | https://dubai.platinumlist.net/aed/event-tickets/the-sunday-experience-at-the-theater-dubai |
 | 116 | A Taste of Winter at Maiden Shanghai in Dubai | 2026-12-01 → 2026-12-30 | 29 | dining | https://dubai.platinumlist.net/aed/event-tickets/a-taste-of-winter-at-maiden-shanghai |
 | 117 | Pranzo d’Affari at Paparazzi Tuscan Restaruant | 2026-09-16 → 2026-12-30 | 105 | dining | https://dubai.platinumlist.net/aed/event-tickets/pranzo-daffari-at-paparazzi-tuscan-restaruant |
@@ -178,11 +178,11 @@ is_active to true, and clear rejection_reason.
 | 163 | Fill in the blank in Jeddah | 28 NOV | 2026-06-06 → 2026-11-28 | 175 | comedy | https://jeddah.platinumlist.net/sar/event-tickets/109585/fill-in-the-blank-in-jeddah-28-nov |
 | 164 | Billy Elliot The Musical in London | 2027-02-12 → 2027-07-31 | 169 | comedy | https://united-kingdom.platinumlist.net/gbp/event-tickets/billy-elliot-the-musical-in-london |
 | 165 | Ppito’s Spotlight at Flashback Speakeasy | 2026-06-05 → 2027-01-30 | 239 | cultural | https://dubai.platinumlist.net/aed/event-tickets/ppitos-spotlight-at-flashback-speakeasy |
-| 166 | IMAGINARY FUTURE Show in KRASOTA Restaurant | 2023-12-30 → 2026-12-01 | 1067 | sports | https://dubai.platinumlist.net/aed/event-tickets/imaginary-future-show-in-krasota-restaurant |
+| 166 | IMAGINARY FUTURE Show in KRASOTA Restaurant | 2023-12-30 → 2026-12-01 | 1067 | dining | https://dubai.platinumlist.net/aed/event-tickets/imaginary-future-show-in-krasota-restaurant |
 | 167 | Signature Afternoon Tea at Peacock Alley DIFC | 2026-06-01 → 2027-02-28 | 272 | — | https://dubai.platinumlist.net/aed/event-tickets/signature-afternoon-tea-at-peacock-alley-difc |
 | 168 | The Snowman Tickets in London | 2026-11-21 → 2027-01-03 | 43 | family | https://united-kingdom.platinumlist.net/gbp/event-tickets/the-snowman-tickets |
 | 169 | GALU Beach Experience In Jeddah | 2026-08-20 → 2026-12-31 | 133 | festivals | https://jeddah.platinumlist.net/sar/event-tickets/galu-beach-experience-in-jeddah |
-| 170 | Heritage Village Festival | 2026-12-03 → 2026-12-26 | 23 | festivals | https://www.bahrain.com/en/heritage-village-festival |
+| 170 | Heritage Village Festival | 2026-12-03 → 2026-12-26 | 23 | entertainment | https://www.bahrain.com/en/heritage-village-festival |
 | 171 | Vitality Yoga Flow Every Monday | 2026-06-29 → 2026-12-28 | 182 | community | https://jordan.platinumlist.net/jod/event-tickets/vitality-yoga-flow-monday |
 | 172 | Maiden Shanghai Naughty Sundays Brunch | 2026-10-25 → 2027-02-28 | 126 | dining | https://dubai.platinumlist.net/aed/event-tickets/maiden-shanghai-naughty-sundays-brunch |
 | 173 | Al Wasl Sports Club Season Cards (Season 2026/2027) | 2026-08-03 → 2027-05-31 | 301 | sports | https://dubai.platinumlist.net/aed/event-tickets/107363/al-wasl-sports-club-season-cards-season-20262027 |
@@ -206,7 +206,7 @@ is_active to true, and clear rejection_reason.
 | 191 | London: The Phantom of the Opera | 2025-06-07 → 2027-10-02 | 847 | cultural | https://united-kingdom.platinumlist.net/gbp/event-tickets/phantom-of-the-opera-london |
 | 192 | Overnight Desert Glamping Experience at Mleiha, Sharjah | 2026-11-26 → 2027-04-30 | 155 | — | https://dubai.platinumlist.net/aed/event-tickets/overnight-desert-glamping-sharjah |
 | 193 | Cirque Alice Dance in London | 2026-12-12 → 2027-01-03 | 22 | festivals | https://united-kingdom.platinumlist.net/gbp/event-tickets/cirque-alice-dance-in-london |
-| 194 | Premium Lunch at Bebek Restaurant & Lounge | 2026-09-05 → 2026-11-30 | 86 | family | https://dubai.platinumlist.net/aed/event-tickets/premium-lunch-at-bebek-restaurant-lounge |
+| 194 | Premium Lunch at Bebek Restaurant & Lounge | 2026-09-05 → 2026-11-30 | 86 | dining | https://dubai.platinumlist.net/aed/event-tickets/premium-lunch-at-bebek-restaurant-lounge |
 | 195 | Awali Exhibition | 2026-10-10 → 2026-12-31 | 82 | exhibitions | https://www.bahrain.com/en/awali-exhibition |
 | 196 | Oliver! Musical London | 2025-06-01 → 2027-01-30 | 608 | family | https://united-kingdom.platinumlist.net/gbp/event-tickets/oliver-musical-london |
 | 197 | Magic Mike London - The Musical | 2025-11-21 → 2027-06-27 | 583 | comedy | https://united-kingdom.platinumlist.net/gbp/event-tickets/magic-mike-london-the-musical |
