@@ -12,9 +12,16 @@ import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
 import { toSafeJsonLd } from '@/lib/json-ld';
 import { parseDate, toISODateString, BAHRAIN_TIMEZONE } from '@/lib/utils/date';
 import { applyLocalEventFilter } from '@/lib/events/counts';
+import { toBahrainInstant } from '@/lib/seo/bahrain-instant';
+import LastVerified from '@/lib/seo/last-verified';
 
 export const metadata: Metadata = {
-  title: 'Events in Bahrain This Weekend | What\'s On',
+  // The rendered title is this string plus the root template's
+  // " | Bahrain Nights", so it must fit 60 characters in TOTAL and must
+  // contain the primary keyword this page owns - "things to do in Bahrain
+  // this weekend" (keyword-map.json). Measured 2026-12-11: the previous
+  // title rendered at 64 characters and did not contain the keyword.
+  title: 'Things to Do in Bahrain This Weekend',
   description: 'Find what is on in Bahrain this weekend, from parties and concerts to brunches, movies and family activities, with Friday and Saturday listings.',
   keywords: 'events in Bahrain this weekend, what to do in Bahrain this weekend, Bahrain weekend events, Bahrain Friday events, things to do Bahrain weekend, weekend activities Bahrain',
   openGraph: {
@@ -92,7 +99,9 @@ async function getWeekendEvents() {
   const { data: events, error } = await applyLocalEventFilter(
     supabase
       .from('events')
-      .select('id, title, slug, date, time, venue_name, category, image_url, price')
+      .select(
+        'id, title, slug, date, time, venue_name, category, image_url, price, starts_at'
+      )
   )
     .gte('date', friday)
     .lt('date', endOfWeekend)
@@ -410,7 +419,14 @@ export default async function WeekendEventsPage() {
                 item: {
                   '@type': 'Event',
                   name: event.title,
-                  startDate: event.date,
+                  // THE INSTANT, IN BAHRAIN TIME.
+                  //
+                  // `event.date` was a BARE CALENDAR DATE. A date with no
+                  // time and no offset tells Google nothing about when the
+                  // event starts, and a consumer reading it as UTC midnight
+                  // gets a start eight hours early. Brief Sec 9 rule 1
+                  // requires ISO 8601 with the +03:00 offset.
+                  startDate: toBahrainInstant(event.starts_at) ?? event.date,
                   location: {
                     '@type': 'Place',
                     name: event.venue_name || 'Bahrain',
@@ -422,6 +438,7 @@ export default async function WeekendEventsPage() {
           }),
         }}
       />
+      <LastVerified />
     </div>
   );
 }

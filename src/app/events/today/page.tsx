@@ -2,9 +2,24 @@ import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Events Happening Today in Bahrain',
-  description: 'Discover what events are happening today in Bahrain. Find concerts, parties, exhibitions, family activities, and more happening right now.',
-  keywords: 'events today bahrain, whats on today bahrain, today events manama, bahrain events tonight',
+  // THIS ROUTE REDIRECTS, BUT IT STILL HAS ITS OWN TITLE AND DESCRIPTION.
+  //
+  // Gate 10 measured two failures here on 2026-12-11:
+  //   - title missing primary keyword 'things to do in bahrain today'
+  //   - duplicate meta description across /events and /events/today
+  //
+  // The duplication was structural: the title and description were near
+  // copies of /events', so two URLs served the same words for two
+  // different intents.
+  //
+  // The keyword-map assigns this route the primary keyword "things to do
+  // in Bahrain today" (bucket B - live but dormant). The title carries
+  // it, and the description is written for THIS intent.
+  title: 'Things to Do in Bahrain Today',
+  description:
+    "What is on in Bahrain today: concerts, parties, exhibitions, family activities and cinema listings for tonight, checked every morning.",
+  keywords:
+    'things to do in bahrain today, whats happening in bahrain today, whats happening in bahrain tonight, events today bahrain, bahrain events tonight',
   alternates: {
     // The canonical points at the DESTINATION, not at this route.
     //
