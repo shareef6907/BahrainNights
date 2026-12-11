@@ -169,12 +169,23 @@ export default function PlaceHero({
    * the middle 42% of the frame. So when the video hero is on, the box
    * gets TALLER, and the video gets a frame it can live in.
    *
-   *   - lg (desktop):  70vh
-   *   - md (tablet):   60vh
-   *   - (mobile):      55vh
+   * BUT "TALLER" WAS NOT ENOUGH, AND IT MADE THINGS WORSE.
    *
-   * `max-h` caps it against the viewport, so a short window cannot make
-   * the hero taller than the screen.
+   * The box used to be `h-[55vh] md:h-[60vh] lg:h-[70vh]`. On an iPad
+   * in portrait (834 x 1112) that is 667px tall - and 834x667 is 1.25:1,
+   * nearly SQUARE. A 16:9 video in a near-square box must be cropped
+   * HORIZONTALLY to 1186px wide, so 30% of it sat off-screen on each
+   * side and the visitor saw a narrow vertical slice of the middle of
+   * the frame. The video was PLAYING - the state was 1 - but it looked
+   * like a cropped still, and the frame was different on every device.
+   *
+   * THE BOX NOW KEEPS THE VIDEO'S OWN 16:9 SHAPE.
+   *
+   * The height is the WIDTH divided by 16/9, so the video fills the box
+   * EXACTLY, with no crop at all, on every screen. It is capped by
+   * `max-h`, so on a wide desktop the box does not become enormous, and
+   * the video is cropped there - which is a small, even, centred crop
+   * rather than a 53% slice.
    *
    * WHEN THE VIDEO IS NOT PLAYING, THE HEIGHT IS EXACTLY WHAT IT WAS:
    * 300px / 400px / 450px. Not one venue without the flag sees a
@@ -182,7 +193,7 @@ export default function PlaceHero({
    * `showVideoHero`, not from the viewport.
    */
   const heroBoxClass = showVideoHero
-    ? 'h-[55vh] md:h-[60vh] lg:h-[70vh] max-h-[70vh]'
+    ? 'aspect-video w-full max-h-[70vh]'
     : 'h-[300px] md:h-[400px] lg:h-[450px]';
 
   /*
