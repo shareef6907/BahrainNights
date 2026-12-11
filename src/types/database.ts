@@ -91,6 +91,7 @@ export interface Database {
           like_count: number;
           is_hidden: boolean;
           youtube_url: string | null;
+          use_video_as_cover: boolean;
           tags: string[] | null;
           membership_tier: 'free' | 'premium' | 'gold' | 'founding_partner';
           membership_start: string | null;
@@ -144,6 +145,7 @@ export interface Database {
           like_count?: number;
           is_hidden?: boolean;
           youtube_url?: string | null;
+          use_video_as_cover?: boolean;
           tags?: string[] | null;
           membership_tier?: 'free' | 'premium' | 'gold' | 'founding_partner';
           membership_start?: string | null;
@@ -197,6 +199,7 @@ export interface Database {
           like_count?: number;
           is_hidden?: boolean;
           youtube_url?: string | null;
+          use_video_as_cover?: boolean;
           tags?: string[] | null;
           membership_tier?: 'free' | 'premium' | 'gold' | 'founding_partner';
           membership_start?: string | null;

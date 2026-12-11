@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
 import { MapPin, Clock, Share2, Heart, ChevronLeft, Star, X } from 'lucide-react';
 import { useLikeVenue } from '@/hooks/useLikeVenue';
 import { usePublicAuth } from '@/context/PublicAuthContext';
+import { extractYouTubeVideoId } from '@/lib/utils/youtube';
 
 interface PlaceHeroProps {
   name: string;
@@ -20,6 +21,17 @@ interface PlaceHeroProps {
   todayHours: string | null;
   onShareClick: () => void;
   venueId?: string | null; // Database UUID for like functionality
+  /**
+   * The venue's YouTube URL. When `useVideoAsCover` is on AND this URL
+   * yields a video id, the video plays as the hero instead of the image.
+   */
+  youtubeUrl?: string | null;
+  /**
+   * The venue's "use this video as my page cover" flag. Off for every
+   * existing venue, so the hero renders exactly as it did before this
+   * prop existed.
+   */
+  useVideoAsCover?: boolean;
 }
 
 export default function PlaceHero({
@@ -34,10 +46,78 @@ export default function PlaceHero({
   todayHours,
   onShareClick,
   venueId = null,
+  youtubeUrl = null,
+  useVideoAsCover = false,
 }: PlaceHeroProps) {
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   const { isLiked, likeCount, isLoading, toggleLike, requiresAuth } = useLikeVenue(venueId);
   const { loginWithGoogle } = usePublicAuth();
+
+  /**
+   * THE VIDEO HERO.
+   *
+   * A venue can opt into playing its YouTube video as a full-bleed,
+   * looping, muted hero — the Netflix title-page feel — instead of the
+   * static cover image.
+   *
+   * The rules, and why each one exists:
+   *
+   *  - The video replaces the image ONLY when the flag is on AND the URL
+   *    actually yields a video id. A venue with the flag on but a broken or
+   *    non-YouTube URL still gets the image. There is no third state.
+   *
+   *  - THE IMAGE STAYS MOUNTED, UNDERNEATH THE IFRAME. It is `priority`,
+   *    so it is the LCP element and the page's SEO image. An iframe cannot
+   *    be the LCP element, and removing the image would leave the page with
+   *    no LCP candidate and no og:image. The image is also the poster: it
+   *    is what shows before the video loads and if it never does.
+   *
+   *  - THE IFRAME IS MOUNTED ONLY AFTER MOUNT. A third-party iframe in the
+   *    server HTML blocks the first paint, because the browser must fetch
+   *    and parse YouTube's player before it can render anything. So the
+   *    iframe appears after hydration, and the server HTML is byte-for-byte
+   *    what it was before this feature existed.
+   *
+   *  - REDUCED MOTION WINS. A visitor who asked for reduced motion gets
+   *    the static image and no iframe is ever created.
+   *
+   *  - MUTED, ALWAYS. `mute=1` is mandatory; an autoplaying video with
+   *    sound is hostile and browsers block it anyway.
+   *
+   *  - THE IFRAME IS OVERSIZED AND CENTRED, so it COVERS the hero box
+   *    instead of letterboxing inside it. A 16:9 video in a box that is
+   *    not 16:9 would otherwise leave black bars top and bottom, which is
+   *    a failed implementation. The standard technique: make the iframe
+   *    larger than the box on both axes and centre it with a transform.
+   *
+   *  - `pointer-events: none`, so the Back / Like / Share buttons on top
+   *    of the hero stay clickable.
+   */
+  const videoId = useVideoAsCover ? extractYouTubeVideoId(youtubeUrl) : null;
+  const videoHeroEligible = Boolean(videoId);
+
+  const [mounted, setMounted] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!videoHeroEligible) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const apply = () => setReducedMotion(mq.matches);
+    apply();
+    // Safari < 14 only has the deprecated addListener API.
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', apply);
+      return () => mq.removeEventListener('change', apply);
+    }
+    mq.addListener(apply);
+    return () => mq.removeListener(apply);
+  }, [videoHeroEligible]);
+
+  const showVideoHero = videoHeroEligible && mounted && !reducedMotion;
 
   const handleLikeClick = async () => {
     await toggleLike();
@@ -59,6 +139,34 @@ export default function PlaceHero({
           priority
           sizes="100vw"
         />
+
+        {/*
+          THE VIDEO HERO.
+
+          The <Image> above stays mounted and stays `priority`: it is the
+          LCP element and the page's SEO image, and it is the poster the
+          visitor sees until the video loads. The iframe is layered over it
+          only once the component has mounted (never in the server HTML),
+          only when the venue's flag is on and its URL yields a video id,
+          and only when the visitor has not asked for reduced motion.
+
+          The iframe is oversized and centred so it COVERS the hero box
+          instead of letterboxing inside it: `max(100%, 177.78vh)` wide and
+          `max(100%, 56.25vw)` tall is the same 16:9 frame sized against
+          whichever axis is tighter, centred with a translate. `pointer-
+          events: none` keeps the Back / Like / Share buttons clickable.
+        */}
+        {showVideoHero && videoId && (
+          <iframe
+            key={videoId}
+            src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&loop=1&playlist=${videoId}&controls=0&modestbranding=1&rel=0&playsinline=1&showinfo=0&disablekb=1&iv_load_policy=3&enablejsapi=1`}
+            title={`${name} video`}
+            aria-hidden="true"
+            tabIndex={-1}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[max(100%,177.78vh)] h-[max(100%,56.25vw)] border-0 pointer-events-none"
+          />
+        )}
 
         {/* Gradient Overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/50 to-transparent" />
