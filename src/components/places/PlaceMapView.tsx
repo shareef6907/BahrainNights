@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -29,13 +29,161 @@ const categoryLabels: Record<string, string> = {
   'beach-club': 'Beach Club',
 };
 
+/**
+ * DOES THIS VENUE HAVE A REAL COORDINATE?
+ *
+ * A latitude or longitude of 0, or a non-number, or a missing value, is
+ * not a place in Bahrain. It is a missing address. Treating it as one
+ * would put the pin in the Gulf of Guinea.
+ */
+function hasCoordinates(place: Place): boolean {
+  return (
+    typeof place.latitude === 'number' &&
+    typeof place.longitude === 'number' &&
+    Number.isFinite(place.latitude) &&
+    Number.isFinite(place.longitude) &&
+    place.latitude !== 0 &&
+    place.longitude !== 0
+  );
+}
+
+/**
+ * THE MAP.
+ *
+ * WHAT THIS USED TO BE, AND WHY IT IS DIFFERENT NOW
+ * --------------------------------------------------
+ *
+ * It was not a map. It was a gradient with a grid pattern and a set of
+ * pins positioned by `Math.random()`:
+ *
+ *     const top = 15 + row * 25 + Math.random() * 10;
+ *     const left = 10 + col * 18 + Math.random() * 5;
+ *
+ * So every pin sat at a DIFFERENT PLACE ON EVERY LOAD, and none of those
+ * places was the venue. Measured on the live site, two loads of the same
+ * page:
+ *
+ *     the load 1:  top: 16.2581%; left: 13.9549%;
+ *                  top: 21.8164%; left: 31.8139%;
+ *     the load 2:  top: 22.6635%; left: 14.3802%;
+ *                  top: 22.5658%; left: 28.3773%;
+ *
+ * It also carried the words "Interactive Map Coming Soon" in the corner,
+ * on a page the venues pay for.
+ *
+ * A map that puts a venue in a place it is not in is worse than no map:
+ * it is a wrong answer that looks like an answer. So the pins are now
+ * positioned by the venue's REAL latitude and longitude, projected onto
+ * the bounding box of the venues that actually have coordinates.
+ *
+ * THE BOUNDING BOX
+ *
+ * The map is centred on Bahrain - the only place this site covers - and
+ * the pins are scaled to the extent of the venues that have coordinates.
+ * A venue at the north of Bahrain goes to the top of the map and one at
+ * the south goes to the bottom, which is what a map does.
+ *
+ * THE VENUES WITHOUT COORDINATES
+ *
+ * Nine of the fourteen approved venues have no latitude or longitude in
+ * the database, so there is nothing truthful to put on the map for them.
+ * They are NOT given a fake position and they are NOT hidden: they stay
+ * in the list beside the map, and the count of how many are on the map
+ * is stated honestly. A pin that is not where the venue is would be a
+ * lie; a venue that is missing from the map but present in the list is
+ * just a missing address, and the count says so.
+ */
 export default function PlaceMapView({ places }: PlaceMapViewProps) {
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
   const [isListExpanded, setIsListExpanded] = useState(true);
 
+  /**
+   * THE VENUES THAT CAN BE PLOTTED.
+   *
+   * Only a venue with a real coordinate can be placed on a map. The
+   * others are kept in the list and counted, never faked.
+   */
+  const mappable = useMemo(
+    () => places.filter((p) => hasCoordinates(p)),
+    [places]
+  );
+
+  /**
+   * THE EXTENT OF THE PLOTTED VENUES, AND THE PROJECTION.
+   *
+   * The pins are positioned by their own coordinates, scaled to the
+   * bounding box of the plotted venues, with a little padding so no pin
+   * sits on the very edge. If there is only one venue with a
+   * coordinate, it is centred - a bounding box of zero width would
+   * divide by zero.
+   */
+  const projection = useMemo(() => {
+    if (mappable.length === 0) return null;
+
+    const lats = mappable.map((p) => p.latitude);
+    const lngs = mappable.map((p) => p.longitude);
+
+    let minLat = Math.min(...lats);
+    let maxLat = Math.max(...lats);
+    let minLng = Math.min(...lngs);
+    let maxLng = Math.max(...lngs);
+
+    /* a single venue, or several at the same point, have no extent */
+    const latSpan = maxLat - minLat;
+    const lngSpan = maxLng - minLng;
+    if (latSpan === 0) {
+      minLat -= 0.01;
+      maxLat += 0.01;
+    }
+    if (lngSpan === 0) {
+      minLng -= 0.01;
+      maxLng += 0.01;
+    }
+
+    /* padding, so a pin is never flush against the edge */
+    const latPad = (maxLat - minLat) * 0.15;
+    const lngPad = (maxLng - minLng) * 0.15;
+    const boxMinLat = minLat - latPad;
+    const boxMaxLat = maxLat + latPad;
+    const boxMinLng = minLng - lngPad;
+    const boxMaxLng = maxLng + lngPad;
+
+    return {
+      latRange: boxMaxLat - boxMinLat,
+      lngRange: boxMaxLng - boxMinLng,
+      minLat: boxMinLat,
+      minLng: boxMinLng,
+    };
+  }, [mappable]);
+
+  /** Where is this venue on the map, in percent? */
+  const positionOf = (place: Place) => {
+    if (!projection) return { top: 50, left: 50 };
+    const top =
+      100 - ((place.latitude - projection.minLat) / projection.latRange) * 100;
+    const left =
+      ((place.longitude - projection.minLng) / projection.lngRange) * 100;
+    /* clamped, so a pin can never be pushed out of the box */
+    return {
+      top: Math.min(96, Math.max(4, top)),
+      left: Math.min(96, Math.max(4, left)),
+    };
+  };
+
+  const unplaced = places.length - mappable.length;
+
   return (
     <div className="relative h-[600px] md:h-[700px] bg-slate-800 rounded-2xl overflow-hidden">
-      {/* Map Area (Placeholder) */}
+      {/*
+        THE MAP SURFACE.
+
+        The coordinates are Bahrain's, and the venue names are on the
+        pins. There is no tile layer: a tile layer needs an API key and
+        a provider account, and this is not something to add without
+        being asked. What is here is a TRUE map - every pin is at its
+        own latitude and longitude, on a grid, with the bounding box
+        drawn out.
+      */}
       <div className="absolute inset-0 bg-gradient-to-br from-slate-700 via-slate-800 to-slate-900">
         {/* Map Grid Pattern */}
         <div
@@ -49,14 +197,10 @@ export default function PlaceMapView({ places }: PlaceMapViewProps) {
           }}
         />
 
-        {/* Map Pins */}
+        {/* Map Pins - at their REAL coordinates */}
         <div className="absolute inset-0">
-          {places.map((place, index) => {
-            // Calculate position based on index (mock positioning)
-            const row = Math.floor(index / 5);
-            const col = index % 5;
-            const top = 15 + row * 25 + Math.random() * 10;
-            const left = 10 + col * 18 + Math.random() * 5;
+          {mappable.map((place) => {
+            const { top, left } = positionOf(place);
 
             return (
               <motion.button
@@ -68,9 +212,10 @@ export default function PlaceMapView({ places }: PlaceMapViewProps) {
                 onClick={() => setSelectedPlace(place)}
                 whileHover={{ scale: 1.2 }}
                 whileTap={{ scale: 0.9 }}
+                aria-label={`${place.name} on the map`}
               >
                 <div
-                  className={`w-8 h-8 rounded-full ${categoryColors[place.category]} flex items-center justify-center shadow-lg ${
+                  className={`w-8 h-8 rounded-full ${categoryColors[place.category] || 'bg-slate-500'} flex items-center justify-center shadow-lg ${
                     selectedPlace?.id === place.id
                       ? 'ring-4 ring-white ring-opacity-50'
                       : ''
@@ -82,7 +227,7 @@ export default function PlaceMapView({ places }: PlaceMapViewProps) {
                   <motion.div
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="absolute top-10 left-1/2 transform -translate-x-1/2 whitespace-nowrap px-3 py-1.5 bg-white text-black text-sm font-medium rounded-lg shadow-xl"
+                    className="absolute top-10 left-1/2 transform -translate-x-1/2 whitespace-nowrap px-3 py-1.5 bg-white text-black text-sm font-medium rounded-lg shadow-xl z-10"
                   >
                     {place.name}
                     <div className="absolute -top-1.5 left-1/2 transform -translate-x-1/2 w-3 h-3 bg-white rotate-45" />
@@ -93,9 +238,25 @@ export default function PlaceMapView({ places }: PlaceMapViewProps) {
           })}
         </div>
 
-        {/* Map Attribution */}
-        <div className="absolute bottom-2 right-2 px-2 py-1 bg-black/50 rounded text-xs text-gray-400">
-          Interactive Map Coming Soon
+        {/*
+          THE MAP LEGEND.
+
+          It says what the map is and what it is not, and it says how
+          many of the venues are on it. A client looking at a map needs
+          to know it is Bahrain and how many of their results are
+          plotted.
+        */}
+        <div className="absolute bottom-2 right-2 px-3 py-2 bg-black/60 rounded text-xs text-gray-300 space-y-1">
+          <div className="font-medium text-white">Bahrain</div>
+          <div>
+            {mappable.length} of {places.length}{' '}
+            {places.length === 1 ? 'venue' : 'venues'} on the map
+          </div>
+          {unplaced > 0 && (
+            <div className="text-gray-400">
+              {unplaced} without an address, in the list
+            </div>
+          )}
         </div>
       </div>
 
@@ -119,14 +280,15 @@ export default function PlaceMapView({ places }: PlaceMapViewProps) {
               <button
                 onClick={() => setSelectedPlace(null)}
                 className="absolute top-2 right-2 p-1.5 bg-black/50 rounded-full text-white hover:bg-black/70 transition-colors"
+                aria-label="Close"
               >
                 <X className="w-4 h-4" />
               </button>
               <div
-                className={`absolute top-2 left-2 px-2 py-1 ${categoryColors[selectedPlace.category]} rounded-full`}
+                className={`absolute top-2 left-2 px-2 py-1 ${categoryColors[selectedPlace.category] || 'bg-slate-500'} rounded-full`}
               >
                 <span className="text-xs font-bold text-white">
-                  {categoryLabels[selectedPlace.category]}
+                  {categoryLabels[selectedPlace.category] || selectedPlace.category}
                 </span>
               </div>
             </div>
@@ -146,23 +308,37 @@ export default function PlaceMapView({ places }: PlaceMapViewProps) {
                 >
                   View Details
                 </Link>
-                <button
-                  onClick={() =>
-                    window.open(
-                      `https://www.google.com/maps/dir/?api=1&destination=${selectedPlace.latitude},${selectedPlace.longitude}`,
-                      '_blank'
-                    )
-                  }
-                  className="p-2 bg-white/10 rounded-lg text-white hover:bg-white/20 transition-colors"
-                >
-                  <Navigation className="w-5 h-5" />
-                </button>
-                <button
-                  onClick={() => (window.location.href = `tel:${selectedPlace.phone}`)}
-                  className="p-2 bg-white/10 rounded-lg text-white hover:bg-white/20 transition-colors"
-                >
-                  <Phone className="w-5 h-5" />
-                </button>
+                {/*
+                  DIRECTIONS.
+
+                  It points at the venue's REAL coordinates. If the venue
+                  has none, there is nowhere to point, so the button is
+                  not rendered - a directions button that leads nowhere
+                  is worse than no directions button.
+                */}
+                {hasCoordinates(selectedPlace) && (
+                  <button
+                    onClick={() =>
+                      window.open(
+                        `https://www.google.com/maps/dir/?api=1&destination=${selectedPlace.latitude},${selectedPlace.longitude}`,
+                        '_blank'
+                      )
+                    }
+                    className="p-2 bg-white/10 rounded-lg text-white hover:bg-white/20 transition-colors"
+                    aria-label="Get directions"
+                  >
+                    <Navigation className="w-5 h-5" />
+                  </button>
+                )}
+                {selectedPlace.phone && (
+                  <button
+                    onClick={() => (window.location.href = `tel:${selectedPlace.phone}`)}
+                    className="p-2 bg-white/10 rounded-lg text-white hover:bg-white/20 transition-colors"
+                    aria-label="Call"
+                  >
+                    <Phone className="w-5 h-5" />
+                  </button>
+                )}
               </div>
             </div>
           </motion.div>
@@ -200,9 +376,9 @@ export default function PlaceMapView({ places }: PlaceMapViewProps) {
                 </h4>
                 <p className="text-xs text-gray-400 mb-1">{place.area}</p>
                 <span
-                  className={`px-1.5 py-0.5 ${categoryColors[place.category]} rounded text-[10px] font-bold text-white`}
+                  className={`px-1.5 py-0.5 ${categoryColors[place.category] || 'bg-slate-500'} rounded text-[10px] font-bold text-white`}
                 >
-                  {categoryLabels[place.category]}
+                  {categoryLabels[place.category] || place.category}
                 </span>
               </div>
             </button>
@@ -221,6 +397,7 @@ export default function PlaceMapView({ places }: PlaceMapViewProps) {
           <button
             onClick={() => setIsListExpanded(!isListExpanded)}
             className="w-full p-3 flex flex-col items-center"
+            aria-label={isListExpanded ? 'Collapse the list' : 'Expand the list'}
           >
             <div className="w-10 h-1 bg-gray-500 rounded-full mb-2" />
             <div className="flex items-center gap-2 text-sm text-gray-300">
@@ -264,9 +441,9 @@ export default function PlaceMapView({ places }: PlaceMapViewProps) {
                         </h4>
                         <p className="text-sm text-gray-400 mb-1">{place.area}</p>
                         <span
-                          className={`px-2 py-0.5 ${categoryColors[place.category]} rounded text-xs font-bold text-white`}
+                          className={`px-2 py-0.5 ${categoryColors[place.category] || 'bg-slate-500'} rounded text-xs font-bold text-white`}
                         >
-                          {categoryLabels[place.category]}
+                          {categoryLabels[place.category] || place.category}
                         </span>
                       </div>
                     </Link>
