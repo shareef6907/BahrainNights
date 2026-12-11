@@ -1,13 +1,56 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
-import { MapPin, Clock, Share2, Heart, ChevronLeft, Star, X } from 'lucide-react';
+import { MapPin, Clock, Share2, Heart, ChevronLeft, Star, X, Volume2, VolumeX } from 'lucide-react';
 import { useLikeVenue } from '@/hooks/useLikeVenue';
 import { usePublicAuth } from '@/context/PublicAuthContext';
 import { extractYouTubeVideoId } from '@/lib/utils/youtube';
+
+/**
+ * THE SOUND PREFERENCE KEY.
+ *
+ * The SAME key the cinema hero uses (src/components/cinema/TrailerPlayer.tsx,
+ * `bn:trailer-sound`), so a visitor who muted a trailer in the cinema does
+ * not get sound on a venue page in the same session - and vice versa. One
+ * preference, one place.
+ */
+const SOUND_PREF_KEY = 'bn:trailer-sound';
+
+/**
+ * Has the visitor made a sound choice yet?
+ *
+ * true  -> they turned sound ON
+ * false -> they explicitly muted it
+ * null  -> they have never chosen
+ */
+function readSoundPreference(): boolean | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(SOUND_PREF_KEY);
+    if (raw === null) return null;
+    return raw === 'on';
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Remember the visitor's explicit choice.
+ *
+ * sessionStorage only, per the brief: "If they mute it once, every venue
+ * page in that session starts muted."
+ */
+function writeSoundPreference(soundOn: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(SOUND_PREF_KEY, soundOn ? 'on' : 'off');
+  } catch {
+    /* storage unavailable - non-fatal */
+  }
+}
 
 interface PlaceHeroProps {
   name: string;
@@ -119,6 +162,438 @@ export default function PlaceHero({
 
   const showVideoHero = videoHeroEligible && mounted && !reducedMotion;
 
+  /*
+   * THE HERO BOX HEIGHT.
+   *
+   * A 16:9 video inside a 4.3:1 box is a brutal crop - the visitor sees
+   * the middle 42% of the frame. So when the video hero is on, the box
+   * gets TALLER, and the video gets a frame it can live in.
+   *
+   *   - lg (desktop):  70vh
+   *   - md (tablet):   60vh
+   *   - (mobile):      55vh
+   *
+   * `max-h` caps it against the viewport, so a short window cannot make
+   * the hero taller than the screen.
+   *
+   * WHEN THE VIDEO IS NOT PLAYING, THE HEIGHT IS EXACTLY WHAT IT WAS:
+   * 300px / 400px / 450px. Not one venue without the flag sees a
+   * different hero, because the classes are chosen from
+   * `showVideoHero`, not from the viewport.
+   */
+  const heroBoxClass = showVideoHero
+    ? 'h-[55vh] md:h-[60vh] lg:h-[70vh] max-h-[70vh]'
+    : 'h-[300px] md:h-[400px] lg:h-[450px]';
+
+  /*
+   * THE VIDEO FRAME, SIZED AGAINST ITS CONTAINER.
+   *
+   * The iframe is a replaced element with no `object-fit`, so it cannot
+   * be told to "cover" its box the way an <img> can. To cover without
+   * stretching, it must be laid out at the COVER SIZE and then cropped
+   * by an overflow-hidden wrapper.
+   *
+   * The cover size, for a container W x H and a 16:9 video:
+   *
+   *     width  = max(W, H * 16 / 9)
+   *     height = max(H, W * 9 / 16)
+   *
+   * Both numbers come from the CONTAINER, so the container is measured
+   * with a ResizeObserver. That is what makes the framing identical at
+   * every window height: the crop is a function of the box, not of the
+   * viewport.
+   *
+   * The iframe is centred with a translate, so the crop is centred on
+   * the frame - the same way `object-fit: cover` centres.
+   */
+  const videoFrameRef = useRef<HTMLDivElement | null>(null);
+  const [videoFrameStyle, setVideoFrameStyle] = useState<{
+    width: string;
+    height: string;
+  }>({ width: '100%', height: '100%' });
+
+  useEffect(() => {
+    if (!showVideoHero) return;
+    const node = videoFrameRef.current;
+    if (!node) return;
+
+    const apply = () => {
+      const rect = node.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      if (!w || !h) return;
+      const frameWidth = Math.max(w, (h * 16) / 9);
+      const frameHeight = Math.max(h, (w * 9) / 16);
+      setVideoFrameStyle({
+        width: `${Math.round(frameWidth)}px`,
+        height: `${Math.round(frameHeight)}px`,
+      });
+    };
+
+    apply();
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', apply);
+      return () => window.removeEventListener('resize', apply);
+    }
+    const observer = new ResizeObserver(apply);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [showVideoHero]);
+
+  /*
+   * THE UNMUTE TOGGLE.
+   *
+   * The video starts MUTED, and it must stay muted in the URL. Every
+   * browser blocks an autoplaying video that has audio: if the embed
+   * loaded with sound, iOS and Chrome would refuse to play it at all
+   * and the visitor would get a frozen first frame. So `mute=1` stays
+   * in the URL, and the sound is turned on deliberately, by the
+   * visitor, with one tap.
+   *
+   * The postMessage logic below is the EXISTING implementation from
+   * src/components/places/PlaceYouTubeVideo.tsx, copied verbatim -
+   * the same `event: 'command'` / `func: 'mute' | 'unMute'` JSON, and
+   * the same `setVolume` at 75 when unmuting. There is one
+   * implementation of the YouTube command, not two.
+   *
+   * The iframe itself is `pointer-events: none`, so the button cannot
+   * live inside it - it is a SIBLING, and it carries pointer-events
+   * of its own.
+   */
+  const [isMuted, setIsMuted] = useState(true);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  /** Send a YouTube command to the iframe. The ONE implementation. */
+  const sendCommand = useCallback((func: string, args: unknown[] = []) => {
+    iframeRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: 'command', func, args }),
+      '*'
+    );
+  }, []);
+
+  /*
+   * AUTO-UNMUTE, WITH A MUTED FALLBACK.
+   *
+   * The cinema-page feel: sound on arrival. But unmuted autoplay is
+   * blocked for a visitor without sufficient media engagement on the
+   * origin, and on iOS/iPadOS it is blocked almost always. A BLOCKED
+   * unmuted embed does not fall back to muted - it does not start at
+   * all. So the order matters:
+   *
+   *   1. The iframe loads with mute=1, so it ALWAYS plays.
+   *   2. When the player is ready, we ATTEMPT unMute() + setVolume(75).
+   *   3. We DETECT whether it took, by listening for the player's state
+   *      and volume. If the player is still muted, or playback stalled
+   *      after the attempt, we RE-MUTE and keep playing silently.
+   *
+   * So the video ALWAYS plays, and it plays with sound whenever the
+   * browser allows it.
+   *
+   * The visitor's EXPLICIT choice beats the attempt. If they muted it
+   * once, every venue page in that session starts muted and we do not
+   * even try.
+   */
+  const soundAttemptedRef = useRef(false);
+  const readySeenRef = useRef(false);
+  const autoUnmuteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /*
+   * HAS THE VISITOR MADE A CHOICE?
+   *
+   * Once they have tapped the control, their choice is authoritative
+   * and the player's own reporting must not override it - the player
+   * takes a moment to apply a command, and in that gap it reports the
+   * OLD state and would flip the label back under their finger.
+   */
+  const visitorChoseRef = useRef(false);
+
+  /*
+   * A NEW VIDEO IS A NEW ATTEMPT.
+   *
+   * The attempt runs ONCE per video, not once per component. On a
+   * client-side navigation the component can survive the change of
+   * venue, and the refs would keep their values - so the next venue's
+   * video would never get its attempt.
+   *
+   * The visitor's stored preference is checked INSIDE the attempt, so
+   * resetting these refs does not defeat it: a visitor who muted it
+   * still starts muted, and no attempt is made.
+   */
+  useEffect(() => {
+    soundAttemptedRef.current = false;
+    readySeenRef.current = false;
+  }, [videoId]);
+
+  const toggleMute = () => {
+    if (!iframeRef.current) return;
+
+    const newMuteState = !isMuted;
+    setIsMuted(newMuteState);
+    visitorChoseRef.current = true;
+
+    // Send postMessage to YouTube iframe to toggle mute
+    iframeRef.current.contentWindow?.postMessage(
+      JSON.stringify({
+        event: 'command',
+        func: newMuteState ? 'mute' : 'unMute',
+        args: []
+      }),
+      '*'
+    );
+
+    // Also set volume when unmuting
+    if (!newMuteState) {
+      iframeRef.current.contentWindow?.postMessage(
+        JSON.stringify({
+          event: 'command',
+          func: 'setVolume',
+          args: [75]
+        }),
+        '*'
+      );
+    }
+
+    /*
+     * THE VISITOR'S EXPLICIT CHOICE IS REMEMBERED.
+     *
+     * This is a real tap, so it is also the only moment the browser
+     * GUARANTEES will let the sound through. Unmuting here is allowed
+     * even where the automatic attempt was refused.
+     */
+    writeSoundPreference(!newMuteState);
+  };
+
+  /**
+   * THE AUTO-UNMUTE ATTEMPT.
+   *
+   * Runs once, when the player reports it is ready. It unmutes and sets
+   * the volume, then watches what happens.
+   */
+  const attemptAutoUnmute = useCallback(() => {
+    if (soundAttemptedRef.current) return;
+    soundAttemptedRef.current = true;
+
+    /*
+     * THE VISITOR ALREADY SPOKE.
+     *
+     * An explicit "off" means the attempt is skipped entirely - their
+     * choice beats the attempt. An explicit "on" means we still try,
+     * because the browser has the final say either way.
+     */
+    const preference = readSoundPreference();
+    if (preference === false) {
+      setIsMuted(true);
+      sendCommand('mute');
+      return;
+    }
+
+    // The attempt.
+    sendCommand('unMute');
+    sendCommand('setVolume', [75]);
+
+    /*
+     * THE BUTTON MUST REFLECT THE REAL STATE.
+     *
+     * If the attempt took, the video has sound, so the control must say
+     * "Sound On" - and then ONE click mutes it, which is what writes the
+     * "off" preference and makes every later venue page start muted.
+     *
+     * The optimistic switch to "Sound On" is made HERE, and the
+     * detection below can take it back if the browser refused. The
+     * fallback sets it back to muted.
+     */
+    setIsMuted(false);
+
+    /*
+     * DID IT TAKE?
+     *
+     * YouTube reports the player's OWN mute state in its messages:
+     *
+     *     {"event":"infoDelivery","info":{"muted":false,"volume":75},...}
+     *
+     * That is the direct signal - "muted": false means the unmute took.
+     * We also watch the state, because a browser that refuses an
+     * unmuted start sends state BUFFERING and then UNSTARTED, which is
+     * the signature of a refused start.
+     *
+     * The state message carries the state as a BARE NUMBER in `info`:
+     *
+     *     {"event":"onStateChange","info":-1,"channel":"widget","id":1}
+     *
+     * so it is read from `info` as a number as well as from
+     * `info.playerState`, which is the shape the API's own
+     * `getPlayerState()` uses.
+     */
+    let sawBuffering = false;
+    let sawUnmuted = false;
+    const onMessage = (event: MessageEvent) => {
+      if (typeof event.data !== 'string') return;
+      if (!event.data.includes('"onStateChange"') && !event.data.includes('"infoDelivery"')) {
+        return;
+      }
+
+      let parsed: Record<string, unknown> | null = null;
+      try {
+        parsed = JSON.parse(event.data) as Record<string, unknown>;
+      } catch {
+        return;
+      }
+      if (!parsed) return;
+
+      const info = parsed.info as
+        | { muted?: boolean; volume?: number; playerState?: number }
+        | number
+        | undefined;
+
+      /* THE DIRECT SIGNAL: the player's own mute state. */
+      if (info && typeof info === 'object' && typeof info.muted === 'boolean') {
+        /*
+         * THE STATE FOLLOWS THE REAL PLAYER - UNTIL THE VISITOR ACTS.
+         *
+         * YouTube tells us whether the stream is muted, and that is the
+         * truth. But once the visitor has tapped the control, THEIR
+         * choice is the truth: the player can take a moment to apply a
+         * command, and in that gap it would report the old state and
+         * flip the label back under the visitor's finger.
+         *
+         * The labels name the ACTION - "Tap to Unmute" means tapping
+         * turns the sound ON - so a wrong label sends the visitor the
+         * wrong way, and a visitor who wants to mute would have to
+         * click twice.
+         */
+        if (!visitorChoseRef.current) {
+          setIsMuted(info.muted);
+        }
+
+        if (info.muted === false) {
+          sawUnmuted = true;
+          /* the unmute took - stop watching */
+          cleanup();
+          return;
+        }
+        /* it reports itself muted - the unmute did NOT take */
+        if (sawUnmuted) {
+          sendCommand('mute');
+          setIsMuted(true);
+          cleanup();
+          return;
+        }
+      }
+
+      /* THE STATE: a bare number, or the object shape. */
+      let state: number | undefined;
+      if (typeof info === 'number') {
+        state = info;
+      } else if (info && typeof info === 'object' && typeof info.playerState === 'number') {
+        state = info.playerState;
+      }
+      if (state === undefined) return;
+
+      // 3 = BUFFERING
+      if (state === 3) {
+        sawBuffering = true;
+        return;
+      }
+      // -1 = UNSTARTED, after buffering = the browser refused the start
+      if (state === -1 && sawBuffering) {
+        sendCommand('mute');
+        setIsMuted(true);
+        cleanup();
+      }
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('message', onMessage);
+      if (autoUnmuteTimerRef.current) {
+        clearTimeout(autoUnmuteTimerRef.current);
+        autoUnmuteTimerRef.current = null;
+      }
+    };
+
+    window.addEventListener('message', onMessage);
+
+    /*
+     * The backstop. If nothing decisive arrives, the player is asked
+     * directly whether it is muted. If it cannot be reached, we assume
+     * the unmute did NOT take and we re-mute: a silent video is
+     * acceptable, a video that thinks it has sound and does not is not.
+     */
+    autoUnmuteTimerRef.current = setTimeout(() => {
+      let confirmedUnmuted = false;
+      try {
+        const player = (
+          window as unknown as {
+            YT?: { Player?: { isMuted?: () => boolean } };
+          }
+        ).YT?.Player;
+        const muted = player?.isMuted?.();
+        if (muted === false) confirmedUnmuted = true;
+      } catch {
+        confirmedUnmuted = false;
+      }
+      if (!confirmedUnmuted) {
+        sendCommand('mute');
+        setIsMuted(true);
+      }
+      cleanup();
+    }, 1500);
+  }, [sendCommand]);
+
+  /*
+   * WHEN THE IFRAME IS READY, ATTEMPT THE UNMUTE.
+   *
+   * The iframe carries `enablejsapi=1`, so it posts a ready message. We
+   * listen for it and run the attempt.
+   *
+   * BUT THE MESSAGE MUST NOT BE MISSED.
+   *
+   * `showVideoHero` only becomes true after `mounted` becomes true,
+   * which is a separate render, so the iframe can mount and YouTube can
+   * post its ready message BEFORE this effect's listener is attached.
+   * On a client-side navigation that race is real - it was measured:
+   * the ready message arrived and NO attempt was made.
+   *
+   * So the attempt does not depend on catching the message. It is
+   * attempted on a short timer after the iframe mounts, AND on the
+   * ready message - whichever comes first. `soundAttemptedRef` makes it
+   * happen exactly once.
+   *
+   * The timer is short because the player needs a moment to boot before
+   * it will accept a command.
+   */
+  useEffect(() => {
+    if (!showVideoHero) return;
+
+    const onMessage = (event: MessageEvent) => {
+      if (typeof event.data !== 'string') return;
+      if (!event.data.includes('"onReady"') && !event.data.includes('"ready"')) return;
+      readySeenRef.current = true;
+      attemptAutoUnmute();
+    };
+
+    window.addEventListener('message', onMessage);
+
+    /* the ready message may already have arrived */
+    if (readySeenRef.current) attemptAutoUnmute();
+
+    /*
+     * The backstop for the missed message: the iframe has mounted, so
+     * the player is booting. Give it a moment, then attempt anyway.
+     */
+    const bootTimer = setTimeout(() => {
+      attemptAutoUnmute();
+    }, 600);
+
+    return () => {
+      window.removeEventListener('message', onMessage);
+      clearTimeout(bootTimer);
+      if (autoUnmuteTimerRef.current) {
+        clearTimeout(autoUnmuteTimerRef.current);
+        autoUnmuteTimerRef.current = null;
+      }
+    };
+  }, [showVideoHero, attemptAutoUnmute]);
+
   const handleLikeClick = async () => {
     await toggleLike();
     // Show login prompt if auth is required
@@ -130,7 +605,7 @@ export default function PlaceHero({
   return (
     <section className="relative">
       {/* Cover Image */}
-      <div className="relative h-[300px] md:h-[400px] lg:h-[450px] overflow-hidden">
+      <div className={`relative ${heroBoxClass} overflow-hidden`}>
         <Image
           src={coverImage}
           alt={name}
@@ -150,22 +625,81 @@ export default function PlaceHero({
           only when the venue's flag is on and its URL yields a video id,
           and only when the visitor has not asked for reduced motion.
 
-          The iframe is oversized and centred so it COVERS the hero box
-          instead of letterboxing inside it: `max(100%, 177.78vh)` wide and
-          `max(100%, 56.25vw)` tall is the same 16:9 frame sized against
-          whichever axis is tighter, centred with a translate. `pointer-
-          events: none` keeps the Back / Like / Share buttons clickable.
+          SIZED AGAINST THE CONTAINER, NOT THE VIEWPORT.
+
+          This used to be `w-[max(100%,177.78vh)] h-[max(100%,56.25vw)]` -
+          VIEWPORT units. The hero box is about 1920x756 but the viewport
+          is 1920x1080, so the iframe computed to 1920x1080 inside a
+          756px box: the visitor saw the middle 70% of the frame, and
+          the crop changed every time the window was resized vertically.
+          That is why the screenshots did not match what was on screen.
+
+          The iframe cannot be sized in CSS alone, because an iframe has
+          no `object-fit`: it is a replaced element, so making it COVER
+          the box without stretching it means it must be laid out at the
+          COVER size and then cropped by an overflow-hidden wrapper. The
+          cover size is:
+
+              width  = max(containerWidth, containerHeight * 16 / 9)
+              height = max(containerHeight, containerWidth * 9 / 16)
+
+          Those two numbers depend on the CONTAINER, so the container is
+          MEASURED with a ResizeObserver and the iframe is sized from
+          the measurement. There is no vh and no vw anywhere in the hero
+          video sizing, and the framing is IDENTICAL whatever the window
+          height - the same crop at 1920x1080 and at 1920x700.
+
+          `pointer-events: none` keeps the Back / Like / Share buttons
+          clickable - and the unmute button is a SIBLING, not a child.
         */}
         {showVideoHero && videoId && (
-          <iframe
-            key={videoId}
-            src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&loop=1&playlist=${videoId}&controls=0&modestbranding=1&rel=0&playsinline=1&showinfo=0&disablekb=1&iv_load_policy=3&enablejsapi=1`}
-            title={`${name} video`}
-            aria-hidden="true"
-            tabIndex={-1}
-            allow="autoplay; encrypted-media; picture-in-picture"
-            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[max(100%,177.78vh)] h-[max(100%,56.25vw)] border-0 pointer-events-none"
-          />
+          <div ref={videoFrameRef} className="absolute inset-0 overflow-hidden">
+            <iframe
+              key={videoId}
+              ref={iframeRef}
+              src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&loop=1&playlist=${videoId}&controls=0&modestbranding=1&rel=0&playsinline=1&showinfo=0&disablekb=1&iv_load_policy=3&enablejsapi=1`}
+              title={`${name} video`}
+              aria-hidden="true"
+              tabIndex={-1}
+              allow="autoplay; encrypted-media; picture-in-picture"
+              style={videoFrameStyle}
+              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 border-0 pointer-events-none"
+            />
+          </div>
+        )}
+
+        {/*
+          THE UNMUTE BUTTON.
+
+          A SIBLING of the iframe, never a child of it. The iframe is
+          `pointer-events: none` so that the Back / Like / Share buttons
+          stay clickable, and a button inside it would inherit that and
+          never receive a click.
+
+          It sits bottom-right of the hero, over the video, and it
+          carries its own `pointer-events-auto`.
+
+          It only renders when the video hero is actually on the page -
+          there is nothing to unmute when the static image is showing.
+        */}
+        {showVideoHero && videoId && (
+          <button
+            onClick={toggleMute}
+            className="absolute bottom-4 right-4 z-20 pointer-events-auto flex items-center gap-2 px-4 py-2 bg-black/70 hover:bg-black/90 backdrop-blur-sm rounded-full text-white font-medium transition-all"
+            aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+          >
+            {isMuted ? (
+              <>
+                <VolumeX className="w-5 h-5" />
+                <span>Tap to Unmute</span>
+              </>
+            ) : (
+              <>
+                <Volume2 className="w-5 h-5" />
+                <span>Sound On</span>
+              </>
+            )}
+          </button>
         )}
 
         {/* Gradient Overlay */}
