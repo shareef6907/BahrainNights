@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
-import { MapPin, Clock, Share2, Heart, ChevronLeft, Star, X, Volume2, VolumeX } from 'lucide-react';
+import { MapPin, Clock, Share2, Heart, ChevronLeft, X, Volume2, VolumeX } from 'lucide-react';
 import { useLikeVenue } from '@/hooks/useLikeVenue';
 import { usePublicAuth } from '@/context/PublicAuthContext';
 import { extractYouTubeVideoId } from '@/lib/utils/youtube';
@@ -837,12 +837,6 @@ export default function PlaceHero({
                 </div>
               )}
 
-              {/* Rating (Placeholder) */}
-              <div className="flex items-center gap-1 text-gray-400">
-                <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                <span className="text-yellow-400 font-medium">4.5</span>
-                <span className="text-gray-500">(Coming Soon)</span>
-              </div>
             </motion.div>
           </div>
         </div>
