@@ -260,6 +260,26 @@ export async function POST(request: NextRequest) {
        * row is complete from the moment it is written.
        */
       country: 'Bahrain',
+      /*
+       * IS_HIDDEN IS SET AT REGISTRATION.
+       *
+       * It used to be omitted, so the column took its default - and if
+       * that default was ever dropped, the row would be written with
+       * NULL. In Postgres, `is_hidden = false` is FALSE when the
+       * column is FALSE and NULL when it is NULL, so every read path
+       * that filters `is_hidden = false` would exclude the row
+       * entirely, with no error anywhere.
+       *
+       * A venue would register, be approved, upload its photos, appear
+       * on no listing page, and have no way to tell why.
+       *
+       * It is set explicitly, beside the country, so the row is
+       * COMPLETE from the moment it is written. A new venue is
+       * VISIBLE - not hidden pending review. The review is the
+       * `status` column's job, and a pending venue is `status =
+       * 'pending'`, not `is_hidden = true`.
+       */
+      is_hidden: false,
       description: description || null,
       category,
       area,

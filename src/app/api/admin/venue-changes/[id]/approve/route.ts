@@ -138,6 +138,23 @@ export async function POST(request: NextRequest, context: RouteContext) {
       revalidatePath(`/places/${venueSlug}`, 'layout');
       // Also revalidate the places listing page
       revalidatePath('/places', 'page');
+      /*
+       * AND THE SITEMAP.
+       *
+       * The sitemap had no revalidate of its own and nothing
+       * regenerated it, so an approved venue was missing from it
+       * until the cache happened to expire - which, before the
+       * sitemap got its own five-minute revalidate, was never.
+       *
+       * House of Kiki was approved on 11 December 2026 and the
+       * sitemap still showed 13 venues when there were 14. It was in
+       * the query result the whole time; the sitemap being SERVED was
+       * a stale cached copy.
+       *
+       * So the sitemap is revalidated here too, and the approval
+       * reaches Google immediately rather than within five minutes.
+       */
+      revalidatePath('/sitemap.xml');
       console.log(`[Venue Approval] Revalidated cache for venue: ${venueSlug}`);
       console.log(`[Venue Approval] Changes applied:`, Object.keys(filteredChanges).join(', '));
     }

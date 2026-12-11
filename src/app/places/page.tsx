@@ -56,7 +56,7 @@ async function getPlacesSeed(country: string): Promise<{ venues: Venue[]; counts
     .from('venues')
     .select(PUBLIC_VENUE_SELECT)
     .eq('status', 'approved')
-    .eq('is_hidden', false);
+    .or('is_hidden.is.null,is_hidden.eq.false');
   if (error) {
     console.error('Places: server venue fetch failed:', error.message);
     return { venues: [], counts: {} };

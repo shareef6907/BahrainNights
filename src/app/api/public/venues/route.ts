@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
         .from('venues')
         .select(PUBLIC_VENUE_SELECT)
         .eq('status', 'approved')
-        .eq('is_hidden', false);
+        .or('is_hidden.is.null,is_hidden.eq.false')
 
       // Apply filters
       if (category) {
@@ -234,7 +234,7 @@ export async function GET(request: NextRequest) {
         .from('venues')
         .select('country')
         .eq('status', 'approved')
-        .eq('is_hidden', false);
+        .or('is_hidden.is.null,is_hidden.eq.false')
       const rows = (byCountry || []) as unknown as { country: string | null }[];
       countryCounts = {};
       for (const v of rows) {
