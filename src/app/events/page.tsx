@@ -12,6 +12,8 @@ import { parseDate, toISODateString, todayInBahrain, formatEventDateForDisplay }
 import { endAtAfterNow } from '@/lib/utils/event-filter';
 import { PUBLIC_EVENT_LISTING_SELECT, PUBLIC_EVENT_LISTING_FIELDS, PUBLIC_ATTRACTION_LISTING_SELECT } from '@/lib/public-fields';
 import { decodeEventRows, decodeAttractionRows } from '@/lib/entities';
+import { toBahrainInstant } from '@/lib/seo/bahrain-instant';
+import LastVerified from '@/lib/seo/last-verified';
 
 // Force dynamic rendering to ensure fresh data on every request
 export const dynamic = 'force-dynamic';
@@ -346,8 +348,23 @@ function mapEvents(data: any[]) {
       rawEndDate, // ISO end date for filtering
       // The real INSTANTS. The listing filter is `end_at > now()` and the
       // period chips compare against these.
-      endAt: event.end_at ?? null,
-      startsAt: event.starts_at ?? null,
+      //
+      // PUBLISHED IN BAHRAIN TIME, NOT UTC.
+      //
+      // `starts_at` / `end_at` are timestamptz; PostgREST returns them in
+      // UTC with a "+00:00" offset. Published into JSON-LD as-is, every
+      // startDate and endDate on the site carried "+00:00" - 40 datetimes
+      // measured on 2026-12-11. Brief Sec 9 rule 1 requires the +03:00
+      // offset, and a consumer reading "+00:00" believes a Bahrain event
+      // starts at 09:00 when it starts at 12:00 local.
+      //
+      // A row whose source states NO time must publish NO time at all.
+      // `eventTime` is empty for exactly those rows, and their stored
+      // instant was defaulted to midnight by arithmetic, not by a source.
+      // Publishing it would present an invented time as real (brief Sec
+      // 9 rule 4, Sec 2.16), so those rows publish the DATE only.
+      endAt: eventTime ? toBahrainInstant(event.end_at) ?? undefined : undefined,
+      startsAt: eventTime ? toBahrainInstant(event.starts_at) ?? undefined : undefined,
       isOvernight,
       time: eventTime,
       price: displayPrice,
@@ -569,9 +586,20 @@ export default async function EventsPage() {
   ]);
 
   // Transform events for schema - map to format expected by EventListSchema
+  //
+  // THE START DATE CARRIES THE BAHRAIN OFFSET.
+  //
+  // This used to pass `event.rawDate` - a BARE CALENDAR DATE ("2026-12-08").
+  // EventListSchema publishes `start_date || event.date`, so a bare date
+  // reached Google as a date with no time and no offset, and a row whose
+  // source states no time published a time nobody said.
+  //
+  // Now the row's real instant is published, converted to +03:00, and a
+  // row with no stated time publishes the DATE ONLY (brief Sec 9 rule 4:
+  // omit the field rather than guess it).
   const schemaEvents = events.slice(0, 20).map(event => ({
     title: event.title,
-    start_date: event.rawDate,
+    start_date: event.startsAt ?? event.rawDate,
     venue_name: event.venue,
     affiliate_url: event.affiliateUrl,
     image_url: event.image,
@@ -628,6 +656,7 @@ export default async function EventsPage() {
       
       <EventServicesPromo />
       <InternalLinks title="Explore Bahrain" links={dedupeLinks(eventLinks, guideLinks, placeLinks)} />
+      <LastVerified />
     </>
   );
 }
