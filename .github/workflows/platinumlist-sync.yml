@@ -35,6 +35,24 @@ jobs:
     name: Sync Bahrain & International Events
     timeout-minutes: 60  # Headroom: the sync walks a large API feed and upserts every row
 
+    # The sync runs every 4 hours and nobody was reading its result.
+    # On 10 December 2026 it failed on EVERY run from 02:27Z onward -
+    # a silent failure that ran for more than half a day - and the only
+    # reason it was noticed is that Nova happened to look. A scheduled
+    # job that fails repeatedly and nobody reads is a silent outage,
+    # and worse: the nightly SEO/indexing cron and the sitemap check
+    # both read the database, so while the sync was dead they were
+    # measuring a FROZEN dataset and reporting it as current.
+    #
+    # `issues: write` lets the failing run open a GitHub issue on the
+    # repo. That is the one notification channel this workflow can
+    # reach without a new secret, an email service or an account -
+    # and it is one that a human actually sees, because it shows up in
+    # the same place as the pull requests.
+    permissions:
+      contents: read
+      issues: write
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -105,3 +123,56 @@ jobs:
           echo "❌ Platinumlist sync failed!"
           echo "Check the logs above for details."
           exit 1
+
+      # THE ALERT. This runs after Report Failure, so it fires on every
+      # non-zero exit of the sync step - a thrown exception or a
+      # non-zero exit code.
+      #
+      # `cancelled()` is there for the other failure mode: when the job
+      # hits the 60 minute timeout GitHub CANCELS it, and a cancelled
+      # job does not run its `failure()` steps. Without it, a sync that
+      # hangs forever is the one failure that stays silent - which is
+      # the exact failure this step exists to catch.
+      #
+      # It does NOT open a new issue every four hours: it reuses one
+      # open issue and comments on it instead, so a sync that stays
+      # broken for two days produces one issue with two comments rather
+      # than twelve near-identical issues that nobody can triage.
+      - name: Open or update an alert issue
+        if: failure() || cancelled()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+
+          # `gh` ships with the runner; if it is somehow missing the
+          # alert must NOT fail the job a second time and mask the
+          # original error.
+          if ! command -v gh >/dev/null 2>&1; then
+            echo "::warning::gh CLI unavailable - could not open the alert issue"
+            exit 0
+          fi
+
+          TITLE="Platinumlist sync is failing"
+
+          # Reuse the open alert issue if there already is one.
+          # Match on the TITLE, not on a label: a label that does not
+          # exist yet would make `gh issue create --label` fail and take
+          # the alert down with it.
+          EXISTING=$(gh issue list --state open --limit 50 --json number,title --jq "[.[] | select(.title == \"$TITLE\")] | .[0].number // empty" 2>/dev/null || echo '')
+
+          BODY=$(printf '%s\n' "The Platinumlist Sync failed again." "" "- Run: [$RUN_ID]($RUN_URL)" "- Started: $(date -u +%Y-%m-%dT%H:%M:%SZ)" "" "The event feed on the site is now stale until this passes. Open the run log for the error." "" "_This issue updates itself on every failed run._")
+
+          if [ -n "${EXISTING:-}" ] && [ "$EXISTING" != "null" ]; then
+            echo "Alert issue #$EXISTING already open - commenting instead of duplicating."
+            gh issue comment "$EXISTING" --body "$BODY" || echo "::warning::could not comment on alert issue #$EXISTING"
+          else
+            echo "Opening a new alert issue."
+            # The label is created on demand and its absence must never
+            # stop the issue from being opened.
+            gh label create platinumlist-sync --color B60205 --description "Automated alert: the Platinumlist Sync workflow failed" >/dev/null 2>&1 || true
+            gh issue create --title "$TITLE" --body "$BODY" --label platinumlist-sync || echo "::warning::could not open the alert issue"
+          fi
