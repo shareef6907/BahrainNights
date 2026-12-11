@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Phone, MessageCircle, Calendar, Menu } from 'lucide-react';
+import { Phone, MessageCircle, Calendar, Menu, Navigation } from 'lucide-react';
 import PlaceHero from './PlaceHero';
 import PlaceActionBar from './PlaceActionBar';
 import PlaceInfo from './PlaceInfo';
@@ -147,37 +147,71 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
    * thumb reaches the bottom of a phone screen, so that is where the
    * actions belong.
    *
-   * PRIORITY ORDER
+   * EVERY ACTION IS SHOWN - NOTHING IS TRUNCATED
    *
-   *   1. Book Table (booking_url) — the money button, always first
+   * The first version showed only the first THREE available actions, in
+   * the order booking, menu, whatsapp, call. For a venue with a booking
+   * URL, a menu URL and a WhatsApp number that filled all three slots,
+   * and CALL WAS DROPPED - the phone number a venue pays to have, gone
+   * from the only bar on the phone.
+   *
+   * So the bar now shows EVERY action whose data exists: Book Table,
+   * Menu, Call and WhatsApp. They are laid out to FIT, not to be cut off:
+   * the row wraps onto a second line when there are four, the labels
+   * shrink, and the icons stay. Nothing is ever off-screen, and nothing
+   * is ever missing.
+   *
+   * DIRECTIONS IS HERE TOO
+   *
+   * It was removed on the grounds that the Location card already has a
+   * "Get Directions" button. But that card is BELOW the fold, and the
+   * point of the bottom bar is that a thumb can reach it without
+   * scrolling. A directions button that is only reachable after a scroll
+   * is not a directions button. It is in the bar, and the Location card
+   * keeps its own button for the desktop layout.
+   *
+   * THE ORDER
+   *
+   *   1. Book Table (booking_url) — the money button
    *   2. Menu (menu_url)
-   *   3. WhatsApp (whatsapp) — beats a phone call in this market
-   *   4. Call (phone)
-   *
-   * The first THREE available are shown, and only the ones whose data
-   * exists. A venue with neither booking_url nor menu_url falls back to
-   * WhatsApp + Call, which is close to what the bar showed before.
-   *
-   * DIRECTIONS IS NOT HERE ON PURPOSE
-   *
-   * The Location card already has a "Get Directions" button and the map.
-   * Three copies of the same action on one page is the defect, not a
-   * feature.
+   *   3. Call (phone) — a phone call is the point of a phone number
+   *   4. WhatsApp (whatsapp)
+   *   5. Directions — only when there is somewhere to go
    */
   const mobileBarActions = useMemo(() => {
-    const available: ('booking' | 'menu' | 'whatsapp' | 'call')[] = [];
-    if (venue.booking_url) available.push('booking');
-    if (venue.menu_url) available.push('menu');
-    if (venue.whatsapp) available.push('whatsapp');
-    if (venue.phone) available.push('call');
-    const shown = available.slice(0, 3);
+    const hasDirections = Boolean(
+      venue.google_maps_url || (venue.latitude && venue.longitude)
+    );
     return {
-      booking: shown.includes('booking'),
-      menu: shown.includes('menu'),
-      whatsapp: shown.includes('whatsapp'),
-      call: shown.includes('call'),
+      booking: Boolean(venue.booking_url),
+      menu: Boolean(venue.menu_url),
+      call: Boolean(venue.phone),
+      whatsapp: Boolean(venue.whatsapp),
+      directions: hasDirections,
     };
-  }, [venue.booking_url, venue.menu_url, venue.whatsapp, venue.phone]);
+  }, [
+    venue.booking_url,
+    venue.menu_url,
+    venue.phone,
+    venue.whatsapp,
+    venue.google_maps_url,
+    venue.latitude,
+    venue.longitude,
+  ]);
+
+  /**
+   * THE DIRECTIONS LINK
+   *
+   * The same logic the Location card uses, so there is ONE opinion about
+   * where a venue is.
+   */
+  const directionsUrl = useMemo(() => {
+    if (venue.google_maps_url) return venue.google_maps_url;
+    if (venue.latitude && venue.longitude) {
+      return `https://www.google.com/maps/dir/?api=1&destination=${venue.latitude},${venue.longitude}`;
+    }
+    return null;
+  }, [venue.google_maps_url, venue.latitude, venue.longitude]);
 
   /**
    * WHATSAPP
@@ -478,17 +512,27 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
           on mobile too.
 
           Directions is deliberately absent: the Location card has
-          "Get Directions" and the map already.
+          the Location card's "Get Directions" is below the fold, and the
+          point of a bottom bar is that a thumb reaches it without
+          scrolling.
         */}
         <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-slate-950/95 backdrop-blur-xl border-t border-white/10 p-4">
-          <div className="flex items-center gap-2">
+          {/*
+            THE ROW WRAPS.
+
+            With four or five actions, a single row of flex-1 buttons
+            gets too narrow to read. `flex-wrap` puts the overflow on
+            a second line instead of pushing it off-screen, and the
+            `min-w-[68px]` on each button keeps every label legible.
+          */}
+          <div className="flex flex-wrap items-center gap-2">
             {/* Book Table - the money button */}
             {mobileBarActions.booking && venue.booking_url && (
               <motion.a
                 href={venue.booking_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 flex items-center justify-center gap-2 px-3 py-3 bg-gradient-to-r from-yellow-400 via-orange-500 to-pink-500 rounded-xl text-black font-bold text-sm"
+                className="flex-1 min-w-[68px] flex items-center justify-center gap-1.5 px-2 py-3 bg-gradient-to-r from-yellow-400 via-orange-500 to-pink-500 rounded-xl text-black font-bold text-xs sm:text-sm"
                 whileTap={{ scale: 0.98 }}
               >
                 <Calendar className="w-4 h-4" />
@@ -501,7 +545,7 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
                 href={venue.menu_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 flex items-center justify-center gap-2 px-3 py-3 bg-white/10 border border-white/20 rounded-xl text-white font-semibold text-sm"
+                className="flex-1 min-w-[68px] flex items-center justify-center gap-1.5 px-2 py-3 bg-white/10 border border-white/20 rounded-xl text-white font-semibold text-xs sm:text-sm"
                 whileTap={{ scale: 0.98 }}
               >
                 <Menu className="w-4 h-4" />
@@ -512,22 +556,36 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
             {mobileBarActions.whatsapp && venue.whatsapp && (
               <motion.button
                 onClick={handleWhatsApp}
-                className="flex-1 flex items-center justify-center gap-2 px-3 py-3 bg-gradient-to-r from-[#25D366] to-[#128C7E] rounded-xl text-white font-semibold text-sm"
+                className="flex-1 min-w-[68px] flex items-center justify-center gap-1.5 px-2 py-3 bg-gradient-to-r from-[#25D366] to-[#128C7E] rounded-xl text-white font-semibold text-xs sm:text-sm"
                 whileTap={{ scale: 0.98 }}
               >
                 <MessageCircle className="w-4 h-4" />
                 WhatsApp
               </motion.button>
             )}
-            {/* Call - last, because a thumb prefers WhatsApp in this market */}
+            {/* Call - a phone call is the point of a phone number */}
             {mobileBarActions.call && venue.phone && (
               <motion.a
                 href={`tel:${venue.phone}`}
-                className="flex-1 flex items-center justify-center gap-2 px-3 py-3 bg-gradient-to-r from-green-500 to-emerald-600 rounded-xl text-white font-semibold text-sm"
+                className="flex-1 min-w-[68px] flex items-center justify-center gap-1.5 px-2 py-3 bg-gradient-to-r from-green-500 to-emerald-600 rounded-xl text-white font-semibold text-xs sm:text-sm"
                 whileTap={{ scale: 0.98 }}
               >
                 <Phone className="w-4 h-4" />
                 Call
+              </motion.a>
+            )}
+            {/* Directions - the Location card is below the fold, so the
+                bottom bar needs its own */}
+            {mobileBarActions.directions && directionsUrl && (
+              <motion.a
+                href={directionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 min-w-[68px] flex items-center justify-center gap-1.5 px-2 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl text-white font-semibold text-xs sm:text-sm"
+                whileTap={{ scale: 0.98 }}
+              >
+                <Navigation className="w-4 h-4" />
+                Directions
               </motion.a>
             )}
           </div>
@@ -541,7 +599,7 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
           url={placeUrl}
         />
 
-        <div className="h-24 lg:hidden" />
+        <div className="h-32 lg:hidden" />
       </div>
     </>
   );
