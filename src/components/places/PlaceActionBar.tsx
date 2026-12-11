@@ -91,7 +91,20 @@ export default function PlaceActionBar({
   };
 
   return (
-    <div className="sticky top-0 z-40 bg-slate-950/95 backdrop-blur-xl border-b border-white/10">
+    /*
+     * DESKTOP ONLY (hidden below lg).
+     *
+     * On a phone this bar was a second, competing action bar on top of the
+     * fixed bottom bar, and at 390px only about three of its buttons fit —
+     * Book Table and Menu were pushed off-screen behind a horizontal scroll
+     * with no scroll affordance. Those two are the commercial buttons, so
+     * they were unreachable on mobile.
+     *
+     * The bottom bar (PlaceDetailPageContent) is now the single mobile bar.
+     * This one keeps every button and every pixel exactly as it was on
+     * desktop; `hidden lg:block` only hides it below the lg breakpoint.
+     */
+    <div className="hidden lg:block sticky top-0 z-40 bg-slate-950/95 backdrop-blur-xl border-b border-white/10">
       <div className="max-w-7xl mx-auto px-4 py-4">
         <div className="flex items-center gap-3 overflow-x-auto scrollbar-hide pb-1">
           {/* Call Button */}

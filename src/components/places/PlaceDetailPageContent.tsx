@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Phone, Navigation, MessageCircle } from 'lucide-react';
+import { Phone, MessageCircle, Calendar, Menu } from 'lucide-react';
 import PlaceHero from './PlaceHero';
 import PlaceActionBar from './PlaceActionBar';
 import PlaceInfo from './PlaceInfo';
@@ -128,6 +128,81 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
   const videoUsedAsCover = Boolean(
     venue.use_video_as_cover && extractYouTubeVideoId(venue.youtube_url)
   );
+
+  /**
+   * THE SINGLE MOBILE ACTION BAR
+   *
+   * There used to be TWO bars on a phone: the sticky top bar
+   * (PlaceActionBar) and a second hardcoded one fixed to the bottom. Call,
+   * WhatsApp and Directions appeared twice, and Directions a third time as
+   * "Get Directions" in the Location card.
+   *
+   * Worse: at 390px only about three buttons of the TOP row fit, so Book
+   * Table and Menu — the two commercial buttons, the ones a venue pays to
+   * have — were pushed off-screen behind a horizontal scroll with no scroll
+   * affordance. On mobile they were unreachable.
+   *
+   * So the top bar is now desktop only (`hidden lg:block` in
+   * PlaceActionBar) and this bottom bar is the only one on a phone. A
+   * thumb reaches the bottom of a phone screen, so that is where the
+   * actions belong.
+   *
+   * PRIORITY ORDER
+   *
+   *   1. Book Table (booking_url) — the money button, always first
+   *   2. Menu (menu_url)
+   *   3. WhatsApp (whatsapp) — beats a phone call in this market
+   *   4. Call (phone)
+   *
+   * The first THREE available are shown, and only the ones whose data
+   * exists. A venue with neither booking_url nor menu_url falls back to
+   * WhatsApp + Call, which is close to what the bar showed before.
+   *
+   * DIRECTIONS IS NOT HERE ON PURPOSE
+   *
+   * The Location card already has a "Get Directions" button and the map.
+   * Three copies of the same action on one page is the defect, not a
+   * feature.
+   */
+  const mobileBarActions = useMemo(() => {
+    const available: ('booking' | 'menu' | 'whatsapp' | 'call')[] = [];
+    if (venue.booking_url) available.push('booking');
+    if (venue.menu_url) available.push('menu');
+    if (venue.whatsapp) available.push('whatsapp');
+    if (venue.phone) available.push('call');
+    const shown = available.slice(0, 3);
+    return {
+      booking: shown.includes('booking'),
+      menu: shown.includes('menu'),
+      whatsapp: shown.includes('whatsapp'),
+      call: shown.includes('call'),
+    };
+  }, [venue.booking_url, venue.menu_url, venue.whatsapp, venue.phone]);
+
+  /**
+   * WHATSAPP
+   *
+   * The number-normalising logic below is the SAME logic that was already
+   * in this bar, moved here so that there is exactly ONE copy of it. A
+   * second copy would be a second opinion about the same number, and the
+   * two would eventually disagree. Its behaviour is unchanged.
+   */
+  const handleWhatsApp = () => {
+    if (!venue.whatsapp) return;
+    let cleanNumber = venue.whatsapp.replace(/[\s\-\(\)]/g, '');
+    if (cleanNumber.startsWith('00')) {
+      cleanNumber = '+' + cleanNumber.slice(2);
+    }
+    if (!cleanNumber.startsWith('+')) {
+      if (cleanNumber.startsWith('973')) {
+        cleanNumber = '+' + cleanNumber;
+      } else {
+        cleanNumber = '+973' + cleanNumber;
+      }
+    }
+    const message = encodeURIComponent(`Hi! I found ${venue.name} on BahrainNights.`);
+    window.open(`https://wa.me/${cleanNumber.replace('+', '')}?text=${message}`, '_blank');
+  };
 
   // Parse opening hours from JSON
   const { openingHours, hideHours } = useMemo(() => {
@@ -389,10 +464,63 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
           </div>
         </div>
 
-        {/* Mobile Sticky Bottom Bar */}
+        {/*
+          THE SINGLE MOBILE ACTION BAR.
+
+          The top bar (PlaceActionBar) is desktop only now, so this is the
+          ONLY action bar on a phone. The buttons are the first three
+          available in the order Book Table, Menu, WhatsApp, Call.
+
+          Book Table and Menu reuse the exact styling PlaceActionBar already
+          gives them — the yellow/orange/pink gradient with black bold text
+          for the one that sells the table, and the white/10 bordered style
+          for the menu — so the commercial button reads as the primary one
+          on mobile too.
+
+          Directions is deliberately absent: the Location card has
+          "Get Directions" and the map already.
+        */}
         <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-slate-950/95 backdrop-blur-xl border-t border-white/10 p-4">
           <div className="flex items-center gap-2">
-            {venue.phone && (
+            {/* Book Table - the money button */}
+            {mobileBarActions.booking && venue.booking_url && (
+              <motion.a
+                href={venue.booking_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 flex items-center justify-center gap-2 px-3 py-3 bg-gradient-to-r from-yellow-400 via-orange-500 to-pink-500 rounded-xl text-black font-bold text-sm"
+                whileTap={{ scale: 0.98 }}
+              >
+                <Calendar className="w-4 h-4" />
+                Book Table
+              </motion.a>
+            )}
+            {/* Menu */}
+            {mobileBarActions.menu && venue.menu_url && (
+              <motion.a
+                href={venue.menu_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 flex items-center justify-center gap-2 px-3 py-3 bg-white/10 border border-white/20 rounded-xl text-white font-semibold text-sm"
+                whileTap={{ scale: 0.98 }}
+              >
+                <Menu className="w-4 h-4" />
+                Menu
+              </motion.a>
+            )}
+            {/* WhatsApp button */}
+            {mobileBarActions.whatsapp && venue.whatsapp && (
+              <motion.button
+                onClick={handleWhatsApp}
+                className="flex-1 flex items-center justify-center gap-2 px-3 py-3 bg-gradient-to-r from-[#25D366] to-[#128C7E] rounded-xl text-white font-semibold text-sm"
+                whileTap={{ scale: 0.98 }}
+              >
+                <MessageCircle className="w-4 h-4" />
+                WhatsApp
+              </motion.button>
+            )}
+            {/* Call - last, because a thumb prefers WhatsApp in this market */}
+            {mobileBarActions.call && venue.phone && (
               <motion.a
                 href={`tel:${venue.phone}`}
                 className="flex-1 flex items-center justify-center gap-2 px-3 py-3 bg-gradient-to-r from-green-500 to-emerald-600 rounded-xl text-white font-semibold text-sm"
@@ -401,49 +529,6 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
                 <Phone className="w-4 h-4" />
                 Call
               </motion.a>
-            )}
-            {/* WhatsApp button */}
-            {venue.whatsapp && (
-              <motion.button
-                onClick={() => {
-                  let cleanNumber = venue.whatsapp!.replace(/[\s\-\(\)]/g, '');
-                  if (cleanNumber.startsWith('00')) {
-                    cleanNumber = '+' + cleanNumber.slice(2);
-                  }
-                  if (!cleanNumber.startsWith('+')) {
-                    if (cleanNumber.startsWith('973')) {
-                      cleanNumber = '+' + cleanNumber;
-                    } else {
-                      cleanNumber = '+973' + cleanNumber;
-                    }
-                  }
-                  const message = encodeURIComponent(`Hi! I found ${venue.name} on BahrainNights.`);
-                  window.open(`https://wa.me/${cleanNumber.replace('+', '')}?text=${message}`, '_blank');
-                }}
-                className="flex-1 flex items-center justify-center gap-2 px-3 py-3 bg-gradient-to-r from-[#25D366] to-[#128C7E] rounded-xl text-white font-semibold text-sm"
-                whileTap={{ scale: 0.98 }}
-              >
-                <MessageCircle className="w-4 h-4" />
-                WhatsApp
-              </motion.button>
-            )}
-            {/* Directions button - show if lat/lng OR googleMapsUrl available */}
-            {(venue.google_maps_url || (venue.latitude && venue.longitude)) && (
-              <motion.button
-                onClick={() => {
-                  if (venue.google_maps_url) {
-                    window.open(venue.google_maps_url, '_blank');
-                  } else if (venue.latitude && venue.longitude) {
-                    const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${venue.latitude},${venue.longitude}`;
-                    window.open(mapsUrl, '_blank');
-                  }
-                }}
-                className="flex-1 flex items-center justify-center gap-2 px-3 py-3 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl text-white font-semibold text-sm"
-                whileTap={{ scale: 0.98 }}
-              >
-                <Navigation className="w-4 h-4" />
-                Directions
-              </motion.button>
             )}
           </div>
         </div>
