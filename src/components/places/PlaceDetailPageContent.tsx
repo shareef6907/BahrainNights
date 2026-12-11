@@ -9,6 +9,7 @@ import PlaceInfo from './PlaceInfo';
 import PlaceGallery from './PlaceGallery';
 import PlaceFeatures from './PlaceFeatures';
 import { toSafeJsonLd } from '@/lib/json-ld';
+import { extractYouTubeVideoId } from '@/lib/utils/youtube';
 import PlaceOffers from './PlaceOffers';
 import PlaceHours from './PlaceHours';
 import PlaceEvents from './PlaceEvents';
@@ -107,6 +108,26 @@ function venueToPlace(venue: Venue): Place {
 
 export default function PlaceDetailPageContent({ venue, similarVenues, events = [], offers = [], reels = [] }: PlaceDetailPageContentProps) {
   const [shareModalOpen, setShareModalOpen] = useState(false);
+
+  /**
+   * IS THIS VENUE'S VIDEO ITS COVER?
+   *
+   * The same condition the hero uses to decide whether to play the video
+   * over the cover image: the venue's flag is on AND its YouTube URL
+   * actually yields a video id.
+   *
+   * It is computed here, once, so the hero and the video card below can
+   * never disagree. If they disagreed, the video would play twice on one
+   * page — once as the hero and once in the card further down.
+   *
+   * The id is parsed with the SHARED parser
+   * (@/lib/utils/youtube), the same one the hero uses. A second parser
+   * would be a second opinion about the same URL, and the two would
+   * eventually disagree.
+   */
+  const videoUsedAsCover = Boolean(
+    venue.use_video_as_cover && extractYouTubeVideoId(venue.youtube_url)
+  );
 
   // Parse opening hours from JSON
   const { openingHours, hideHours } = useMemo(() => {
@@ -230,6 +251,8 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
           todayHours={todayHours}
           onShareClick={() => setShareModalOpen(true)}
           venueId={venue.id}
+          youtubeUrl={venue.youtube_url}
+          useVideoAsCover={venue.use_video_as_cover}
         />
 
         {/* Action Bar */}
@@ -255,7 +278,27 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
               <PlaceInfo description={venue.description || 'No description available.'} />
 
               {/* 2. YouTube Video */}
-              {venue.youtube_url && (
+              {/*
+                NOT RENDERED WHEN THE VIDEO IS THE COVER.
+
+                If the venue plays its YouTube video as the hero, the same
+                video must not also play further down the page — two copies
+                of the same video on one page is the duplicate-playback
+                defect this guard exists to prevent.
+
+                The condition is the SAME one the hero uses: the flag is on
+                AND the URL yields a video id. If either is false the video
+                is not the cover, so the card below still renders exactly as
+                it did before.
+
+                Note the reduced-motion case: the hero shows the static image
+                for a visitor who asked for reduced motion, but the video
+                card is still hidden. The card is a deliberate block that
+                plays on click, and the visitor chose to avoid motion, so
+                hiding it is the correct outcome — the video is still
+                reachable from the venue's own links.
+              */}
+              {venue.youtube_url && !videoUsedAsCover && (
                 <PlaceYouTubeVideo youtubeUrl={venue.youtube_url} venueName={venue.name} />
               )}
 

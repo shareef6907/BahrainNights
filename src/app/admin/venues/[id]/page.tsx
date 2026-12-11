@@ -73,6 +73,7 @@ interface Venue {
   is_featured: boolean;
   is_hidden: boolean;
   youtube_url: string | null;
+  use_video_as_cover?: boolean;
   view_count: number;
   like_count: number;
   membership_tier: 'free' | 'premium' | 'gold' | 'founding_partner';
@@ -243,6 +244,7 @@ export default function AdminVenueEditPage({ params }: { params: Promise<{ id: s
     logo_url: '',
     cover_image_url: '',
     youtube_url: '',
+    use_video_as_cover: false,
     is_featured: false,
     is_verified: false,
     is_hidden: false,
@@ -283,6 +285,7 @@ export default function AdminVenueEditPage({ params }: { params: Promise<{ id: s
         logo_url: v.logo_url || '',
         cover_image_url: v.cover_image_url || '',
         youtube_url: v.youtube_url || '',
+        use_video_as_cover: v.use_video_as_cover === true,
         is_featured: v.is_featured || false,
         is_verified: v.is_verified || false,
         is_hidden: v.is_hidden || false,
@@ -412,6 +415,7 @@ export default function AdminVenueEditPage({ params }: { params: Promise<{ id: s
         logo_url: formData.logo_url || null,
         cover_image_url: formData.cover_image_url || null,
         youtube_url: formData.youtube_url || null,
+        use_video_as_cover: formData.use_video_as_cover,
         is_featured: formData.is_featured,
         is_verified: formData.is_verified,
         is_hidden: formData.is_hidden,
@@ -1304,6 +1308,46 @@ export default function AdminVenueEditPage({ params }: { params: Promise<{ id: s
                 <p className="text-xs text-gray-500 mt-1">
                   Add a YouTube video to display on the venue page. Supports youtube.com/watch, youtu.be, and embed URLs.
                 </p>
+
+                {/*
+                  THE VIDEO-AS-COVER TOGGLE.
+
+                  The admin side, so Shareef can set the flag himself without
+                  waiting for the venue to submit a change request.
+
+                  Same rule as the venue portal: disabled with the same
+                  helper text while there is no YouTube URL, because the
+                  flag without a video does nothing.
+
+                  It writes a real boolean via its own handler. The generic
+                  `handleInputChange` reads `e.target.value`, which for a
+                  checkbox is the string "on" rather than a boolean.
+                */}
+                <div className="mt-3">
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      name="use_video_as_cover"
+                      checked={formData.use_video_as_cover}
+                      onChange={(e) =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          use_video_as_cover: e.target.checked,
+                        }))
+                      }
+                      disabled={!formData.youtube_url.trim()}
+                      className="mt-0.5 h-4 w-4 rounded border-white/20 bg-white/5 text-cyan-500 focus:ring-2 focus:ring-cyan-500/50 disabled:opacity-40 disabled:cursor-not-allowed"
+                    />
+                    <span className="text-sm text-gray-300">
+                      Use this video as my page cover (Netflix style)
+                    </span>
+                  </label>
+                  {!formData.youtube_url.trim() && (
+                    <p className="text-xs text-gray-500 mt-1 ml-6.5">
+                      Add a YouTube video URL first
+                    </p>
+                  )}
+                </div>
               </div>
               <div>
                 <label className="block text-sm text-gray-400 mb-1">Price Range (1-4)</label>

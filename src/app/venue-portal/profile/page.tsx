@@ -39,6 +39,7 @@ interface VenueProfile {
   menu_url?: string;
   booking_url?: string;
   youtube_url?: string;
+  use_video_as_cover?: boolean;
   cuisine_type?: string;
   features?: string[];
   logo_url?: string;
@@ -74,6 +75,7 @@ export default function VenueProfilePage() {
     menu_url: '',
     booking_url: '',
     youtube_url: '',
+    use_video_as_cover: false,
     cuisine_type: '',
     features: '',
   });
@@ -108,6 +110,7 @@ export default function VenueProfilePage() {
             menu_url: data.venue.menu_url || '',
             booking_url: data.venue.booking_url || '',
             youtube_url: data.venue.youtube_url || '',
+            use_video_as_cover: data.venue.use_video_as_cover === true,
             cuisine_type: data.venue.cuisine_type || '',
             features: data.venue.features?.join(', ') || '',
           });
@@ -887,6 +890,47 @@ export default function VenueProfilePage() {
           <p className="text-xs text-gray-500 mt-2">
             Add a YouTube video to showcase your venue. The video will auto-play (muted) on your venue page.
           </p>
+
+          {/*
+            THE VIDEO-AS-COVER TOGGLE.
+
+            A checkbox rather than another input, so it cannot be set to
+            anything other than on or off. It is DISABLED while there is no
+            YouTube URL, because the flag without a video does nothing: the
+            hero only plays a video that resolves to a video id.
+
+            The checkbox is checked from `formData.use_video_as_cover` and
+            writes a real boolean. The generic `handleChange` reads
+            `e.target.value`, which for a checkbox is the string "on" — so
+            this one has its own handler that converts to a boolean. A string
+            "on" would land in the database as truthy-but-wrong and would
+            not survive the approval round trip cleanly.
+          */}
+          <div className="mt-4">
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                name="use_video_as_cover"
+                checked={formData.use_video_as_cover}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    use_video_as_cover: e.target.checked,
+                  }))
+                }
+                disabled={!formData.youtube_url.trim()}
+                className="mt-0.5 h-4 w-4 rounded border-white/20 bg-white/5 text-yellow-400 focus:ring-2 focus:ring-yellow-400/50 disabled:opacity-40 disabled:cursor-not-allowed"
+              />
+              <span className="text-sm text-gray-300">
+                Use this video as my page cover (Netflix style)
+              </span>
+            </label>
+            {!formData.youtube_url.trim() && (
+              <p className="text-xs text-gray-500 mt-2 ml-7">
+                Add a YouTube video URL first
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Additional Info */}

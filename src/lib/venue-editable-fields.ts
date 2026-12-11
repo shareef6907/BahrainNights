@@ -61,6 +61,18 @@ export const VENUE_EDITABLE_FIELDS = [
   'menu_url',
   'booking_url',
   'youtube_url',
+  /*
+   * Whether the venue's YouTube video plays as the page cover instead of
+   * the cover image (the "Netflix style" hero).
+   *
+   * It lives in this ONE list, which both the submit route and the admin
+   * approval route filter against. That is the whole point of this file:
+   * a field that is in one list and not the other is a field that is
+   * silently dropped on approval.
+   *
+   * It is a boolean, so the portal sends `true`/`false` and not a string.
+   */
+  'use_video_as_cover',
 ] as const;
 
 export type VenueEditableField = (typeof VENUE_EDITABLE_FIELDS)[number];

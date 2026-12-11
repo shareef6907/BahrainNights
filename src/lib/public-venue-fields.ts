@@ -62,6 +62,15 @@ export const PUBLIC_VENUE_FIELDS = [
   'menu_url',
   'is_hidden',
   'youtube_url',
+  /*
+   * Whether the venue's YouTube video plays as the page cover instead of
+   * the cover image (the "Netflix style" hero). The column is
+   * `venues.use_video_as_cover`, boolean, NOT NULL, DEFAULT false.
+   *
+   * It is published here so the venue profile page can decide which hero to
+   * render. It carries no secret and no personal data.
+   */
+  'use_video_as_cover',
   'featured_reel_url',
   'membership_tier',
 ] as const;
