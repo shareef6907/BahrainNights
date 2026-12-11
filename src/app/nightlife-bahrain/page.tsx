@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
+import LastVerified from '@/lib/seo/last-verified';
 import { 
   Wine, Star, MapPin, Clock, Music, Sparkles, Users, 
   Heart, Martini, Moon, PartyPopper, Flame, Crown
@@ -7,7 +8,12 @@ import {
 
 // SEO Optimized Metadata
 export const metadata: Metadata = {
-  title: 'Nightlife in Bahrain 2026 | Clubs & Lounges',
+  // The rendered title is this string plus the root template's
+  // " | Bahrain Nights", so it must fit 60 characters in TOTAL and must
+  // carry the primary keyword this page owns - "nightlife in Bahrain"
+  // (keyword-map.json, bucket A, 917 GSC impressions/90d).
+  // Measured 2026-12-11: the previous title rendered at 64 characters.
+  title: 'Nightlife in Bahrain: Clubs & Lounges',
   description: 'A complete guide to Bahrain nightlife in 2026: the best nightclubs and lounges in Adliya, Juffair and Seef, plus dress codes and practical tips.',
   keywords: [
     'Bahrain nightlife', 'lounges in Bahrain', 'clubs in Bahrain', 'nightclubs Bahrain',
@@ -495,6 +501,7 @@ export default function NightlifePage() {
             <p className="mt-12 text-gray-500 text-sm">
               Powered by <Link href="/" className="text-gray-400 hover:text-white">BahrainNights.com</Link> — Bahrain's #1 Events & Lifestyle Platform
             </p>
+            <LastVerified />
           </div>
         </section>
       </main>
