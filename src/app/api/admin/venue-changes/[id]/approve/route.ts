@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isVenueEditableField } from '@/lib/venue-editable-fields';
 import { revalidatePath } from 'next/cache';
 import { verifyToken } from '@/lib/auth';
 import { cookies } from 'next/headers';
@@ -62,39 +63,18 @@ export async function POST(request: NextRequest, context: RouteContext) {
       );
     }
 
-    // Valid venue columns that can be updated
-    // Must match actual database column names exactly (from database.ts)
-    const validVenueColumns = [
-      'description',
-      'description_ar',
-      'phone',
-      'address',
-      'area',
-      'opening_hours',
-      'instagram',
-      'website',
-      'whatsapp',
-      'facebook',
-      'tiktok',
-      'twitter',
-      'cuisine_types', // plural - database column name
-      'subcategories',
-      'features',
-      'logo_url',
-      'cover_image_url',
-      'gallery',
-      'latitude',
-      'longitude',
-      'google_maps_url',
-      'price_range',
-      'avg_cost_per_person',
-      'youtube_url',
-    ];
-
-    // Filter changes to only include valid columns
+    /*
+     * Filter the changes to the fields a venue is allowed to edit.
+     *
+     * THE LIST IS SHARED WITH THE VENUE PORTAL SUBMIT ROUTE. It used
+     * to be a local array here that had no `menu_url` and no
+     * `booking_url`, so those two keys were stripped on approval and
+     * the request was still marked approved - silent data loss. One
+     * list, in src/lib/venue-editable-fields.ts.
+     */
     const filteredChanges: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(request_data.changes)) {
-      if (validVenueColumns.includes(key)) {
+      if (isVenueEditableField(key)) {
         filteredChanges[key] = value;
       }
     }

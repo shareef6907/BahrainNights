@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { VENUE_EDITABLE_FIELDS } from '@/lib/venue-editable-fields';
 import { cookies } from 'next/headers';
 import { jwtVerify } from 'jose';
 import { getAdminClient } from '@/lib/supabase/server';
@@ -56,39 +57,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Only allow certain fields to be changed
-    // Note: must match actual database column names exactly (from database.ts)
-    const allowedFields = [
-      'description',
-      'description_ar',
-      'phone',
-      'address',
-      'area',
-      'opening_hours',
-      'instagram',
-      'website',
-      'whatsapp',
-      'facebook',
-      'tiktok',
-      'twitter',
-      'cuisine_types', // plural - matches database column
-      'subcategories',
-      'features',
-      'logo_url',
-      'cover_image_url',
-      'gallery',
-      'latitude',
-      'longitude',
-      'google_maps_url',
-      'price_range',
-      'avg_cost_per_person',
-      'menu_url',
-      'booking_url',
-      'youtube_url',
-    ];
-
+    /*
+     * Only allow certain fields to be changed.
+     *
+     * THE LIST IS SHARED WITH THE ADMIN APPROVAL ROUTE. It used to be
+     * a local array here and a different local array there, and the
+     * two drifted - the approval list had no `menu_url` and no
+     * `booking_url`, so a venue could submit them and the approval
+     * would silently drop them. One list, in
+     * src/lib/venue-editable-fields.ts.
+     */
     const filteredChanges: Record<string, unknown> = {};
-    for (const field of allowedFields) {
+    for (const field of VENUE_EDITABLE_FIELDS) {
       if (body.changes[field] !== undefined) {
         filteredChanges[field] = body.changes[field];
       }
