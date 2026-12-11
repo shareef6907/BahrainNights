@@ -30,7 +30,7 @@ export async function GET(
       .select(PUBLIC_VENUE_SELECT)
       .eq('slug', slug)
       .eq('status', 'approved')
-      .eq('is_hidden', false)
+      .or('is_hidden.is.null,is_hidden.eq.false')
       .single();
 
     if (error) {

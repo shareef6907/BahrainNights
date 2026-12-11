@@ -237,7 +237,7 @@ async function getSurpriseData() {
       .from('venues')
       .select('id, name, slug, cover_url, category')
       .eq('status', 'approved')
-      .eq('is_hidden', false)
+      .or('is_hidden.is.null,is_hidden.eq.false')
       .limit(50),
     /*
      * RANDOM ATTRACTIONS — ACTIVE ONLY.

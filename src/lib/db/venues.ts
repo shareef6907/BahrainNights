@@ -93,7 +93,7 @@ export async function getApprovedVenues(filters: Omit<VenueFilters, 'status'> = 
     .from('venues')
     .select(PUBLIC_VENUE_SELECT)
     .eq('status', 'approved')
-    .eq('is_hidden', false);
+    .or('is_hidden.is.null,is_hidden.eq.false')
 
   if (filters.category) {
     query = query.eq('category', filters.category);

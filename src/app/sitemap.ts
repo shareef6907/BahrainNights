@@ -8,6 +8,33 @@ import sitemapLastmod from '@/data/sitemap-lastmod.json';
 const BASE_URL = 'https://www.bahrainnights.com';
 
 /**
+ * THE SITEMAP IS REGENERATED EVERY FIVE MINUTES.
+ *
+ * It had NO revalidate at all, so Next served it from the cache
+ * indefinitely. The symptom: a venue is approved, it appears on /places,
+ * its detail page works, and it is NOT in the sitemap - so Google never
+ * finds it. Measured on 11 December 2026:
+ *
+ *     the /places/ URLs in the sitemap : 13
+ *     the approved, non-hidden venues  : 14
+ *     House of Kiki                     : MISSING from the sitemap
+ *
+ *     x-vercel-cache: HIT
+ *     age: 1452
+ *
+ * The query was right - it returned all 14 rows, including House of Kiki.
+ * The sitemap being served was a cached copy generated before the venue
+ * was approved.
+ *
+ * Five minutes is the same ceiling the live events section uses, and it
+ * is short enough that a new venue reaches Google without anyone having
+ * to think about it. The venue approval route ALSO revalidates the
+ * sitemap directly, so an approved venue appears there immediately
+ * rather than within five minutes.
+ */
+export const revalidate = 300;
+
+/**
  * Truthful "last modified" for a sitemap entry.
  *
  * `new Date()` here is evaluated at BUILD time, so every deploy rewrote the
@@ -587,7 +614,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         .from('venues')
         .select('slug, category, updated_at')
         .eq('status', 'approved')
-        .eq('is_hidden', false)
+        .or('is_hidden.is.null,is_hidden.eq.false')
         .order('slug', { ascending: true })
         .range(venueFrom, venueFrom + PAGE_SIZE - 1);
 
