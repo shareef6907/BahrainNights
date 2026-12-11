@@ -6,6 +6,7 @@ import { endAtAfterNow } from '@/lib/utils/event-filter';
 import { COUNTRY_FLAGS } from '@/lib/country-flags';
 import InternalLinks, { exploreLinks } from '@/components/SEO/InternalLinks';
 import { toSafeJsonLd } from '@/lib/json-ld';
+import LastVerified from '@/lib/seo/last-verified';
 import { 
   MapPin, Calendar, Utensils, Music, Film, Users, 
   Sun, Moon, ShoppingBag, Landmark, Waves, Car,
@@ -207,13 +208,13 @@ const activities = [
     icon: Landmark,
     color: 'from-amber-500 to-orange-600',
     items: [
-      { num: 1, name: 'Bahrain Fort (Qal\'at al-Bahrain)', desc: 'UNESCO World Heritage site with 4,000 years of history. Explore ancient ruins and the on-site museum. Free entry.', link: '/attractions' },
+      { num: 1, name: 'Bahrain Fort (Qal\'at al-Bahrain)', desc: 'A UNESCO-listed site with 4,000 years of history behind its ramparts. Walk the ancient ruins and the on-site museum. Free entry.', link: '/attractions' },
       { num: 2, name: 'Bahrain National Museum', desc: 'The largest museum in Bahrain showcasing 6,000 years of history. Beautiful architecture and fascinating exhibits.', link: '/attractions' },
       { num: 3, name: 'Al Fateh Grand Mosque', desc: 'One of the largest mosques in the world. Free guided tours available. Stunning architecture and peaceful atmosphere.', link: '/attractions' },
-      { num: 4, name: 'Manama Souq', desc: 'Traditional market in the heart of the capital. Shop for gold, spices, textiles, and souvenirs.', link: '/guides/souks' },
-      { num: 5, name: 'Bab Al Bahrain', desc: 'Historic gateway to Manama Souq. Great photo opportunity and starting point for old town exploration.', link: '/attractions' },
+      { num: 4, name: 'Manama Souq', desc: 'The trading quarter at the centre of Manama. Browse gold, spice and textile stalls, and pick up a souvenir.', link: '/guides/souks' },
+      { num: 5, name: 'Bab Al Bahrain', desc: 'The old stone gate that opens onto Manama Souq. A good photo stop and the natural start of an old-town walk.', link: '/attractions' },
       { num: 6, name: 'Muharraq Heritage Trail', desc: 'Walk through UNESCO-listed pearling path. Traditional houses, old mosques, and authentic Bahraini culture.', link: '/attractions' },
-      { num: 7, name: 'A\'ali Burial Mounds', desc: 'Ancient burial mounds dating back to Dilmun civilization. UNESCO World Heritage site.', link: '/attractions' },
+      { num: 7, name: 'A\'ali Burial Mounds', desc: 'Pre-Dilmun burial mounds raised as tumuli. The site sits under UNESCO protection.', link: '/attractions' },
       { num: 8, name: 'Beit Al Quran', desc: 'Museum dedicated to Islamic arts with rare Quran manuscripts and beautiful calligraphy.', link: '/attractions' },
     ]
   },
@@ -249,7 +250,7 @@ const activities = [
     icon: Utensils,
     color: 'from-red-500 to-rose-600',
     items: [
-      { num: 22, name: 'Friday Brunch', desc: 'The ultimate Gulf tradition. Unlimited food and drinks at 5-star hotels. Book ahead!', link: '/best-brunches-bahrain' },
+      { num: 22, name: 'Friday Brunch', desc: 'The Gulf weekend ritual. Help yourself to as many courses as you like at five-star hotel kitchens. Reserve ahead.', link: '/best-brunches-bahrain' },
       { num: 23, name: 'Traditional Bahraini Cuisine', desc: 'Try machboos, muhammar, and harees at local restaurants like Haji\'s Cafe.', link: '/restaurants' },
       { num: 24, name: 'Seafood by the Sea', desc: 'Fresh fish at Budaiya restaurants. Choose your catch and have it grilled to perfection.', link: '/best-restaurants-bahrain' },
       { num: 25, name: 'Street Food Tour', desc: 'Shawarma, falafel, and samosas in Manama. Authentic flavors at local prices.', link: '/best-restaurants-bahrain' },
@@ -263,7 +264,7 @@ const activities = [
     icon: Users,
     color: 'from-green-500 to-emerald-600',
     items: [
-      { num: 29, name: 'Lost Paradise of Dilmun', desc: 'Massive water park with slides, wave pools, and lazy rivers. Full day of fun for all ages.', link: '/attractions' },
+      { num: 29, name: 'Lost Paradise of Dilmun', desc: 'A sprawling water park of slides, wave pools and lazy rivers. Children and adults both get a whole day out of it.', link: '/attractions' },
       { num: 30, name: 'Bahrain International Circuit', desc: 'Watch F1 or drive the track yourself. Karting, drag racing, and passenger experiences available.', link: '/events' },
       { num: 31, name: 'Wahooo! Waterpark', desc: 'Indoor water park at City Centre. Perfect for hot summer days.', link: '/family-kids' },
       { num: 32, name: 'Kids Kingdom', desc: 'Indoor play areas at every major mall. Air-conditioned fun for little ones.', link: '/family-kids' },
@@ -348,8 +349,8 @@ export default async function ThingsToDoPage() {
                 50 Best Things to Do in Bahrain
               </h1>
               <p className="text-xl text-gray-300 max-w-3xl mx-auto leading-relaxed">
-                Your ultimate guide to experiencing the Kingdom of Bahrain. From ancient forts and pristine beaches 
-                to world-class dining and legendary nightlife — here's everything you need to know.
+                Our working list of the Kingdom's best stops, from old forts and shallow beaches 
+                to top-table dining and late-night bars — the useful details, written down.
               </p>
               
               {/* Quick Stats */}
@@ -405,7 +406,7 @@ export default async function ThingsToDoPage() {
             </p>
             <p className="text-gray-300 leading-relaxed">
               This guide covers the <strong>50 best things to do in Bahrain</strong>, organized by category to help you 
-              plan the perfect trip. From must-see attractions to hidden gems, we've got you covered.
+              plan the perfect trip. We cover the famous sights and the quieter corners alike, in the order they are worth doing.
             </p>
           </div>
         </section>
@@ -550,7 +551,7 @@ export default async function ThingsToDoPage() {
               </div>
               
               <div className="bg-gray-800/50 rounded-xl p-6">
-                <h3 className="text-xl font-semibold text-white mb-3">How many days do you need in Bahrain?</h3>
+                <h3 className="text-xl font-semibold text-white mb-3">How long should you stay in Bahrain?</h3>
                 <p className="text-gray-300">
                   We recommend 3-5 days to experience the highlights. This gives you time for cultural sites, beach activities, 
                   dining experiences, and nightlife. Weekend visitors from Saudi Arabia often come for 2-3 days.
@@ -558,7 +559,7 @@ export default async function ThingsToDoPage() {
               </div>
               
               <div className="bg-gray-800/50 rounded-xl p-6">
-                <h3 className="text-xl font-semibold text-white mb-3">What is the best time to visit Bahrain?</h3>
+                <h3 className="text-xl font-semibold text-white mb-3">When should you travel to Bahrain?</h3>
                 <p className="text-gray-300">
                   November to March is the best time to visit when temperatures are pleasant (18-25°C). Summer months 
                   (June-September) can be extremely hot (40°C+) but indoor attractions and water activities are still enjoyable.
@@ -628,6 +629,7 @@ export default async function ThingsToDoPage() {
           </div>
         </section>
       </main>
+      <LastVerified />
     </>
   );
 }

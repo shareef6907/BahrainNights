@@ -486,6 +486,20 @@ async function getInternationalEvents() {
     .neq('country', 'Bahrain')
     .eq('status', 'published')
     .eq('is_active', true)
+    /*
+     * NOT HIDDEN.
+     *
+     * The detail page filters on `is_hidden = false`
+     * (src/app/events/[slug]/page.tsx), so a hidden event linked from this
+     * listing is a link to a 404. Measured 2026-12-11: two hidden UAE
+     * events - "Enigma - 3 Course Sharing Style Set Menu" and "Liwa Village
+     * 2027 in Abu Dhabi" - were linked from /events and both returned 404,
+     * which is what failed Gate 06.
+     *
+     * The Bahrain listing above already filtered on is_hidden; this one
+     * did not, so the two sections disagreed about what is visible.
+     */
+    .eq('is_hidden', false)
     .or(intlFilter)
     /*
      * THE END INSTANT.
