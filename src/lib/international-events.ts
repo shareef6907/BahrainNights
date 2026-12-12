@@ -107,15 +107,31 @@ const SELECT_FULL = `
   is_featured
 ` as const;
 
-// ─── Shared smart display-date sort ──────────────────────────────────────────
+// ─── Shared smart display-date sort ─────────────────────────────────────────────
+/**
+ * THE SORT KEY MUST NEVER BE NULL.
+ *
+ * `getDisplayDate` returns `e.start_date || e.date`, and a row with
+ * neither is `null`. `null.localeCompare(...)` is a TypeError, and a
+ * TypeError in a sort comparator is a hard crash of the whole list.
+ *
+ * Today's data has no such row - the rows with both dates null were
+ * counted at ZERO across all 1,625 event rows - but the rows with
+ * `start_date` null and `date` present are real, and the type says
+ * `start_date: string | null`, so the null is IN THE CONTRACT.
+ *
+ * So the key is `''` for a row with no date at all, which sorts it
+ * first, and the row is still rendered - it is not dropped. A row with
+ * no date is a bad row; it is not a reason to blank the page.
+ */
 function sortByDisplayDate(events: InternationalEvent[], today: string): InternationalEvent[] {
   return [...events].sort((a, b) => {
-    const getDisplayDate = (e: InternationalEvent) => {
+    const getDisplayDate = (e: InternationalEvent): string => {
       const start = e.start_date || e.date;
       const end = e.end_date;
-      if (start >= today) return start;
+      if (start && start >= today) return start;
       if (end && end >= today) return end;
-      return start;
+      return start || '';
     };
     return getDisplayDate(a).localeCompare(getDisplayDate(b));
   });

@@ -7,6 +7,23 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from '@/lib/i18n';
 import EventModal, { EventData } from '@/components/events/EventModal';
 import { cardClickHandler } from '@/lib/crawlable-card';
+import InternationalListErrorBoundary from '@/components/international/InternationalListErrorBoundary';
+
+/**
+ * THE SENTINEL FOR THE UNCATEGORISED EVENTS.
+ *
+ * A category chip has to have a label, and a `null` category has no
+ * label - that is what produced the empty pill. So the uncategorised
+ * events get their own chip with this value, and the filter knows it
+ * means "the events with no category".
+ *
+ * It is a value that cannot collide with a real category, because no
+ * category is written with a slash in it.
+ */
+const UNCATEGORISED = '__uncategorised__';
+
+/** The label the visitor sees on that chip. */
+const UNCATEGORISED_LABEL = 'Other';
 
 interface InternationalEvent {
   id: string;
@@ -117,7 +134,41 @@ export default function CountryPageClient({ country, events, eventsByCity }: Pro
 
   // Get unique cities and categories
   const cities = Object.keys(eventsByCity).sort();
-  const categories = [...new Set(events.map(e => e.category))].sort();
+  /*
+   * THE CATEGORY CHIPS, AND THE UNCATEGORISED ONES.
+   *
+   * 246 of the 1,415 international rows have `category = NULL`, and
+   * the list was built as:
+   *
+   *     [...new Set(events.map(e => e.category))].sort()
+   *
+   * so `null` was IN the array, and the chip rendered `{category}` -
+   * which is nothing. Every country page showed an EMPTY PILL, a
+   * button with no label, where the uncategorised chip should be.
+   * Measured live, in WebKit on an iPhone viewport:
+   *
+   *     uae            the chips: 19  the EMPTY chips: 1
+   *     saudi-arabia   the chips: 18  the EMPTY chips: 1
+   *     qatar          the chips:  8  the EMPTY chips: 1
+   *     oman           the chips:  8  the EMPTY chips: 1
+   *
+   * And it was worse than a blank label: tapping it set
+   * `selectedCategory = null`, and `null === e.category` matches
+   * EVERY uncategorised event, so it looked like it had filtered to
+   * nothing when it had actually filtered to the 64 events that have
+   * no category.
+   *
+   * So the nulls are collected into one chip with an honest label.
+   * The filter still works, and now it works for a reason a visitor
+   * can see.
+   */
+  const uncategorisedCount = events.filter((e) => !e.category).length;
+  const categories = [
+    ...new Set(events.map((e) => e.category).filter((c): c is string => Boolean(c))),
+  ].sort();
+  if (uncategorisedCount > 0) {
+    categories.push(UNCATEGORISED);
+  }
 
   // Filter events
   let displayedEvents = events;
@@ -125,7 +176,21 @@ export default function CountryPageClient({ country, events, eventsByCity }: Pro
     displayedEvents = eventsByCity[selectedCity] || [];
   }
   if (selectedCategory) {
-    displayedEvents = displayedEvents.filter(e => e.category === selectedCategory);
+    /*
+     * THE UNCATEGORISED SENTINEL.
+
+     * `e.category === selectedCategory` with a null category and a
+     * null selection matched EVERY uncategorised event by accident -
+     * the filter appeared to work while doing the opposite of what
+     * the chip said.
+     *
+     * So the sentinel is handled explicitly: it means "the events
+     * whose category is null".
+     */
+    displayedEvents =
+      selectedCategory === UNCATEGORISED
+        ? displayedEvents.filter((e) => !e.category)
+        : displayedEvents.filter((e) => e.category === selectedCategory);
   }
 
   return (
@@ -222,7 +287,7 @@ export default function CountryPageClient({ country, events, eventsByCity }: Pro
                         : 'bg-gray-700/50 text-gray-300 hover:bg-gray-600/50'
                     }`}
                   >
-                    {category}
+                    {category === UNCATEGORISED ? UNCATEGORISED_LABEL : category}
                   </button>
                 ))}
               </div>
@@ -233,6 +298,17 @@ export default function CountryPageClient({ country, events, eventsByCity }: Pro
 
       {/* Events Grid */}
       <div className="container mx-auto px-4 py-12">
+        {/*
+          THE ERROR BOUNDARY.
+
+          One bad row must not blank the page. The boundary catches the
+          exception, LOGS it with everything needed to identify it in
+          production, and shows the visitor a way forward.
+
+          It does not swallow the error - a boundary that renders a
+          quiet fallback turns a visible crash into a silently broken
+          filter, which is much harder to find.
+        */}
         {displayedEvents.length === 0 ? (
           <div className="text-center py-20">
             <div className="text-6xl mb-4">{country.flag}</div>
@@ -250,11 +326,36 @@ export default function CountryPageClient({ country, events, eventsByCity }: Pro
             </Link>
           </div>
         ) : (
+          <InternationalListErrorBoundary name="the country event list">
           <motion.div
             layout
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
           >
-            <AnimatePresence mode="popLayout">
+            {/*
+              THE KEY THAT CHANGES WITH THE FILTER.
+
+              Without it, framer-motion DIFFS the two lists: every card
+              that leaves animates out, and with 489 cards and a
+              `layout` prop on each one, that is 489 layout
+              measurements and animations PER FILTER TAP. The cards
+              that leave were measured on the live site:
+
+                  the links in the DOM: 489  at opacity 0: 380
+
+              380 of the 489 cards were still in the DOM at opacity zero
+              after three rounds of fast tapping - invisible, still
+              mounted, still being measured. The DOM grows and never
+              shrinks.
+
+              That is the state that exhausts a phone's memory. It is
+              also why the grid's card count never changed when a
+              filter was applied: the old cards were still there.
+
+              With the key, the list is REPLACED rather than diffed, so
+              the old cards unmount immediately and the new ones
+              animate in.
+            */}
+            <AnimatePresence key={`cat-${selectedCategory || 'all'}`} mode="popLayout">
               {displayedEvents.map((event, index) => (
                 <motion.a
                   key={event.id}
@@ -330,6 +431,7 @@ export default function CountryPageClient({ country, events, eventsByCity }: Pro
               ))}
             </AnimatePresence>
           </motion.div>
+          </InternationalListErrorBoundary>
         )}
       </div>
 

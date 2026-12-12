@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from '@/lib/i18n';
 import EventModal, { EventData } from '@/components/events/EventModal';
 import { cardClickHandler } from '@/lib/crawlable-card';
+import InternationalListErrorBoundary from '@/components/international/InternationalListErrorBoundary';
 import InternationalTrailerHeader, {
   InternationalTrailerFilm,
 } from '@/components/international/InternationalTrailerHeader';
@@ -212,6 +213,17 @@ export default function InternationalPageClient({
 
       {/* Events Grid */}
       <div className="container mx-auto px-4 py-12">
+        {/*
+          THE ERROR BOUNDARY.
+
+          One bad row must not blank the page. The boundary catches the
+          exception, LOGS it with everything needed to identify it in
+          production, and shows the visitor a way forward.
+
+          It does not swallow the error - a boundary that renders a
+          quiet fallback turns a visible crash into a silently broken
+          filter, which is much harder to find.
+        */}
         {displayedEvents.length === 0 ? (
           <div className="text-center py-20">
             <div className="text-6xl mb-4">🌍</div>
@@ -223,11 +235,24 @@ export default function InternationalPageClient({
             </p>
           </div>
         ) : (
+          <InternationalListErrorBoundary name="the international event list">
           <motion.div
             layout
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
           >
-            <AnimatePresence mode="popLayout">
+            {/*
+              THE KEY THAT CHANGES WITH THE FILTER.
+
+              Same reason as the country page: without it,
+              framer-motion diffs the two lists and every card that
+              leaves is measured and animated out - 489 cards on a
+              phone, per filter tap, and the old cards stay in the DOM
+              at opacity zero.
+
+              With the key, the list is REPLACED rather than diffed, so
+              the old cards unmount immediately.
+            */}
+            <AnimatePresence key={`country-${selectedCountry || 'all'}`} mode="popLayout">
               {displayedEvents.map((event, index) => (
                 <motion.a
                   key={event.id}
@@ -296,6 +321,7 @@ export default function InternationalPageClient({
               ))}
             </AnimatePresence>
           </motion.div>
+          </InternationalListErrorBoundary>
         )}
       </div>
 
