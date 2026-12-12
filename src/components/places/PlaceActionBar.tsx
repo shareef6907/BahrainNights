@@ -2,6 +2,7 @@
 
 import { motion } from 'framer-motion';
 import { Phone, Navigation, Calendar, Menu, Instagram, Globe, MessageCircle } from 'lucide-react';
+import EatAppBookingButton from './EatAppBookingButton';
 
 interface PlaceActionBarProps {
   phone?: string;
@@ -63,12 +64,6 @@ export default function PlaceActionBar({
     } else if (latitude && longitude) {
       const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`;
       window.open(mapsUrl, '_blank');
-    }
-  };
-
-  const handleBooking = () => {
-    if (bookingUrl) {
-      window.open(bookingUrl, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -146,17 +141,27 @@ export default function PlaceActionBar({
             </motion.button>
           )}
 
-          {/* Book Table Button */}
+          {/*
+            THE BOOK TABLE BUTTON.
+
+            It is an <a>, not a <button>, so it has a REAL href and
+            a real navigation when the Eat App widget is not there.
+            A <button> with an onClick that opens a window has no
+            href, so there is nothing to fall back to.
+
+            The Eat App component decides whether the click opens the
+            popup or navigates. This button does NOT prevent the
+            default - a booking that leaves the site is acceptable,
+            a Book Table button that does nothing is not.
+          */}
           {bookingUrl && (
-            <motion.button
-              onClick={handleBooking}
+            <EatAppBookingButton
+              bookingUrl={bookingUrl}
               className="flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-yellow-400 via-orange-500 to-pink-500 rounded-xl text-black font-bold whitespace-nowrap hover:shadow-lg hover:shadow-orange-500/25 transition-all"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
             >
               <Calendar className="w-5 h-5" />
               <span>Book Table</span>
-            </motion.button>
+            </EatAppBookingButton>
           )}
 
           {/* Menu Button */}
