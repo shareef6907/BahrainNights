@@ -476,14 +476,27 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
                 className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-6"
               >
                 <h3 className="text-lg font-bold text-white mb-3">Popularity</h3>
+                {/*
+                  THE FLEX CONTAINER - ONE CHILD.
+
+                  The views figure used to be here too, with its own
+                  clock-style label, and most venues showed "0
+                  Views". A public zero is worse than no number, and
+                  it contradicts the standing rule that venue
+                  partners are not shown visitor statistics.
+
+                  So only the Likes figure is displayed. The data is
+                  NOT removed - the counting stays, the tracking
+                  stays, and the admin keeps the view counts. Only
+                  the public display goes.
+
+                  The flex container stays, so with one child the
+                  figure sits left, which is correct.
+                */}
                 <div className="flex items-center gap-4">
                   <div>
                     <p className="text-2xl font-bold text-red-400">{venue.like_count || 0}</p>
                     <p className="text-gray-400 text-sm">Likes</p>
-                  </div>
-                  <div>
-                    <p className="text-2xl font-bold text-blue-400">{venue.view_count || 0}</p>
-                    <p className="text-gray-400 text-sm">Views</p>
                   </div>
                 </div>
               </motion.div>
