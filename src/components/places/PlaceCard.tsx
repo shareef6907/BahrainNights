@@ -32,7 +32,18 @@ export interface Place {
   hideHours?: boolean; // If true, don't show open/closed status
   features: string[];
   images: string[];
-  logo: string;
+  /*
+   * THE LOGO IS OPTIONAL.
+   *
+   * A venue with no logo has no logo - and an empty string is not a
+   * logo. `next/image` with an empty `src` is not a missing image, it
+   * is a broken render, and the tile that holds it comes out as a
+   * solid white square on the page.
+   *
+   * So it is `undefined` when there is no logo, and the tiles that
+   * render it are guarded.
+   */
+  logo?: string;
   upcomingEventsCount: number;
   likeCount?: number; // For sorting by popularity
   is_featured?: boolean; // Featured venues appear at top with badge
@@ -123,16 +134,18 @@ function PlaceCard({ place, index }: PlaceCardProps) {
               </div>
             )}
 
-            {/* Logo */}
-            <div className="absolute bottom-3 left-3 w-12 h-12 rounded-xl shadow-lg overflow-hidden ring-2 ring-white/20">
-              <Image
-                src={place.logo}
-                alt={`${place.name} logo`}
-                fill
-                className="object-cover"
-                sizes="48px"
-              />
-            </div>
+            {/* Logo - only when the venue HAS one */}
+            {place.logo && (
+              <div className="absolute bottom-3 left-3 w-12 h-12 rounded-xl shadow-lg overflow-hidden ring-2 ring-white/20">
+                <Image
+                  src={place.logo}
+                  alt={`${place.name} logo`}
+                  fill
+                  className="object-cover"
+                  sizes="48px"
+                />
+              </div>
+            )}
 
             {/* Hover Overlay */}
             <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-3">
