@@ -20,6 +20,7 @@ import PlaceReels, { VenueReel } from './PlaceReels';
 import CrossPromoServices from '@/components/CrossPromoServices';
 import type { Venue } from '@/types/database';
 import type { Place, OpeningHours } from './PlaceCard';
+import EatAppBookingButton from './EatAppBookingButton';
 
 interface VenueEvent {
   id: string;
@@ -535,16 +536,13 @@ export default function PlaceDetailPageContent({ venue, similarVenues, events = 
           <div className="flex flex-wrap items-center gap-2">
             {/* Book Table - the money button */}
             {mobileBarActions.booking && venue.booking_url && (
-              <motion.a
-                href={venue.booking_url}
-                target="_blank"
-                rel="noopener noreferrer"
+              <EatAppBookingButton
+                bookingUrl={venue.booking_url}
                 className="flex-1 min-w-[68px] flex items-center justify-center gap-1.5 px-2 py-3 bg-gradient-to-r from-yellow-400 via-orange-500 to-pink-500 rounded-xl text-black font-bold text-xs sm:text-sm"
-                whileTap={{ scale: 0.98 }}
               >
                 <Calendar className="w-4 h-4" />
                 Book Table
-              </motion.a>
+              </EatAppBookingButton>
             )}
             {/* Menu */}
             {mobileBarActions.menu && venue.menu_url && (
