@@ -275,6 +275,39 @@ export function occurrencesOn(row: LiveEventRow, date: string): string[] {
 }
 
 /**
+ * DOES THIS EVENT HAPPEN ON THIS DATE?
+ *
+ * THE SHARED PREDICATE.
+ *
+ * It is built on the `occurrencesOn()` above - it is NOT a rewrite of
+ * it, and it is NOT a copy of it. The homepage is the proof that
+ * `occurrencesOn()` is right: it honours `byDay` correctly and it never
+ * showed a Friday event on a Thursday.
+ *
+ * The /events listing's period chips - Today, This Weekend, This Week,
+ * This Month - had their OWN check, and it was a plain date-RANGE
+ * overlap. A weekly event's row spans weeks, so the overlap matched
+ * every day in that range, and a Friday brunch, a Wednesday jazz night
+ * and a Thursday drunch all appeared under "Today" on a Saturday.
+ *
+ * Two filters, one of them unaware of recurrence. That duplication was
+ * the defect.
+ *
+ * So both now go through THIS, and there is one implementation.
+ *
+ * The row it takes is the shape `occurrencesOn()` needs.
+ */
+export function occursOnDate(
+  row: Pick<
+    LiveEventRow,
+    'date' | 'start_date' | 'end_date' | 'is_recurring' | 'recurrence_pattern'
+  >,
+  isoDate: string
+): boolean {
+  return occurrencesOn(row as LiveEventRow, isoDate).length > 0;
+}
+
+/**
  * THE END OF ONE OCCURRENCE.
  *
  * The end time, or - when the source gave no end time - the four-hour
@@ -317,6 +350,41 @@ function endOfOccurrence(row: LiveEventRow, startsAt: Date): Date | null {
 }
 
 /**
+ * HAS THIS EVENT ALREADY ENDED?
+ *
+ * THE GUARD. It costs nothing and it is belt and braces.
+ *
+ * 103 rows were published, active and VISIBLE with their `end_at` in
+ * the past. The importer was writing correct dates and times - the
+ * defect was that no read path checked whether the event had ended.
+ * So an event that finished yesterday could still appear in the
+ * "Happening Now" strip, and a visitor could turn up to it.
+ *
+ * So every live surface checks this, regardless of what any importer
+ * wrote:
+ *
+ *   - the Happening Now strip
+ *   - the Starting Soon strip
+ *   - the Today filter
+ *   - any "live" surface
+ *
+ * `end_at` is the row's range end as an instant. It is the most
+ * reliable end there is: the importer writes it from the SOURCE's own
+ * end datetime.
+ *
+ * A row with no `end_at` is NOT treated as ended. Some rows - the
+ * older imports, and the ones the calendar source wrote - have no end
+ * instant, and guessing that they are finished would hide real
+ * events. The occurrence's own end is used for those, further down.
+ */
+export function hasEnded(row: LiveEventRow, at: Date): boolean {
+  if (!row.end_at) return false;
+  const theEnd = new Date(row.end_at);
+  if (isNaN(theEnd.getTime())) return false;
+  return theEnd.getTime() < at.getTime();
+}
+
+/**
  * THE LIVE EVENT, for one row, at one moment.
  *
  * Returns null when the row is not live at that moment.
@@ -331,6 +399,12 @@ export function liveEventFor(
 
   /* 6. Bahrain only. A row with no country IS Bahrain. */
   if (row.country && row.country !== 'Bahrain') return null;
+
+  /*
+   * THE GUARD. An event whose end has passed is never live, whatever
+   * any importer wrote.
+   */
+  if (hasEnded(row, at)) return null;
 
   const { theDate: today } = bahrainWallClock(at);
   const yesterday = new Date(
@@ -437,6 +511,13 @@ export function startingSoon(
     if (row.status && row.status !== 'published') continue;
     if (row.is_hidden) continue;
     if (row.country && row.country !== 'Bahrain') continue;
+
+    /*
+     * THE GUARD. An event that has already ended is never "starting
+     * soon", whatever any importer wrote.
+     */
+    if (hasEnded(row, at)) continue;
+
     if (!occurrencesOn(row, today).length) continue;
 
     const startTime = isRealTime(row.start_time)

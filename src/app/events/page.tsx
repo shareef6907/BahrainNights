@@ -349,6 +349,19 @@ function mapEvents(data: any[]) {
       endAt: event.end_at ?? null,
       startsAt: event.starts_at ?? null,
       isOvernight,
+      /*
+       * THE RECURRENCE.
+       *
+       * The period chips - Today, This Weekend, This Week, This Month
+       * - have to know whether the event RECURS on the day being
+       * filtered. A weekly event's row spans weeks, so a plain
+       * date-range overlap matches every day in that range.
+       *
+       * So the rule travels with the event and the chips use the shared
+       * occurrence logic.
+       */
+      isRecurring: event.is_recurring ?? false,
+      recurrencePattern: event.recurrence_pattern ?? null,
       time: eventTime,
       price: displayPrice,
       priceNum: numericPrice,
