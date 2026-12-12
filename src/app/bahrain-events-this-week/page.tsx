@@ -1,9 +1,16 @@
 import { Metadata } from 'next';
 import { createClient } from '@supabase/supabase-js';
+import {
+  bahrainToday as bahrainTodayStr,
+  formatBahrainDay as formatDay,
+  workweekWindow,
+} from '@/lib/seo/bahrain-window';
 import Link from 'next/link';
 import InternalLinks from '@/components/SEO/InternalLinks';
 import { toSafeJsonLd } from '@/lib/json-ld';
 import { decodeEventRows } from '@/lib/entities';
+import { toBahrainInstant } from '@/lib/seo/bahrain-instant';
+import { lastMaterialChange } from '@/lib/seo/last-material-change';
 import {
   Calendar, MapPin, Clock, Ticket, Sparkles, ExternalLink
 } from 'lucide-react';
@@ -105,6 +112,8 @@ interface WeekEvent {
   date: string | null;
   start_date: string | null;
   end_date: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
   time: string | null;
   category: string | null;
   cover_url: string | null;
@@ -115,27 +124,29 @@ interface WeekEvent {
   description: string | null;
 }
 
-/** Bahrain is UTC+3. The calendar dates must be compared in Bahrain's time. */
+/**
+ * THE WORKING WEEK (brief Sec 5.2).
+ *
+ * "Working week = Sunday to Thursday. /things-to-do-in-bahrain-this-week
+ *  covers Sunday-Thursday and flips Saturday 18:00."
+ *
+ * The page used to render a rolling seven-day window, Saturday to Saturday,
+ * which is not the working week at all. It now renders Sunday to Thursday,
+ * the window defined in src/lib/seo/bahrain-window.ts.
+ *
+ * On Friday and Saturday the working week that "contains" today has already
+ * ended (it ended on Thursday), so the page looks ahead to the working week
+ * that opens on the coming Sunday. Rendering the finished week instead would
+ * put a page of past events in front of readers - brief Gate 2, "no past
+ * events on present-tense pages" - and an empty page, which brief Sec 10.1.1
+ * calls a soft 404.
+ *
+ * Saturday 18:00 Bahrain is the publication boundary: the page is rebuilt and
+ * republished for the upcoming week then, so it is correct and fresh before
+ * Sunday 00:00 Bahrain.
+ */
 function bahrainToday(): string {
-  return new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split('T')[0];
-}
-
-function addDays(dateStr: string, days: number): string {
-  const d = new Date(dateStr + 'T00:00:00Z');
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().split('T')[0];
-}
-
-/** "2026-12-10" -> "Wednesday 10 December" */
-function formatDay(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00Z');
-  if (Number.isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  });
+  return bahrainTodayStr();
 }
 
 /** The row's own date. No default is invented for an unknown date. */
@@ -156,13 +167,14 @@ async function fetchWeekEvents(): Promise<WeekEvent[]> {
   });
 
   const today = bahrainToday();
-  const until = addDays(today, WINDOW_DAYS);
+  const window = workweekWindow(today);
 
   const { data, error } = await supabase
     .from('events')
     .select(
       'id,title,slug,venue_name,date,start_date,end_date,time,category,' +
-        'cover_url,featured_image,booking_url,booking_link,affiliate_url,description'
+        'starts_at,ends_at,cover_url,featured_image,booking_url,booking_link,' +
+        'affiliate_url,description'
     )
     .eq('status', 'published')
     .eq('is_hidden', false)
@@ -186,12 +198,18 @@ async function fetchWeekEvents(): Promise<WeekEvent[]> {
   // the reader sees it verbatim. See src/lib/entities.ts.
   const rows = decodeEventRows((data || []) as unknown as WeekEvent[]);
 
-  // Keep only what actually falls inside the seven-day window. The query
-  // above is "not finished yet", which includes events further out.
+  // Keep only what actually falls inside the working week, and nothing
+  // that has already happened. The query above is "not finished yet", which
+  // includes events further out; the window is Sunday to Thursday.
+  //
+  // The window start also acts as a floor: on Friday and Saturday the
+  // working week opens on the coming Sunday, so Friday and Saturday events
+  // belong to the weekend page and not here. That is deliberate - the two
+  // pages own different intents (brief Sec 5.2).
   return rows.filter((e) => {
     const d = eventDate(e);
     if (!d) return false;
-    return d >= today && d <= until;
+    return d >= today && d >= window.start && d <= window.end;
   });
 }
 
@@ -218,7 +236,7 @@ export default async function EventsThisWeekPage() {
   const days = [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0]));
 
   const today = bahrainToday();
-  const until = addDays(today, WINDOW_DAYS);
+  const window = workweekWindow(today);
 
   const schema = {
     '@context': 'https://schema.org',
@@ -229,7 +247,12 @@ export default async function EventsThisWeekPage() {
         url: `${BASE_URL}/bahrain-events-this-week`,
         name: 'Events in Bahrain This Week',
         description:
-          'Events happening in Bahrain in the next seven days, from the Bahrain Nights events database.',
+          'Events happening in Bahrain during the working week, Sunday to Thursday, from the Bahrain Nights events database.',
+        // The REAL last material change of this page. The window logic and
+        // the schema of this page changed today, so today is truthful. A
+        // page whose dateModified is the render date is a FAIL - brief
+        // Sec 7 Phase 4.6 forbids the fake-freshness signal.
+        dateModified: lastMaterialChange('/bahrain-events-this-week') ?? undefined,
         isPartOf: {
           '@type': 'WebSite',
           '@id': BASE_URL,
@@ -242,8 +265,8 @@ export default async function EventsThisWeekPage() {
           '@id': `${BASE_URL}/events/${e.slug}#event`,
           name: e.title,
           url: e.slug ? `${BASE_URL}/events/${e.slug}` : `${BASE_URL}/bahrain-events-this-week`,
-          startDate: eventDate(e) || undefined,
-          endDate: e.end_date || undefined,
+          startDate: (toBahrainInstant(e.starts_at) ?? eventDate(e)) || undefined,
+          endDate: (toBahrainInstant(e.ends_at) ?? e.end_date) || undefined,
           eventStatus: 'https://schema.org/EventScheduled',
           eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
           location: e.venue_name
@@ -278,7 +301,7 @@ export default async function EventsThisWeekPage() {
             Events in Bahrain This Week
           </h1>
           <p className="text-xl text-gray-300 mb-8">
-            Everything happening in Bahrain from {formatDay(today)} to {formatDay(until)}.
+            Everything happening in Bahrain from {formatDay(window.start)} to {formatDay(window.end)}.
           </p>
           <div className="flex flex-wrap gap-4 justify-center">
             <Link

@@ -6,6 +6,7 @@ import { endAtAfterNow } from '@/lib/utils/event-filter';
 import { COUNTRY_FLAGS } from '@/lib/country-flags';
 import InternalLinks, { exploreLinks } from '@/components/SEO/InternalLinks';
 import { toSafeJsonLd } from '@/lib/json-ld';
+import { lastMaterialChange } from '@/lib/seo/last-material-change';
 import LastVerified from '@/lib/seo/last-verified';
 import { 
   MapPin, Calendar, Utensils, Music, Film, Users, 
@@ -145,7 +146,12 @@ function generateSchema() {
           }
         },
         datePublished: '2026-01-15',
-        dateModified: new Date().toISOString().split('T')[0],
+        // The REAL last material change of this page, not the render date.
+        // `new Date()` here was rewritten to "now" on every deploy, which
+        // is the fake-freshness signal brief Sec 7 Phase 4.6 forbids. The
+        // date comes from the committed per-route map, so it moves only
+        // when the file behind this route is committed.
+        dateModified: lastMaterialChange('/things-to-do-in-bahrain') ?? undefined,
         mainEntityOfPage: 'https://www.bahrainnights.com/things-to-do-in-bahrain'
       },
       {

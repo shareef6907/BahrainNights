@@ -11,6 +11,11 @@ import {
 import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
 import { toSafeJsonLd } from '@/lib/json-ld';
 import { parseDate, toISODateString, BAHRAIN_TIMEZONE } from '@/lib/utils/date';
+import {
+  bahrainToday,
+  formatBahrainDay,
+  weekendWindow,
+} from '@/lib/seo/bahrain-window';
 import { applyLocalEventFilter } from '@/lib/events/counts';
 import { toBahrainInstant } from '@/lib/seo/bahrain-instant';
 import LastVerified from '@/lib/seo/last-verified';
@@ -42,37 +47,34 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 // Get weekend dates (Bahrain weekend is Friday-Saturday)
+//
+// THE SERVER CLOCK IS UTC. THIS USED TO BE THE SERVER CLOCK.
+//
+// The old version read `new Date()`, `getDay()` and `getHours()` directly.
+// On Vercel that is UTC, so between 00:00 and 03:00 Bahrain this page
+// reasoned about the wrong day - brief Sec 5.2 ("Today rolls at 00:00
+// Asia/Bahrain, not UTC") and failure mode 12.5.
+//
+// The window itself now comes from src/lib/seo/bahrain-window.ts, which is
+// the one place the Bahrain calendar is defined. See that file for the
+// Friday/Saturday and Sunday-to-Thursday rules.
+//
+// The 18:00 boundaries in brief Sec 5.2 are PUBLICATION boundaries: the
+// weekend page is rebuilt and republished for the coming weekend at
+// Wednesday 18:00 Bahrain, so Thursday-morning searchers get the right
+// weekend. They are not allowed to leave the page rendering a window
+// that has already ended, so the window is always the current or the
+// coming weekend.
 function getWeekendDates() {
-  const today = new Date();
-  const dayOfWeek = today.getDay();
-  
-  // In Bahrain, weekend is Friday-Saturday
-  // Calculate days until Friday (5)
-  let daysUntilFriday = (5 - dayOfWeek + 7) % 7;
-  if (daysUntilFriday === 0 && today.getHours() >= 18) {
-    // If it's Friday evening, show this weekend
-    daysUntilFriday = 0;
-  } else if (dayOfWeek === 6) {
-    // If it's Saturday, still show this weekend
-    daysUntilFriday = -1;
-  }
-  
-  const friday = new Date(today);
-  friday.setDate(today.getDate() + daysUntilFriday);
-  friday.setHours(0, 0, 0, 0);
-  
-  const saturday = new Date(friday);
-  saturday.setDate(friday.getDate() + 1);
-  
-  const sunday = new Date(saturday);
-  sunday.setDate(saturday.getDate() + 1);
-  
+  const today = bahrainToday();
+  const window = weekendWindow(today);
+
   return {
-    friday: toISODateString(friday),
-    saturday: toISODateString(saturday),
-    endOfWeekend: toISODateString(sunday),
-    displayFriday: friday.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: BAHRAIN_TIMEZONE }),
-    displaySaturday: saturday.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: BAHRAIN_TIMEZONE }),
+    friday: window.friday,
+    saturday: window.saturday,
+    endOfWeekend: window.endExclusive,
+    displayFriday: formatBahrainDay(window.friday),
+    displaySaturday: formatBahrainDay(window.saturday),
   };
 }
 
