@@ -332,6 +332,21 @@ export const PUBLIC_EVENT_LISTING_FIELDS = [
   'starts_at',
   'end_at',
   'is_overnight',
+  /*
+   * THE RECURRENCE.
+   *
+   * The period chips - Today, This Weekend, This Week, This Month -
+   * have to know whether an event RECURS on the day being filtered.
+   * A weekly event's row spans weeks, so a date-range overlap matches
+   * every day in that range, and a Friday-night weekly event appeared
+   * under "Today" on a Saturday.
+   *
+   * So the rule travels with the event, and the chips use the SAME
+   * shared occurrence logic the homepage uses. These two columns
+   * carry no personal data - they are a repeat rule and a flag.
+   */
+  'is_recurring',
+  'recurrence_pattern',
   'price',
   'price_currency',
   'booking_method',

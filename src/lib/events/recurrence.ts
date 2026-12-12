@@ -531,3 +531,139 @@ export function happensOn(
   }
   return occurrencesBetween(rule, date, date).length > 0;
 }
+
+/**
+ * A DEFECT IN A STORED RECURRENCE RULE.
+ */
+export interface RuleDefect {
+  /** A short code, so a report can group by it. */
+  theCode: string;
+  /** What is wrong, in one line. */
+  theMessage: string;
+}
+
+/**
+ * VALIDATE A STORED RECURRENCE RULE.
+ *
+ * A weekly rule with NO byDay is UNDEFINED.
+ *
+ * "Every week" with no named day means every seventh day counted from
+ * the dtstart - which is a GUESS, and usually the wrong one. The
+ * rule cannot be honoured because it does not say which day it fires
+ * on, so an event with such a rule is invisible on every day except
+ * the accidental one.
+ *
+ * The code already refuses such a rule when it is PARSED FROM TEXT -
+ * the dtstart has to fall on one of the named days. But a rule STORED
+ * with `frequency: "weekly"` and `byDay: []` is a data defect, and it
+ * has to be visible so it can be corrected.
+ *
+ * A DAILY rule with no byDay is CORRECT - "every day" needs no named
+ * day. Winter Village and Isa Al Kabeer are both like that, and
+ * flagging them would be a false positive on two good rows.
+ */
+export function validateStoredRule(raw: string | null): RuleDefect[] {
+  const defects: RuleDefect[] = [];
+
+  if (!raw) return defects;
+
+  /*
+   * THE RULE IS PARSED HERE, NOT IMPORTED.
+   *
+   * The stored rule and the derived rule are different shapes - the
+   * stored one keeps its own `confirmedBy` and `time` - so this reads
+   * the fields it needs directly.
+   */
+  let theRule: {
+    frequency: string;
+    interval: number;
+    byDay: number[];
+    dtstart: string;
+    until: string | null;
+  } | null = null;
+
+  try {
+    const theParsed = JSON.parse(raw);
+    if (
+      !theParsed ||
+      typeof theParsed !== 'object' ||
+      typeof theParsed.frequency !== 'string' ||
+      typeof theParsed.dtstart !== 'string'
+    ) {
+      return [
+        {
+          theCode: 'unparseable',
+          theMessage: 'The recurrence_pattern does not have a frequency and a dtstart.',
+        },
+      ];
+    }
+    theRule = {
+      frequency: theParsed.frequency,
+      interval:
+        typeof theParsed.interval === 'number' ? theParsed.interval : 1,
+      byDay: Array.isArray(theParsed.byDay)
+        ? theParsed.byDay.filter((d: unknown) => typeof d === 'number')
+        : [],
+      dtstart: theParsed.dtstart,
+      until: typeof theParsed.until === 'string' ? theParsed.until : null,
+    };
+  } catch {
+    return [
+      {
+        theCode: 'unparseable',
+        theMessage: 'The recurrence_pattern is not valid JSON.',
+      },
+    ];
+  }
+
+  /*
+   * THE WEEKLY-WITHOUT-A-DAY DEFECT.
+   */
+  if (theRule.frequency === 'weekly' && (!theRule.byDay || theRule.byDay.length === 0)) {
+    defects.push({
+      theCode: 'weekly_without_byDay',
+      theMessage:
+        'A weekly rule with no byDay does not say which day it fires on, so it ' +
+        'cannot be honoured. It needs the real day, or the frequency needs to be ' +
+        '"daily" if it really is every day.',
+    });
+  }
+
+  /*
+   * THE OUT-OF-RANGE DAY DEFECT.
+   *
+   * The codebase's day numbers are 1-7 with Sunday = 7. A day outside
+   * that range fires on no day at all.
+   */
+  if (theRule.byDay && theRule.byDay.length) {
+    const theBad = theRule.byDay.filter((d) => d < 1 || d > 7);
+    if (theBad.length) {
+      defects.push({
+        theCode: 'byDay_out_of_range',
+        theMessage:
+          `The byDay ${JSON.stringify(theBad)} is outside 1-7, where Sunday is 7. ` +
+          `Those days fire on no day at all.`,
+      });
+    }
+  }
+
+  return defects;
+}
+
+/**
+ * EVERY DEFECT IN A SET OF STORED RULES.
+ *
+ * For the report and for the gate.
+ */
+export function validateStoredRules(
+  theRows: Array<{ theId: string; theTitle: string; thePattern: string | null }>
+): Array<{ theId: string; theTitle: string; theDefects: RuleDefect[] }> {
+  const out: Array<{ theId: string; theTitle: string; theDefects: RuleDefect[] }> = [];
+  for (const theRow of theRows) {
+    const theDefects = validateStoredRule(theRow.thePattern);
+    if (theDefects.length) {
+      out.push({ theId: theRow.theId, theTitle: theRow.theTitle, theDefects });
+    }
+  }
+  return out;
+}

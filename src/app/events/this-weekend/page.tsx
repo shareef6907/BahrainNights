@@ -12,6 +12,7 @@ import BreadcrumbSchema from '@/components/SEO/BreadcrumbSchema';
 import { toSafeJsonLd } from '@/lib/json-ld';
 import { parseDate, toISODateString, BAHRAIN_TIMEZONE } from '@/lib/utils/date';
 import { applyLocalEventFilter } from '@/lib/events/counts';
+import { occursOnDate } from '@/lib/events/live-events';
 
 export const metadata: Metadata = {
   title: 'Events in Bahrain This Weekend | What\'s On',
@@ -92,10 +93,27 @@ async function getWeekendEvents() {
   const { data: events, error } = await applyLocalEventFilter(
     supabase
       .from('events')
-      .select('id, title, slug, date, time, venue_name, category, image_url, price')
+      .select(
+        'id, title, slug, date, time, venue_name, category, image_url, price, ' +
+          'start_date, end_date, is_recurring, recurrence_pattern'
+      )
   )
-    .gte('date', friday)
-    .lt('date', endOfWeekend)
+    /*
+     * THE WINDOW IS A PRE-FILTER, NOT THE ANSWER.
+     *
+     * `.gte('date', friday)` used to be the whole filter, and it is a
+     * filter on the ROW's date. A weekly event's row spans weeks, so
+     * its start date can be before the weekend while it STILL HAPPENS
+     * on the weekend - and it was excluded. And a weekly event whose
+     * row starts inside the window matched even when its rule said
+     * Wednesday.
+     *
+     * So the SQL is the cheap pre-filter, and the OCCURRENCE decides.
+     * The occurrence logic is the shared one - the same
+     * `occursOnDate()` the homepage and the /events chips use.
+     */
+    .gte('end_date', friday)
+    .lt('start_date', endOfWeekend)
     .order('date', { ascending: true })
     .order('time', { ascending: true });
 
@@ -104,7 +122,36 @@ async function getWeekendEvents() {
     return [];
   }
 
-  return events || [];
+  /*
+   * THE OCCURRENCE DECIDES.
+   *
+   * The event must actually fire on the Friday or the Saturday.
+   */
+  const theRows = (events || []) as Array<any>;
+  const theSaturday = toISODateString(
+    new Date(new Date(friday + 'T12:00:00Z').getTime() + 24 * 3600 * 1000)
+  );
+
+  return theRows.filter((row: any) => {
+    const theRow = {
+      date: row.date,
+      start_date: row.start_date,
+      end_date: row.end_date,
+      is_recurring: row.is_recurring,
+      recurrence_pattern: row.recurrence_pattern,
+    };
+    return occursOnDate(theRow, friday) || occursOnDate(theRow, theSaturday);
+  }) as Array<{
+    id: string;
+    title: string;
+    slug: string;
+    date: string;
+    time?: string;
+    venue_name?: string;
+    category?: string;
+    image_url?: string;
+    price?: string;
+  }>;
 }
 
 // Event card component

@@ -15,6 +15,7 @@ import EventModal, { EventData } from '@/components/events/EventModal';
 import { eventDateLabel } from '@/components/events/EventCard';
 import { cardClickHandler } from '@/lib/crawlable-card';
 import { recencyWindowDates } from '@/lib/events/recency-filter';
+import { occursOnDate } from '@/lib/events/live-events';
 import SafeImage from '@/components/common/SafeImage';
 import EventCategoryFallback from '@/components/events/EventCategoryFallback';
 import { toSafeJsonLd } from '@/lib/json-ld';
@@ -34,6 +35,14 @@ export interface Event {
   date: string;
   endDate?: string; // For multi-day events (formatted display string)
   rawDate: string; // ISO date string for filtering
+  /**
+   * Whether the event RECURS, and the rule that says when.
+   *
+   * Without these the period chips can only compare date RANGES, and a
+   * weekly event's range spans weeks - so it matched every day in it.
+   */
+  isRecurring?: boolean;
+  recurrencePattern?: string | null;
   rawEndDate?: string; // ISO end date for filtering
   /**
    * The event's real end INSTANT. The listing filter is `end_at > now()`.
@@ -46,6 +55,15 @@ export interface Event {
    * must NOT print a two-day range for it.
    */
   isOvernight?: boolean;
+  /**
+   * Whether the event RECURS, and the rule that says when.
+   *
+   * The period chips - Today, This Weekend, This Week, This Month -
+   * have to know whether the event happens ON the day being filtered.
+   * A weekly event's row spans weeks, so a plain date-range overlap
+   * matches every day in that range - and a Friday-night weekly event
+   * appeared under "Today" on a Saturday.
+   */
   time: string;
   price: string;
   priceNum?: number | null; // Numeric price for modal
@@ -275,9 +293,52 @@ export default function EventsPageClient({ initialEvents, familyAttractions = []
           return date.toISOString().split('T')[0];
         };
 
-        // Helper to check if event is active during a date range
-        // Event overlaps if: eventStart <= periodEnd AND eventEnd >= periodStart
+        /*
+         * DOES THE EVENT HAPPEN ON THAT DAY?
+         *
+         * THE FIX. The old check was a plain date-RANGE overlap:
+         *
+         *     eventStartISO <= periodEndISO && eventEndISO >= periodStartISO
+         *
+         * A weekly event's ROW spans weeks, so the overlap matched every
+         * day in that range - which is how a Friday brunch, a Wednesday
+         * jazz night and a Thursday drunch all appeared under "Today" on
+         * a Saturday.
+         *
+         * So a RECURRING event is checked against its RULE: it must fire
+         * on the day being filtered. And the rule logic is NOT written
+         * again here - it is the shared `occursOnDate()`, built on the
+         * same `occurrencesOn()` the homepage uses. The homepage is the
+         * proof that it is right: it never showed a Friday event on a
+         * Thursday.
+         *
+         * A NON-recurring event keeps the range overlap, which is
+         * correct for a genuine multi-day event.
+         */
         const isEventActiveDuring = (periodStartISO: string, periodEndISO: string): boolean => {
+          if (event.isRecurring || event.recurrencePattern) {
+            for (
+              let theDate = periodStartISO;
+              theDate <= periodEndISO;
+              theDate = addDays(theDate, 1)
+            ) {
+              if (
+                occursOnDate(
+                  {
+                    date: eventStartISO,
+                    start_date: eventStartISO,
+                    end_date: eventEndISO,
+                    is_recurring: event.isRecurring,
+                    recurrence_pattern: event.recurrencePattern,
+                  },
+                  theDate
+                )
+              ) {
+                return true;
+              }
+            }
+            return false;
+          }
           return eventStartISO <= periodEndISO && eventEndISO >= periodStartISO;
         };
 
@@ -298,22 +359,38 @@ export default function EventsPageClient({ initialEvents, familyAttractions = []
         switch (selectedTime) {
           case 'today': {
             /*
-             * TODAY = ends after now AND starts before tomorrow 00:00
-             * Bahrain.
+             * TODAY.
              *
-             * Not a naive date match. Friday's overnight party has an
-             * `end_date` of Saturday, so a date match would list it on
-             * Saturday morning, ten hours after it finished.
+             * Three conditions, and ALL of them must hold:
+             *
+             *   1. it has not already ended
+             *   2. it starts before tomorrow 00:00 Bahrain
+             *   3. IT ACTUALLY HAPPENS TODAY
+             *
+             * The third one is the fix. The old code only reached the
+             * date-overlap check when the row had NO timestamps at
+             * all - and a row that HAS timestamps never consulted its
+             * recurrence. So a weekly event whose row spans weeks was
+             * decided purely by its start and end instants, and a
+             * Friday brunch appeared under "Today" on a Saturday.
+             *
+             * The occurrence check now runs for every row, and it is
+             * the shared one - the same logic the homepage uses.
              */
             if (eventEndMs !== null && eventEndMs <= nowMs) return false;
             const tomorrowStart = Date.parse(
               addDays(todayISO, 1) + 'T00:00:00+03:00'
             );
             if (eventStartMs !== null && eventStartMs >= tomorrowStart) return false;
-            if (eventEndMs === null && eventStartMs === null) {
-              // No timestamps on this row: fall back to the date overlap.
-              if (!isEventActiveDuring(todayISO, todayISO)) return false;
-            }
+
+            /*
+             * DOES IT HAPPEN TODAY?
+             *
+             * For a RECURRING event this is the rule: it must fire
+             * today. For a plain event it is the date overlap, which
+             * is correct for a genuine multi-day event.
+             */
+            if (!isEventActiveDuring(todayISO, todayISO)) return false;
             break;
           }
 
