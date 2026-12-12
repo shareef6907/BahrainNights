@@ -6,6 +6,7 @@ import EventDetailClient from './EventDetailClient';
 import EventSchema from '@/components/SEO/EventSchema';
 import { PUBLIC_EVENT_DETAIL_SELECT } from '@/lib/public-fields';
 import { decodeEventRow, decodeEventRows } from '@/lib/entities';
+import { hasEventPassed } from '@/lib/events/has-event-passed';
 
 // Revalidate every 5 minutes
 export const revalidate = 300;
@@ -245,9 +246,43 @@ export async function generateMetadata({ params }: PageProps) {
     };
   }
 
+  /*
+   * AN EXPIRED EVENT IS `noindex, follow`.
+   *
+   * Brief Sec 10.1.3, decided 6 Dec 2026:
+   *
+   *   "So, for any event whose end date has passed:
+   *      1. Set `noindex, follow` on the page.
+   *      2. Remove it from `sitemap.xml` immediately.
+   *      3. Keep the URL alive and returning 200. Do not 404 or delete it -
+   *         it may carry inbound links, and breaking a linked URL is a
+   *         separate harm. `noindex` is enough."
+   *
+   * Measured 2026-12-12: the live detail pages for the three expired
+   * festivals returned HTTP 200 with
+   *
+   *     <meta name="robots" content="index, follow"/>
+   *
+   * so Google was invited to index them. The sitemap already excluded
+   * them (0 expired slugs in the live sitemap, measured), but a URL that
+   * is linked from anywhere else is still crawled and still indexed.
+   *
+   * `follow` is kept deliberately: the page must keep passing link equity
+   * to the pages that ARE current, so the crawl continues to the live
+   * URLs rather than stopping at this one.
+   *
+   * "Today" is Bahrain's today, not UTC's. A Bahrain evening is still
+   * 21:00 UTC, and an event that ended at 23:00 Bahrain on the 11th is
+   * over on the 11th.
+   */
+  const expired = hasEventPassed(event);
+
   return {
     title: `${event.title} | Bahrain Nights`,
     description: event.description?.slice(0, 160) || `${event.title} at ${event.venue_name}`,
+    ...(expired
+      ? { robots: { index: false, follow: true } }
+      : { robots: { index: true, follow: true } }),
     alternates: {
       canonical: `https://www.bahrainnights.com/events/${slug}`,
     },
@@ -304,10 +339,12 @@ export default async function EventDetailPage({ params }: PageProps) {
    * The END date is used, so a multi-day event that is running right now is
    * not called "ended" on its first day. The comparison is against Bahrain's
    * calendar date, because the stored dates are calendar dates.
+   *
+   * The SAME helper decides this notice and the page's `noindex` directive
+   * above, so the two can never disagree: if the page says "this event has
+   * ended", the page is noindexed, and if it is noindexed, the page says so.
    */
-  const todayBahrain = todayInBahrain();
-  const effectiveEnd = (dbEvent.end_date || dbEvent.date || '').slice(0, 10);
-  const hasEnded = Boolean(effectiveEnd) && effectiveEnd < todayBahrain;
+  const hasEnded = hasEventPassed(dbEvent);
 
   // Get image - prioritize featured_image, then cover_url, then image_url
   const image = dbEvent.featured_image || dbEvent.cover_url || dbEvent.image_url || getDefaultImage(dbEvent.category);
