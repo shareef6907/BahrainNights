@@ -1,13 +1,38 @@
 /**
  * AWS SES Email Service for BahrainNights.com
- * Uses AWS SES in me-south-1 (Bahrain) region
+ * Uses AWS SES in eu-west-1 (London) region
+ *
+ * WHY eu-west-1 AND NOT THE S3 REGION
+ *
+ * The SES region is a SEPARATE thing from the S3 region, and they are not
+ * the same region on this account:
+ *
+ *   - bahrainnights.com is a VERIFIED SES DOMAIN IDENTITY in eu-west-1.
+ *   - In us-east-1 (which is BAHRAINNIGHTS_AWS_REGION - the S3 region) the
+ *     verified identities are studentphotos.com and premieralive.com only.
+ *     bahrainnights.com is NOT verified there, and that region is still in
+ *     the SES sandbox (200 emails/day, 1/second).
+ *
+ * So SES rejects every BahrainNights message in us-east-1 with
+ * "Email address is not verified ... in region US-EAST-1", and the mail
+ * silently never arrives.
+ *
+ * The region is therefore resolved from AWS_SES_REGION first, and falls back
+ * to the SES default - NOT to BAHRAINNIGHTS_AWS_REGION, which is the S3
+ * region and was the reason nothing was delivered.
  */
 
 import { SESClient, SendEmailCommand, SendEmailCommandInput } from '@aws-sdk/client-ses';
 
-// Initialize SES client - using same credential pattern as S3
+/**
+ * The region where bahrainnights.com is a verified SES domain identity.
+ * Overridable with AWS_SES_REGION.
+ */
+const SES_REGION = process.env.AWS_SES_REGION || 'eu-west-1';
+
+// Initialize SES client
 const sesClient = new SESClient({
-  region: process.env.AWS_SES_REGION || process.env.BAHRAINNIGHTS_AWS_REGION || 'me-south-1',
+  region: SES_REGION,
   credentials: {
     accessKeyId: process.env.BAHRAINNIGHTS_AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID || '',
     secretAccessKey: process.env.BAHRAINNIGHTS_AWS_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY || '',
@@ -47,8 +72,22 @@ export function isSESConfigured(): boolean {
 }
 
 /**
+ * The region SES will actually send from.
+ */
+export function getSESRegion(): string {
+  return SES_REGION;
+}
+
+/**
  * Send an email using AWS SES
- * Falls back to console logging if SES is not configured (development)
+ *
+ * IT NEVER REPORTS SUCCESS UNLESS IT SENT.
+ *
+ * This used to fall back to console logging and return `{ success: true }`
+ * whenever the credentials were missing, which meant a broken deployment
+ * looked exactly like a working one: no email, no error, nothing to find.
+ * The console fallback now exists for local development ONLY. In production
+ * an unsendable email is an ERROR, and it says so loudly.
  */
 export async function sendEmail(options: EmailOptions): Promise<EmailResult> {
   const { to, subject, html, text, from = DEFAULT_FROM_EMAIL, replyTo } = options;
@@ -56,8 +95,21 @@ export async function sendEmail(options: EmailOptions): Promise<EmailResult> {
   // Convert to array if string
   const toAddresses = Array.isArray(to) ? to : [to];
 
-  // Development fallback - log to console
+  // NOT CONFIGURED
   if (!isSESConfigured()) {
+    const error = `SES is not configured - missing AWS credentials. Region would be ${SES_REGION}.`;
+
+    if (process.env.NODE_ENV === 'production') {
+      // A production deployment with no SES credentials cannot send. Say so
+      // loudly, and DO NOT claim success.
+      console.error(
+        `❌ SES Email Error: ${error} NOT SENDING to ${toAddresses.join(', ')} (subject: "${subject}"). ` +
+          `Set BAHRAINNIGHTS_AWS_ACCESS_KEY_ID and BAHRAINNIGHTS_AWS_SECRET_ACCESS_KEY in the Vercel environment.`
+      );
+      return { success: false, error };
+    }
+
+    // Development fallback - log to console
     console.log('======================================');
     console.log('📧 EMAIL (SES not configured - dev mode)');
     console.log('======================================');
@@ -110,7 +162,13 @@ export async function sendEmail(options: EmailOptions): Promise<EmailResult> {
     };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    console.error('❌ SES Email Error:', errorMessage);
+
+    // Loud in every environment: the region is part of the message, because
+    // "Email address is not verified ... in region US-EAST-1" is a REGION
+    // problem and that word is what tells you where to look.
+    console.error(
+      `❌ SES Email Error (region ${SES_REGION}): ${errorMessage} - NOT SENDING to ${toAddresses.join(', ')} (subject: "${subject}").`
+    );
 
     // Log more details in development
     if (process.env.NODE_ENV === 'development') {

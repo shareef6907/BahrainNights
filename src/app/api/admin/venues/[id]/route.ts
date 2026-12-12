@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import { getVenueById, approveVenue, rejectVenue, deleteVenue, updateVenue } from '@/lib/db/venues';
-import { sendVenueApprovalEmail, sendVenueRejectionEmail } from '@/lib/email';
+import { sendVenueApprovalEmail, sendVenueRejectionEmail, sendWelcomeEmail } from '@/lib/email';
 import { cookies } from 'next/headers';
 import { createClient } from '@supabase/supabase-js';
 
@@ -83,13 +83,21 @@ export async function PATCH(
     let venue;
     let emailSent = false;
     let emailError: string | undefined;
+    // The welcome email is a SEPARATE email from the approval notification,
+    // and it can fail on its own, so it gets its own result.
+    let welcomeEmailSent = false;
+    let welcomeEmailError: string | undefined;
 
     if (action === 'approve') {
       console.log('[Admin] Approving venue:', id);
       venue = await approveVenue(id);
       console.log('[Admin] Venue approved:', venue ? { id: venue.id, name: venue.name, email: venue.email, slug: venue.slug } : null);
 
-      // Send approval email notification
+      // Send the approval email notification AND the welcome email.
+      //
+      // The welcome email goes out on APPROVAL, not on submission: a pending
+      // venue should not be welcomed to a platform it is not on yet. The
+      // registration submission keeps its own acknowledgement email.
       if (venue && venue.email) {
         console.log('[Admin] Sending approval email to:', venue.email);
         try {
@@ -104,6 +112,22 @@ export async function PATCH(
         } catch (err) {
           console.error('[Admin] Approval email error:', err);
           emailError = err instanceof Error ? err.message : 'Unknown error';
+        }
+
+        // THE WELCOME EMAIL
+        console.log('[Admin] Sending welcome email to:', venue.email);
+        try {
+          const welcomeResult = await sendWelcomeEmail(
+            venue.email,
+            venue.name,
+            venue.slug
+          );
+          welcomeEmailSent = welcomeResult.success;
+          welcomeEmailError = welcomeResult.error;
+          console.log('[Admin] Welcome email result:', { welcomeEmailSent, welcomeEmailError });
+        } catch (err) {
+          console.error('[Admin] Welcome email error:', err);
+          welcomeEmailError = err instanceof Error ? err.message : 'Unknown error';
         }
       } else {
         console.log('[Admin] No email to send - venue or venue.email is missing:', { venue: !!venue, email: venue?.email });
@@ -141,6 +165,8 @@ export async function PATCH(
       message: `Venue ${action || 'updated'} successfully`,
       emailSent,
       emailError,
+      welcomeEmailSent,
+      welcomeEmailError,
     });
   } catch (error) {
     console.error('Error updating venue:', error);

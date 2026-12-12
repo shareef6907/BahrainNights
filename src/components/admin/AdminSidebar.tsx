@@ -52,6 +52,11 @@ const navItems = [
     icon: ClipboardCheck,
   },
   {
+    name: 'Welcome Emails',
+    href: '/admin/venues/welcome-emails',
+    icon: Mail,
+  },
+  {
     name: 'Events',
     href: '/admin/events',
     icon: Calendar,

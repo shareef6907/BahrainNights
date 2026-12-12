@@ -312,7 +312,8 @@ export function venueRegistrationConfirmation(venueName: string): string {
  */
 export function venueApprovalEmail(venueName: string, venueSlug: string): string {
   const loginUrl = `${SITE_URL}/venue-portal/login`;
-  const venueUrl = `${SITE_URL}/venues/${venueSlug}`;
+  // /places/<slug> is the live profile path. /venues/<slug> is a 404.
+  const venueUrl = `${SITE_URL}/places/${venueSlug}`;
   const dashboardUrl = `${SITE_URL}/venue-portal`;
 
   return baseLayout(`
@@ -514,52 +515,118 @@ export function eventSubmissionConfirmation(eventTitle: string, venueName: strin
 }
 
 /**
- * Welcome Email (after first login)
+ * THE WELCOME EMAIL - the plain-text version, and the links it uses.
+ *
+ * Most recipients read the text version, so it is written out in full
+ * rather than being a stripped-down rendering of the HTML.
  */
-export function welcomeEmail(venueName: string): string {
-  const dashboardUrl = `${SITE_URL}/venue-portal/dashboard`;
-  const addEventUrl = `${SITE_URL}/venue-portal/events/create`;
+
+/** The venue's live public page. /places/<slug> - NOT /venues/<slug>. */
+export function welcomeVenueUrl(venueSlug: string): string {
+  return `${SITE_URL}/places/${venueSlug}`;
+}
+
+/** The venue portal, where the venue can change its own listing. */
+export function welcomePortalUrl(): string {
+  return `${SITE_URL}/venue-portal/dashboard`;
+}
+
+/** Who to contact. */
+export function welcomeSupportEmail(): string {
+  return 'sales@bahrainnights.com';
+}
+
+/**
+ * The plain-text body of the welcome email.
+ *
+ * It promises the venue its page and its portal. It does NOT promise
+ * visitors, page views or any statistic of any kind, and it does not
+ * describe the listing as free.
+ */
+export function welcomeEmailText(venueName: string, venueSlug: string): string {
+  return [
+    `Welcome to Bahrain Nights`,
+    ``,
+    `Hello ${venueName},`,
+    ``,
+    `Your venue is now live on Bahrain Nights. Your public profile is here:`,
+    ``,
+    welcomeVenueUrl(venueSlug),
+    ``,
+    `You can keep it up to date from your venue portal:`,
+    ``,
+    welcomePortalUrl(),
+    ``,
+    `From the portal you can update your profile details and opening hours,`,
+    `add photos to your gallery, and post your events and offers.`,
+    ``,
+    `Need anything changed, or want to add something else? Email us at`,
+    `${welcomeSupportEmail()} and we will help.`,
+    ``,
+    `Welcome to Bahrain Nights.`,
+  ].join('\n');
+}
+
+/**
+ * THE WELCOME EMAIL - sent when a venue registration is APPROVED.
+ *
+ * It is NOT sent when the form is submitted: a pending venue should not be
+ * welcomed to a platform it is not on yet. The registration submission keeps
+ * its own acknowledgement email; approval sends this one.
+ *
+ * WHAT IT PROMISES, AND WHAT IT DOES NOT
+ *
+ * It tells the venue its live page is up, where that page is, and what it
+ * can change itself. It does NOT promise visitors, page views or any
+ * statistic of any kind - the site does not have a track record it can
+ * honestly promise yet, and an email that over-promises is worse than one
+ * that says less. It also does not describe the listing as free.
+ */
+export function welcomeEmail(venueName: string, venueSlug: string): string {
+  const venueUrl = welcomeVenueUrl(venueSlug);
+  const portalUrl = welcomePortalUrl();
+  const supportEmail = welcomeSupportEmail();
 
   return baseLayout(`
-    ${gradientHeader('Welcome to BahrainNights!', `${venueName} is ready to shine`, '🌟')}
+    ${gradientHeader('Welcome to Bahrain Nights', `${venueName} is live`, '🌟')}
     ${contentBody(`
       <p style="color: ${COLORS.gray[700]}; font-size: 16px; line-height: 1.6; margin: 0 0 20px;">
-        Welcome aboard! Here's how to make the most of your BahrainNights venue account:
+        Hello ${escapeHtml(venueName)},
       </p>
 
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 20px 0;">
-        <tr>
-          <td style="padding: 16px; background: ${COLORS.gray[50]}; border-radius: 8px; margin-bottom: 12px;">
-            <p style="margin: 0 0 8px; font-weight: 600; color: ${COLORS.gray[900]};">1. Complete Your Profile</p>
-            <p style="margin: 0; color: ${COLORS.gray[500]}; font-size: 14px;">Add photos, description, and contact details</p>
-          </td>
-        </tr>
-        <tr><td style="height: 12px;"></td></tr>
-        <tr>
-          <td style="padding: 16px; background: ${COLORS.gray[50]}; border-radius: 8px; margin-bottom: 12px;">
-            <p style="margin: 0 0 8px; font-weight: 600; color: ${COLORS.gray[900]};">2. Add Your First Event</p>
-            <p style="margin: 0; color: ${COLORS.gray[500]}; font-size: 14px;">List upcoming events, promotions, or offers</p>
-          </td>
-        </tr>
-        <tr><td style="height: 12px;"></td></tr>
-        <tr>
-          <td style="padding: 16px; background: ${COLORS.gray[50]}; border-radius: 8px;">
-            <p style="margin: 0 0 8px; font-weight: 600; color: ${COLORS.gray[900]};">3. Share & Grow</p>
-            <p style="margin: 0; color: ${COLORS.gray[500]}; font-size: 14px;">Share your venue page on social media</p>
-          </td>
-        </tr>
-      </table>
+      <p style="color: ${COLORS.gray[700]}; font-size: 16px; line-height: 1.6; margin: 0 0 20px;">
+        Your venue is now live on Bahrain Nights. Your public profile is here:
+      </p>
 
-      ${primaryButton('Add Your First Event', addEventUrl)}
+      ${infoBox(`
+        <p style="color: ${COLORS.gray[500]}; font-size: 14px; margin: 0 0 8px;">Your live page:</p>
+        <a href="${venueUrl}" style="color: ${COLORS.primary}; font-size: 14px; word-break: break-all;">${venueUrl}</a>
+      `)}
+
+      <p style="color: ${COLORS.gray[700]}; font-size: 16px; line-height: 1.6; margin: 0 0 20px;">
+        You can keep it up to date from your venue portal:
+      </p>
+
+      ${infoBox(`
+        <p style="color: ${COLORS.gray[500]}; font-size: 14px; margin: 0 0 8px;">Your venue portal:</p>
+        <a href="${portalUrl}" style="color: ${COLORS.primary}; font-size: 14px; word-break: break-all;">${portalUrl}</a>
+      `)}
+
+      <p style="color: ${COLORS.gray[700]}; font-size: 16px; line-height: 1.6; margin: 0 0 12px;">
+        From the portal you can update your profile details and opening hours,
+        add photos to your gallery, and post your events and offers.
+      </p>
+
+      ${primaryButton('Open your venue portal', portalUrl)}
 
       <p style="color: ${COLORS.gray[500]}; font-size: 14px; line-height: 1.6; margin: 20px 0 0; text-align: center;">
-        Need help? Our team is here for you at
-        <a href="mailto:help@bahrainnights.com" style="color: ${COLORS.primary};">help@bahrainnights.com</a>
+        Need anything changed, or want to add something else? Email us at
+        <a href="mailto:${supportEmail}" style="color: ${COLORS.primary};">${supportEmail}</a>
+        and we will help.
       </p>
     `)}
   `);
 }
-
 /**
  * Password Changed Confirmation Email
  */
