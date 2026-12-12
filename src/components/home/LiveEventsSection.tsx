@@ -193,7 +193,24 @@ export default function LiveEventsSection({
                     }`}
                   >
                     <Clock className="w-3 h-3" />
+                    {/*
+                      THE TIME, AS ONE RANGE.
+
+                      It used to be the start time in this badge, and
+                      the END time on its own line below with an
+                      identical clock icon and no label. A card reading
+                      "16:00 ... 20:00" looks like two conflicting
+                      start times. It is the start and the end.
+
+                      So it is one range here, and the row below carries
+                      the venue and the flag only.
+
+                      The times themselves are NOT changed - they come
+                      from the shared module and they are correct. This
+                      is presentation only.
+                    */}
                     {event.theStartTime}
+                    {event.theEndTime ? ` – ${event.theEndTime}` : ''}
                   </div>
 
                   <h3 className="font-bold text-lg line-clamp-1 group-hover:text-yellow-500 transition-colors">
@@ -207,12 +224,6 @@ export default function LiveEventsSection({
                         {event.venue_name || 'TBA'}
                       </span>
                     </span>
-                    {event.theEndTime && (
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5" />
-                        {event.theEndTime}
-                      </span>
-                    )}
                     {/* the Bahrain flag, from the shared registry */}
                     <span
                       className="flex items-center gap-1"
