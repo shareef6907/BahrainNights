@@ -1,5 +1,18 @@
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent';
+/**
+ * THE MODEL.
+ *
+ * It was `gemini-2.0-flash-exp` - an EXPERIMENTAL model, which Google
+ * has since retired. A retired experimental model is refused with a
+ * 404 that looks like a bad model name, not like a dead model, so it
+ * is worth being explicit about which one is used.
+ *
+ * `gemini-2.5-flash` is the current Flash. Overridable, so the model
+ * can be moved on again without a code change.
+ */
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 export interface RewriteResult {
   success: boolean;

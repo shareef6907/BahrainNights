@@ -4,6 +4,21 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 // Initialize Gemini AI
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
+/**
+ * THE MODEL.
+ *
+ * `gemini-2.0-flash` was the free-tier model when this was written. It
+ * is no longer the current one. On a prepaid tier an old model can be
+ * rejected for reasons that have nothing to do with the credits, and
+ * the error that comes back does not say which model was refused - so
+ * an out-of-date model is indistinguishable from an empty account.
+ *
+ * `gemini-2.5-flash` is the current Flash. It is overridable, so the
+ * model can be changed without a code change if Google moves it on
+ * again.
+ */
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
 // Rate limiting: simple in-memory store (resets on server restart)
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
 const RATE_LIMIT = 10; // requests per minute
@@ -103,8 +118,13 @@ export async function POST(request: NextRequest) {
         break;
     }
 
-    // Generate with Gemini 2.0 Flash (free tier)
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+    // Generate with the CURRENT Flash model.
+    //
+    // `gemini-2.0-flash` was the free-tier model when this was
+    // written. It is no longer the current one, and an old model on a
+    // paid tier can be rejected for a reason that has nothing to do
+    // with the credits. `gemini-2.5-flash` is the current Flash.
+    const model = genAI.getGenerativeModel({ model: GEMINI_MODEL });
 
     const result = await model.generateContent({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -135,31 +155,117 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       description: cleanedDescription,
-      model: 'gemini-2.0-flash',
+      model: GEMINI_MODEL,
     });
 
   } catch (error) {
     console.error('AI Generation Error:', error);
 
-    // Handle specific Gemini errors
+    /*
+     * THE REAL ERROR, UNMASKED.
+     *
+     * The old catch matched on `error.message.includes('quota')` and
+     * returned a flat "API quota exceeded. Please try again later."
+     * with a 429.
+     *
+     * That was wrong twice over:
+     *
+     * 1. IT MASKED THE REAL STATUS. Google returns HTTP 402
+     *    RESOURCE_EXHAUSTED with "Your prepayment credits are
+     *    depleted" - a BILLING problem that no amount of waiting
+     *    fixes. The route reported it as a 429 rate limit, which
+     *    tells the operator to wait and try again. Waiting is
+     *    exactly what does not work.
+     *
+     * 2. IT WAS NOT PERSISTENT. A 429 with "please try again later"
+     *    reads as a transient blip. The account had been empty for
+     *    days.
+     *
+     * So the status Google actually sent is passed through, and the
+     * message says what is true and what to do about it.
+     */
+    const theStatus =
+      typeof error === 'object' && error !== null && 'status' in error
+        ? Number((error as { status?: number }).status)
+        : undefined;
+
     if (error instanceof Error) {
-      if (error.message.includes('API_KEY')) {
+      if (error.message.includes('API_KEY') || error.message.includes('API key not valid')) {
         return NextResponse.json(
           { error: 'Invalid API key. Please check your GEMINI_API_KEY configuration.' },
           { status: 401 }
         );
       }
+
+      /*
+       * THE BILLING CASE - Google says 402 RESOURCE_EXHAUSTED, and
+       * the message says the prepayment credits are depleted.
+       *
+       * It is passed through as 402, with the real message, because
+       * that is what it is. A 429 would tell the operator to wait.
+       */
+      if (
+        theStatus === 402 ||
+        error.message.includes('RESOURCE_EXHAUSTED') ||
+        error.message.includes('prepayment credits are depleted') ||
+        error.message.includes('billing')
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              'The AI service has no prepaid credit left. The Google AI Studio project for this key needs a top-up before descriptions can be generated.',
+            theStatus: theStatus ?? 402,
+            theReason: 'billing',
+            theModel: GEMINI_MODEL,
+          },
+          { status: 402 }
+        );
+      }
+
       if (error.message.includes('quota') || error.message.includes('rate')) {
         return NextResponse.json(
-          { error: 'API quota exceeded. Please try again later.' },
+          {
+            error:
+              'The AI service is temporarily rate limited. Please try again in a minute.',
+            theStatus: theStatus ?? 429,
+            theReason: 'rate_limit',
+            theModel: GEMINI_MODEL,
+          },
           { status: 429 }
+        );
+      }
+
+      if (error.message.includes('not found') || error.message.includes('NOT_FOUND')) {
+        return NextResponse.json(
+          {
+            error: `The AI model "${GEMINI_MODEL}" is not available for this key.`,
+            theStatus: theStatus ?? 404,
+            theReason: 'model_not_found',
+            theModel: GEMINI_MODEL,
+          },
+          { status: 404 }
         );
       }
     }
 
+    /*
+     * ANYTHING ELSE.
+     *
+     * The real status is passed through when there is one, and the
+     * raw message is included - so the operator can see what
+     * actually happened instead of a generic sentence.
+     */
     return NextResponse.json(
-      { error: 'Failed to generate description. Please try again.' },
-      { status: 500 }
+      {
+        error:
+          error instanceof Error
+            ? `The AI service failed: ${error.message}`
+            : 'Failed to generate description. Please try again.',
+        theStatus: theStatus ?? 500,
+        theReason: 'unknown',
+        theModel: GEMINI_MODEL,
+      },
+      { status: theStatus && theStatus >= 400 && theStatus < 600 ? theStatus : 500 }
     );
   }
 }
