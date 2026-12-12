@@ -16,6 +16,7 @@
  *   5. The global is undefined, the click falls through, and the
  *      browser NAVIGATES to the href.
  */
+const path = require('path');
 const { chromium, webkit, devices } = require('/Users/cheypunova/repos/BahrainNights/node_modules/playwright-core');
 
 const BASE = process.argv[2] || 'http://localhost:3172';
@@ -80,7 +81,7 @@ async function clickBookTable(page) {
     `     -> THE POPUP IS OVER OUR PAGE: ${after.theOverlay && after.theOverlayPos === 'absolute' && after.theUrl.includes('bahrainnights.com') || after.theUrl.includes('localhost')}`
   );
   await p.screenshot({
-    path: process.env.HOME + '/.hermes/max/screenshots/2026-12-12/eatapp-popup-desktop.png',
+    path: path.join(process.env.HOME || '/tmp', 'max-eatapp-proof-desktop.png'),
   });
   await c.close();
 
@@ -117,7 +118,7 @@ async function clickBookTable(page) {
     `     -> THE POPUP COVERS THE PHONE SCREEN: ${after2.theOverlaySize === after2.theViewport}`
   );
   await p2.screenshot({
-    path: process.env.HOME + '/.hermes/max/screenshots/2026-12-12/eatapp-popup-phone.png',
+    path: path.join(process.env.HOME || '/tmp', 'max-eatapp-proof-phone.png'),
   });
   await c2.close();
   await b2.close();
