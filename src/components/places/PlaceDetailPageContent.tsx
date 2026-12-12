@@ -101,7 +101,14 @@ function venueToPlace(venue: Venue): Place {
     images: venue.cover_image_url
       ? [venue.cover_image_url, ...(venue.gallery || [])]
       : (venue.gallery || []),
-    logo: venue.logo_url || '',
+    /*
+     * UNDEFINED, NOT AN EMPTY STRING.
+     *
+     * An empty string is not a missing logo - it is an invalid image
+     * source, and it renders as a broken tile. `undefined` means
+     * "there is no logo", and the tiles that show it are guarded.
+     */
+    logo: venue.logo_url || undefined,
     upcomingEventsCount: 0,
   };
 }

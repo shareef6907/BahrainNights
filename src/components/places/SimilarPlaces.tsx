@@ -72,16 +72,31 @@ function SimilarPlaces({ title, places, showViewAll = true, viewAllHref }: Simil
                     </span>
                   </div>
 
-                  {/* Logo */}
-                  <div className="absolute bottom-3 left-3 w-10 h-10 bg-white rounded-lg overflow-hidden shadow-lg">
-                    <Image
-                      src={place.logo}
-                      alt={`${place.name} logo`}
-                      fill
-                      className="object-contain p-1"
-                      sizes="40px"
-                    />
-                  </div>
+                  {/*
+                    THE LOGO TILE.
+
+                    It was `bg-white` + `object-contain p-1`, and a
+                    venue logo is light artwork on a transparent
+                    background - so a white logo on a white tile was
+                    invisible. The tile looked like a blank white
+                    square.
+
+                    PlaceCard.tsx already does it correctly: no white
+                    background, `object-cover`, and a white ring. So
+                    this now matches it, with the size and the
+                    `sizes` kept so the layout does not shift.
+                  */}
+                  {place.logo && (
+                    <div className="absolute bottom-3 left-3 w-10 h-10 rounded-lg shadow-lg overflow-hidden ring-2 ring-white/20">
+                      <Image
+                        src={place.logo}
+                        alt={`${place.name} logo`}
+                        fill
+                        className="object-cover"
+                        sizes="40px"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Content */}

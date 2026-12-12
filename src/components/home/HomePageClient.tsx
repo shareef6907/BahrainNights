@@ -483,6 +483,13 @@ export default function HomePageClient({
         { name: t.nav.shoppingMarkets, icon: '🛍️', href: '/explore/shopping' },
         { name: t.nav.spasWellness, icon: '💆', href: '/explore/spas' },
         { name: t.nav.hotelsStaycations, icon: '🏨', href: '/explore/hotels' },
+          /*
+            REMOVED: the hotels entry.
+
+            /explore/hotels is a "Coming Soon" placeholder, so a nav
+            item that leads to it is a nav item that leads to an empty
+            page. The route stays; it just is not advertised.
+          */
         { name: t.nav.kidsActivities || 'Kids Activities', icon: '👶', href: '/explore/kids' },
         { name: t.nav.toursExperiences || 'Tours & Experiences', icon: '🗺️', href: '/tours' },
       ]

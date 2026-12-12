@@ -28,11 +28,11 @@ const sitemapData = {
   explore: [
     { name: 'Explore', href: '/explore' },
     { name: 'Kids & Family', href: '/explore/kids' },
-    { name: 'Hotels', href: '/explore/hotels' },
+    /* REMOVED: Hotels - /explore/hotels is a "Coming Soon" placeholder. */
     { name: 'Spas', href: '/explore/spas' },
     { name: 'Shopping', href: '/explore/shopping' },
     { name: 'Tours', href: '/explore/tours' },
-    { name: 'Community', href: '/explore/community' },
+    /* REMOVED: Community - /explore/community is a "Coming Soon" placeholder. */
   ],
   guides: [
     { name: 'All Guides', href: '/guides' },

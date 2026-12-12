@@ -193,7 +193,7 @@ export default function PlaceHero({
    * `showVideoHero`, not from the viewport.
    */
   const heroBoxClass = showVideoHero
-    ? 'aspect-video w-full max-h-[70vh]'
+    ? 'h-[70vh] md:h-[85vh] min-h-[400px] md:min-h-[600px] bg-black'
     : 'h-[300px] md:h-[400px] lg:h-[450px]';
 
   /*
@@ -696,7 +696,17 @@ export default function PlaceHero({
         {showVideoHero && videoId && (
           <button
             onClick={toggleMute}
-            className="absolute bottom-4 right-4 z-20 pointer-events-auto flex items-center gap-2 px-4 py-2 bg-black/70 hover:bg-black/90 backdrop-blur-sm rounded-full text-white font-medium transition-all"
+            /*
+              INSIDE THE HERO BOUNDS.
+
+              It was `bottom-4 right-4`, which put its right edge on
+              the hero's right edge - and the hero is full-bleed, so
+              the button was clipped by the viewport on the right. It
+              now carries a right padding of its own, and it sits above
+              the gradient stack (z-20) so it is never washed out by
+              the fade.
+            */
+            className="absolute bottom-4 right-4 md:right-6 z-20 pointer-events-auto flex items-center gap-2 px-4 py-2 bg-black/70 hover:bg-black/90 backdrop-blur-sm rounded-full text-white font-medium transition-all"
             aria-label={isMuted ? 'Unmute video' : 'Mute video'}
           >
             {isMuted ? (
@@ -713,9 +723,47 @@ export default function PlaceHero({
           </button>
         )}
 
-        {/* Gradient Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/50 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/30 via-transparent to-slate-950/30" />
+        {/*
+          THE GRADIENT STACK.
+
+          THE VIDEO HERO: the cinema recipe, copied exactly - the same
+          three layers, the same order, the same colours. The cinema
+          hero is ALSO cropped; crop is not the problem. What makes it
+          look right is the gradient stack and the bottom-left
+          composition, and this is both of them.
+
+              1. a left-to-right scrim, so the text on the left is
+                 readable over any frame
+              2. a bottom-to-top scrim, so the content block at the
+                 bottom sits on darkness
+              3. the fade into the page - h-40 at the very bottom,
+                 from the page's own background colour to transparent
+
+          The third one is the single thing most responsible for the
+          look, and it is the one the venue hero was missing: it is
+          what stops the video ending on a hard edge against the page.
+
+          z-[5] and pointer-events-none, so they never intercept a
+          click on the buttons underneath them.
+
+          THE STATIC HERO: its own gradients, EXACTLY as they were on
+          main. The cinema stack is only for the cinema look, and a
+          venue without the flag must not get it - the pixel diff
+          against main on a flag-off venue is the proof, and it found
+          this.
+        */}
+        {showVideoHero ? (
+          <>
+            <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/40 to-transparent z-[5] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-black/20 z-[5] pointer-events-none" />
+            <div className="absolute bottom-0 left-0 right-0 h-40 bg-gradient-to-t from-[#0a0a0a] to-transparent z-[5] pointer-events-none" />
+          </>
+        ) : (
+          <>
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/50 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/30 via-transparent to-slate-950/30" />
+          </>
+        )}
 
         {/* Top Navigation */}
         <div className="absolute top-0 left-0 right-0 p-4 md:p-6 flex items-center justify-between z-10">
@@ -760,15 +808,136 @@ export default function PlaceHero({
           </div>
         </div>
 
-        {/* Category Badge */}
-        <div className="absolute top-4 left-4 md:top-6 md:left-6 mt-14">
-          <span className={`px-3 py-1.5 ${categoryColor} rounded-full text-xs font-bold text-white shadow-lg`}>
-            {category}
-          </span>
+        {/*
+          THE CATEGORY BADGE.
+
+          When the VIDEO hero is on, the badge moves into the content
+          block at the bottom-left, beside the name - because the
+          content block is absolutely positioned over the whole hero,
+          and a badge at the top-left would sit over the video with
+          nothing behind it.
+
+          When the video hero is OFF, the badge stays exactly where it
+          was: top-left, over the static cover.
+        */}
+        {!showVideoHero && (
+          <div className="absolute top-4 left-4 md:top-6 md:left-6 mt-14">
+            <span className={`px-3 py-1.5 ${categoryColor} rounded-full text-xs font-bold text-white shadow-lg`}>
+              {category}
+            </span>
+          </div>
+        )}
+        {/*
+          THE CONTENT OVERLAY - INSIDE THE HERO BOX.
+
+          ONLY when the video hero is on. The content is absolutely
+          positioned over the whole hero and anchored to the
+          BOTTOM-LEFT, exactly as the cinema hero does it. That is
+          the composition that makes the cinema hero look right -
+          the title, the logo and the action row sit in the
+          bottom-left corner, over the darkest part of the gradient
+          stack, and the video gets the rest of the frame.
+
+          The overlay is pointer-events-none, so it never intercepts
+          a click on the buttons under it, and the INNER block is
+          pointer-events-auto, so they still work.
+
+          When the video hero is OFF, the SAME content is rendered
+          after the hero box, with the negative margin, exactly as it
+          was on main.
+        */}
+        {showVideoHero && (
+          <div className="absolute inset-0 flex items-end z-10 pointer-events-none">
+            <div className="w-full max-w-7xl mx-auto px-4 md:px-6 pb-16 md:pb-32 pointer-events-auto">
+        <div className="flex items-end gap-4 md:gap-6">
+          {/* Logo */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="relative w-20 h-20 md:w-28 md:h-28 lg:w-32 lg:h-32 rounded-2xl shadow-2xl overflow-hidden flex-shrink-0 ring-2 ring-white/20"
+          >
+            <Image
+              src={logo}
+              alt={`${name} logo`}
+              fill
+              className="object-contain"
+              sizes="(max-width: 768px) 80px, 128px"
+            />
+          </motion.div>
+
+          {/* Info */}
+          <div className="flex-1 pb-2">
+            <motion.h1
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="text-2xl md:text-3xl lg:text-4xl font-black text-white mb-2 line-clamp-2"
+            >
+              {name}
+            </motion.h1>
+
+            {/* Tags - the CATEGORY BADGE is the first pill */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="flex flex-wrap items-center gap-2 mb-3"
+            >
+              <span className={`px-2.5 py-1 ${categoryColor} rounded-lg text-xs font-bold text-white shadow-lg`}>
+                {category}
+              </span>
+              {subcategory.slice(0, 3).map((tag) => (
+                <span
+                  key={tag}
+                  className="px-2.5 py-1 bg-white/10 backdrop-blur-sm rounded-lg text-xs font-medium text-gray-300"
+                >
+                  {tag}
+                </span>
+              ))}
+            </motion.div>
+
+            {/* Location & Status Row */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="flex flex-wrap items-center gap-3 md:gap-4 text-sm"
+            >
+              {/* Location */}
+              <div className="flex items-center gap-1.5 text-gray-400">
+                <MapPin className="w-4 h-4" />
+                <span>{area}</span>
+              </div>
+
+              {/* Open/Closed Status - only show if hours are not hidden */}
+              {isOpen !== null && (
+                <div className={`flex items-center gap-1.5 ${isOpen ? 'text-green-400' : 'text-red-400'}`}>
+                  <Clock className="w-4 h-4" />
+                  <span className="font-medium">{isOpen ? 'Open Now' : 'Closed'}</span>
+                  {todayHours && (
+                    <span className="text-gray-400">• {todayHours}</span>
+                  )}
+                </div>
+              )}
+
+            </motion.div>
+          </div>
         </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Content Overlay */}
+      {/*
+        THE CONTENT OVERLAY - AFTER THE HERO BOX.
+
+        ONLY when the video hero is OFF. This is the ORIGINAL layout,
+        unchanged: a relative block with the negative margin, so the
+        logo and the name sit over the bottom of the static cover.
+
+        Not one venue without the flag sees a different hero. The
+        pixel diff against main on a flag-off venue is the proof.
+      */}
+      {!showVideoHero && (
       <div className="relative max-w-7xl mx-auto px-4 md:px-6 -mt-32 md:-mt-40 z-10">
         <div className="flex items-end gap-4 md:gap-6">
           {/* Logo */}
@@ -841,6 +1010,7 @@ export default function PlaceHero({
           </div>
         </div>
       </div>
+      )}
 
       {/* Login Prompt Modal */}
       <AnimatePresence>

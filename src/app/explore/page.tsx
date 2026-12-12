@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   Search,
-  Hotel,
   Sparkles,
   ShoppingBag,
   Ship,
@@ -58,17 +57,6 @@ const exploreCategoriesConfig = [
     color: '#A855F7',
     gradient: 'from-purple-600/80 to-purple-900/90',
     categoryPath: '/explore/spas',
-  },
-  {
-    id: 'hotels',
-    nameKey: 'hotels',
-    taglineKey: 'hotelsTagline',
-    icon: Hotel,
-    emoji: '🏨',
-    image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=800',
-    color: '#3B82F6',
-    gradient: 'from-blue-600/80 to-blue-900/90',
-    categoryPath: '/explore/hotels',
   },
   {
     id: 'tours',

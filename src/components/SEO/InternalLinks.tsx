@@ -68,7 +68,7 @@ export const placeLinks: LinkItem[] = [
   { title: 'Restaurants', href: '/best-restaurants-bahrain' },
   { title: 'Cafes', href: '/best-cafes-bahrain' },
   { title: 'Lounges', href: '/nightlife-bahrain' },
-  { title: 'Hotels', href: '/explore/hotels' },
+  /* REMOVED: Hotels - /explore/hotels is a "Coming Soon" placeholder. */
   { title: 'Spas', href: '/explore/spas' },
   { title: 'Shopping', href: '/explore/shopping' },
 ];

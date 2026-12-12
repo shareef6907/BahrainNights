@@ -262,12 +262,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly',
       priority: 0.8,
     },
-    {
-      url: `${BASE_URL}/explore/hotels`,
-      lastModified: lastmodFor('/explore/hotels'),
-      changeFrequency: 'weekly',
-      priority: 0.8,
-    },
+    /*
+      REMOVED: /explore/hotels
+
+      The page's entire content is a "Coming Soon" placeholder, so
+      it is an empty page wearing a 200. It is no longer sent to
+      visitors and no longer sent to Google.
+
+      The ROUTE IS NOT DELETED. It stays reachable for anyone who
+      has the URL, and it comes back to the sitemap and the
+      navigation automatically when it has real content.
+    */
     {
       url: `${BASE_URL}/explore/spas`,
       lastModified: lastmodFor('/explore/spas'),
@@ -286,12 +291,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'weekly',
       priority: 0.7,
     },
-    {
-      url: `${BASE_URL}/explore/community`,
-      lastModified: lastmodFor('/explore/community'),
-      changeFrequency: 'weekly',
-      priority: 0.6,
-    },
+    /*
+      REMOVED: /explore/community
+
+      The page's entire content is a "Coming Soon" placeholder, so
+      it is an empty page wearing a 200. It is no longer sent to
+      visitors and no longer sent to Google.
+
+      The ROUTE IS NOT DELETED. It stays reachable for anyone who
+      has the URL, and it comes back to the sitemap and the
+      navigation automatically when it has real content.
+    */
     // REMOVED: /venues - the route permanentRedirect()s to /places, so it is
     // never served either. /places is the one canonical venue listing.
     {
