@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/server';
-import { PUBLIC_VENUE_SELECT } from '@/lib/public-venue-fields';
+import {
+  PUBLIC_VENUE_SELECT,
+  stripPublicVenueFieldsFromList,
+} from '@/lib/public-venue-fields';
 import { DEFAULT_PLACES_COUNTRY, resolvePlacesCountry } from '@/lib/places-country';
 import { decodeVenueRows } from '@/lib/entities';
 
@@ -246,7 +249,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       // Decoded here so the description reads the same way on every public
       // surface that returns a venue.
-      venues: decodeVenueRows(venues || []),
+      //
+      // AND THE VISITOR STATISTICS ARE STRIPPED. `view_count` is a
+      // venue's visitor statistics, and the standing rule is that
+      // venue partners are not shown them. The column is still
+      // SELECTED - the route needs it to sort by, and the admin has
+      // its own select - but it does not leave in the response.
+      venues: stripPublicVenueFieldsFromList(
+        decodeVenueRows(venues || []) as unknown as Array<
+          Record<string, unknown>
+        >
+      ),
       total: count || 0,
       ...(countryCounts ? { countryCounts } : {}),
       limit,

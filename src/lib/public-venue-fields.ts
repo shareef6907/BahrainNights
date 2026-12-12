@@ -120,3 +120,57 @@ export const ADMIN_VENUE_FIELDS = [
 ] as const;
 
 export const ADMIN_VENUE_SELECT = ADMIN_VENUE_FIELDS.join(',');
+
+/**
+ * THE FIELDS THAT MUST NOT LEAVE THE PUBLIC API.
+ *
+ * `view_count` is a venue's VISITOR STATISTICS. The standing rule is
+ * that venue partners are not shown visitor statistics - and while the
+ * profile page no longer displays the figure, the API still returned
+ * it, so anyone inspecting the response could read every venue's
+ * count.
+ *
+ * It is stripped HERE, at the boundary, rather than removed from
+ * `PUBLIC_VENUE_FIELDS`, because:
+ *
+ *   - the SELECT needs it. The route reads the row, increments the
+ *     count and writes it back, so the column has to be selected.
+ *   - the ADMIN needs it. `ADMIN_VENUE_FIELDS` spreads
+ *     `PUBLIC_VENUE_FIELDS`, so removing it from the public list
+ *     would remove it from the admin list as well, and the admin
+ *     analytics would lose the view counts.
+ *
+ * The two paths are entirely separate: the public route selects with
+ * `PUBLIC_VENUE_SELECT` and the admin route with
+ * `ADMIN_VENUE_SELECT`. Stripping the key from the public RESPONSE
+ * leaves the admin untouched.
+ */
+export const PUBLIC_VENUE_STRIPPED_FIELDS = ['view_count'] as const;
+
+/**
+ * STRIP THE PRIVATE FIELDS FROM A PUBLIC VENUE.
+ *
+ * The row is not modified - a copy is made, so the caller's row is
+ * unchanged. The counting still works, because it happens on the row
+ * before the copy is made.
+ */
+export function stripPublicVenueFields<T extends Record<string, unknown>>(
+  theRow: T
+): T {
+  if (!theRow) return theRow;
+  const theCopy = { ...theRow };
+  for (const theField of PUBLIC_VENUE_STRIPPED_FIELDS) {
+    delete theCopy[theField];
+  }
+  return theCopy;
+}
+
+/**
+ * STRIP THE PRIVATE FIELDS FROM A LIST OF PUBLIC VENUES.
+ */
+export function stripPublicVenueFieldsFromList<T extends Record<string, unknown>>(
+  theRows: T[] | null | undefined
+): T[] {
+  if (!theRows) return [];
+  return theRows.map((theRow) => stripPublicVenueFields(theRow));
+}
