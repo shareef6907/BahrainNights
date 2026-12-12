@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminClient } from '@/lib/supabase/server';
-import { PUBLIC_VENUE_SELECT } from '@/lib/public-venue-fields';
+import {
+  PUBLIC_VENUE_SELECT,
+  stripPublicVenueFields,
+} from '@/lib/public-venue-fields';
 import type { Venue } from '@/types/database';
 import { decodeVenueRow } from '@/lib/entities';
 
@@ -72,7 +75,14 @@ export async function GET(
       }
     })();
 
-    return NextResponse.json({ venue });
+    /*
+     * THE RESPONSE, WITHOUT THE VISITOR STATISTICS.
+     *
+     * The counting above still works - it happens on the row, before
+     * this copy is made. What does not leave the building is the
+     * figure itself.
+     */
+    return NextResponse.json({ venue: stripPublicVenueFields(venue) });
   } catch (error) {
     console.error('Error in venue API:', error);
     return NextResponse.json(
