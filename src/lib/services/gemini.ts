@@ -1,17 +1,25 @@
+import {
+  GEMINI_MODEL,
+  GEMINI_GENERATION_CONFIG,
+  getGoogleStatus,
+  isTruncated,
+} from '@/lib/gemini-model';
+
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-/**
- * THE MODEL.
+
+/*
+ * THE MODEL AND THE TOKEN BUDGET live in one shared module, so this
+ * service and the `/api/ai/generate-description` route cannot drift.
  *
  * It was `gemini-2.0-flash-exp` - an EXPERIMENTAL model, which Google
- * has since retired. A retired experimental model is refused with a
- * 404 that looks like a bad model name, not like a dead model, so it
- * is worth being explicit about which one is used.
+ * has since retired - and then `gemini-2.5-flash`, which is retired
+ * too. A retired model is refused with a 404, and it says so in the
+ * message.
  *
- * `gemini-2.5-flash` is the current Flash. Overridable, so the model
- * can be moved on again without a code change.
+ * The budget matters just as much: this model THINKS by default, and
+ * the old budget of 200 tokens was almost entirely thinking, so the
+ * description came back empty or cut off mid-sentence.
  */
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 
 export interface RewriteResult {
@@ -58,22 +66,67 @@ Return only the description, nothing else.`;
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 200,
-        }
+        generationConfig: GEMINI_GENERATION_CONFIG,
       })
     });
 
     if (!response.ok) {
       const errorData = await response.json();
-      return { success: false, error: `Gemini API error: ${errorData.error?.message || response.statusText}` };
+      const theStatus = response.status;
+      const theMessage = errorData.error?.message || response.statusText;
+
+      /*
+       * THE STATUS DECIDES, NOT THE MESSAGE.
+       *
+       * A retired model is a 404, and it says so in the message. A
+       * billing failure is a 402. A rate limit is a 429 - and only a
+       * 429.
+       */
+      if (theStatus === 404) {
+        return {
+          success: false,
+          error:
+            `The AI model "${GEMINI_MODEL}" is no longer available and needs updating. ` +
+            `Set GEMINI_MODEL to a model this Google AI Studio project can call.`,
+        };
+      }
+      if (theStatus === 402) {
+        return {
+          success: false,
+          error:
+            'The AI service has no prepaid credit left. The Google AI Studio project for this key needs a top-up.',
+        };
+      }
+      if (theStatus === 429) {
+        return {
+          success: false,
+          error: 'The AI service is temporarily rate limited. Please try again in a minute.',
+        };
+      }
+
+      return { success: false, error: `Gemini API error (${theStatus}): ${theMessage}` };
     }
 
     const data = await response.json();
 
     if (!data.candidates || !data.candidates[0]?.content?.parts?.[0]?.text) {
       return { success: false, error: 'Invalid response from Gemini' };
+    }
+
+    /*
+     * A TRUNCATED ANSWER IS A FAILURE.
+     *
+     * `finishReason: MAX_TOKENS` means the budget ran out mid
+     * sentence. A half-written description must never be stored as
+     * if it were complete.
+     */
+    const theFinishReason = data.candidates[0].finishReason;
+    if (isTruncated(theFinishReason)) {
+      return {
+        success: false,
+        error:
+          'The AI service ran out of output budget and the description was cut off. The model budget needs raising.',
+      };
     }
 
     const rewrittenText = data.candidates[0].content.parts[0].text.trim();
