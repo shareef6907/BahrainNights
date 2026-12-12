@@ -86,6 +86,78 @@ interface Venue {
   approved_at: string | null;
 }
 
+/**
+ * WHAT HAPPENED TO THE EMAILS.
+ *
+ * The approval notification and the welcome email are two separate emails
+ * and either can fail on its own, so each gets its own line: sent, or
+ * failed with the reason.
+ */
+interface EmailReport {
+  approval: { sent: boolean; error?: string };
+  welcome: { sent: boolean; error?: string };
+  venueEmail?: string | null;
+}
+
+/**
+ * THE EMAIL RESULT PANEL.
+ */
+function EmailResultPanel({ report, onDismiss }: { report: EmailReport; onDismiss: () => void }) {
+  const rows: { label: string; sent: boolean; error?: string }[] = [
+    { label: 'Approval email', sent: report.approval.sent, error: report.approval.error },
+    { label: 'Welcome email', sent: report.welcome.sent, error: report.welcome.error },
+  ];
+  const anyFailed = rows.some((r) => !r.sent);
+
+  return (
+    <div
+      className={`mb-6 rounded-xl border p-4 ${
+        anyFailed ? 'border-red-500/40 bg-red-500/10' : 'border-green-500/40 bg-green-500/10'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 font-semibold text-white">
+            {anyFailed ? (
+              <XCircle className="w-5 h-5 text-red-400 shrink-0" />
+            ) : (
+              <CheckCircle className="w-5 h-5 text-green-400 shrink-0" />
+            )}
+            {anyFailed ? 'The venue was approved, but an email did not go' : 'The venue was approved and both emails went'}
+          </p>
+          {report.venueEmail && (
+            <p className="text-sm text-gray-400 mt-1">to {report.venueEmail}</p>
+          )}
+          <ul className="mt-3 space-y-2">
+            {rows.map((r) => (
+              <li key={r.label} className="text-sm">
+                <span className="text-gray-300 font-medium">{r.label}:</span>{' '}
+                {r.sent ? (
+                  <span className="text-green-400">sent</span>
+                ) : (
+                  <span className="text-red-400">failed - {r.error || 'unknown error'}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {anyFailed && (
+            <p className="text-xs text-gray-400 mt-3">
+              The venue is live either way. Re-send the email from the venues list, or fix the reason above.
+            </p>
+          )}
+        </div>
+        <button
+          onClick={onDismiss}
+          className="text-gray-400 hover:text-white transition-colors shrink-0"
+          aria-label="Dismiss"
+        >
+          <XCircle className="w-5 h-5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // Toast notification
 function Toast({ message, type, onClose }: { message: string; type: 'success' | 'error'; onClose: () => void }) {
   useEffect(() => {
@@ -192,6 +264,10 @@ export default function AdminVenueEditPage({ params }: { params: Promise<{ id: s
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  // The result of the emails sent when the venue was approved. A toast
+  // disappears in three seconds, and an email that did not go is exactly
+  // the thing an admin needs to still be able to read a minute later.
+  const [emailReport, setEmailReport] = useState<EmailReport | null>(null);
   const [newlyUploadedUrls, setNewlyUploadedUrls] = useState<Map<string, number>>(new Map()); // Track recently uploaded URLs with their timestamps for cache busting
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
@@ -570,7 +646,27 @@ export default function AdminVenueEditPage({ params }: { params: Promise<{ id: s
 
       const data = await response.json();
       setVenue(data.venue);
-      setToast({ message: 'Venue approved successfully', type: 'success' });
+
+      // SHOW WHAT HAPPENED TO THE EMAILS.
+      //
+      // The route returns whether the approval email and the welcome email
+      // were actually sent, and why not if they were not. Share the result
+      // with the admin instead of a bare "approved successfully", which is
+      // what hid this for so long.
+      const report: EmailReport = {
+        approval: { sent: !!data.emailSent, error: data.emailError },
+        welcome: { sent: !!data.welcomeEmailSent, error: data.welcomeEmailError },
+        venueEmail: venue?.email ?? null,
+      };
+      setEmailReport(report);
+
+      const failed = !report.approval.sent || !report.welcome.sent;
+      setToast({
+        message: failed
+          ? 'Venue approved - but an email did not go. See the details below.'
+          : 'Venue approved and both emails sent',
+        type: failed ? 'error' : 'success',
+      });
     } catch (error) {
       console.error('Error approving venue:', error);
       setToast({ message: 'Failed to approve venue', type: 'error' });
@@ -944,6 +1040,9 @@ export default function AdminVenueEditPage({ params }: { params: Promise<{ id: s
       {/* Toast */}
       <AnimatePresence>
         {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+        {emailReport && (
+          <EmailResultPanel report={emailReport} onDismiss={() => setEmailReport(null)} />
+        )}
       </AnimatePresence>
 
       {/* Header */}

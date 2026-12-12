@@ -3,7 +3,8 @@
  * High-level email functions using AWS SES
  */
 
-import { sendEmail, EmailResult } from './ses';
+import { sendEmail, EmailResult, EmailOptions } from './ses';
+import { logEmailResult, EmailTemplate } from './email-log';
 import {
   venueRegistrationConfirmation,
   venueApprovalEmail,
@@ -14,10 +15,40 @@ import {
   passwordResetEmail,
   passwordChangedEmail,
   welcomeEmail,
+  welcomeEmailText,
   contactFormNotification,
   contactFormConfirmation,
   type ContactFormData,
 } from './email-templates';
+
+
+/**
+ * SEND, AND RECORD THE ATTEMPT.
+ *
+ * Every email the app sends goes through here, so every attempt lands in
+ * the email_log table - who it was for, which template, whether it went,
+ * and if not, why. Without this there is no way to tell whether a venue
+ * has been emailed at all.
+ *
+ * The log write NEVER fails the send. If the audit table is missing the
+ * email still goes out and the problem is printed loudly.
+ */
+async function sendLogged(
+  options: EmailOptions,
+  template: EmailTemplate,
+  meta: { venue_id?: string | null; venue_slug?: string | null; trigger?: string | null } = {}
+): Promise<EmailResult> {
+  const result = await sendEmail(options);
+  await logEmailResult({
+    recipient: Array.isArray(options.to) ? options.to.join(', ') : options.to,
+    template,
+    success: result.success,
+    messageId: result.messageId,
+    error: result.error,
+    ...meta,
+  });
+  return result;
+}
 
 /**
  * Send venue registration confirmation email
@@ -26,11 +57,15 @@ export async function sendVenueRegistrationEmail(
   email: string,
   venueName: string
 ): Promise<EmailResult> {
-  return sendEmail({
-    to: email,
-    subject: `Registration Received - ${venueName}`,
-    html: venueRegistrationConfirmation(venueName),
-  });
+  return sendLogged(
+    {
+      to: email,
+      subject: `Registration Received - ${venueName}`,
+      html: venueRegistrationConfirmation(venueName),
+    },
+    'venue_registration',
+    { trigger: 'registration' }
+  );
 }
 
 /**
@@ -41,11 +76,15 @@ export async function sendVenueApprovalEmail(
   venueName: string,
   venueSlug: string
 ): Promise<EmailResult> {
-  return sendEmail({
-    to: email,
-    subject: `🎉 ${venueName} is now live on BahrainNights!`,
-    html: venueApprovalEmail(venueName, venueSlug),
-  });
+  return sendLogged(
+    {
+      to: email,
+      subject: `🎉 ${venueName} is now live on BahrainNights!`,
+      html: venueApprovalEmail(venueName, venueSlug),
+    },
+    'venue_approval',
+    { venue_slug: venueSlug, trigger: 'approval' }
+  );
 }
 
 /**
@@ -56,11 +95,15 @@ export async function sendVenueRejectionEmail(
   venueName: string,
   reason: string
 ): Promise<EmailResult> {
-  return sendEmail({
-    to: email,
-    subject: `Update on your ${venueName} registration`,
-    html: venueRejectionEmail(venueName, reason),
-  });
+  return sendLogged(
+    {
+      to: email,
+      subject: `Update on your ${venueName} registration`,
+      html: venueRejectionEmail(venueName, reason),
+    },
+    'venue_rejection',
+    { trigger: 'rejection' }
+  );
 }
 
 /**
@@ -71,11 +114,15 @@ export async function sendEventSubmissionEmail(
   eventTitle: string,
   venueName: string
 ): Promise<EmailResult> {
-  return sendEmail({
-    to: email,
-    subject: `Event Submitted - ${eventTitle}`,
-    html: eventSubmissionConfirmation(eventTitle, venueName),
-  });
+  return sendLogged(
+    {
+      to: email,
+      subject: `Event Submitted - ${eventTitle}`,
+      html: eventSubmissionConfirmation(eventTitle, venueName),
+    },
+    'event_submission',
+    { trigger: 'registration' }
+  );
 }
 
 /**
@@ -87,11 +134,15 @@ export async function sendEventApprovalEmail(
   eventSlug: string,
   venueName: string
 ): Promise<EmailResult> {
-  return sendEmail({
-    to: email,
-    subject: `🎊 Your event "${eventTitle}" is now live!`,
-    html: eventApprovalEmail(eventTitle, eventSlug, venueName),
-  });
+  return sendLogged(
+    {
+      to: email,
+      subject: `🎊 Your event "${eventTitle}" is now live!`,
+      html: eventApprovalEmail(eventTitle, eventSlug, venueName),
+    },
+    'event_approval',
+    { trigger: 'approval' }
+  );
 }
 
 /**
@@ -103,11 +154,15 @@ export async function sendEventRejectionEmail(
   venueName: string,
   reason: string
 ): Promise<EmailResult> {
-  return sendEmail({
-    to: email,
-    subject: `Update on your event "${eventTitle}"`,
-    html: eventRejectionEmail(eventTitle, venueName, reason),
-  });
+  return sendLogged(
+    {
+      to: email,
+      subject: `Update on your event "${eventTitle}"`,
+      html: eventRejectionEmail(eventTitle, venueName, reason),
+    },
+    'event_rejection',
+    { trigger: 'rejection' }
+  );
 }
 
 /**
@@ -118,25 +173,38 @@ export async function sendPasswordResetEmail(
   resetToken: string,
   expiresIn: string = '1 hour'
 ): Promise<EmailResult> {
-  return sendEmail({
-    to: email,
-    subject: 'Reset Your BahrainNights Password',
-    html: passwordResetEmail(resetToken, expiresIn),
-  });
+  return sendLogged(
+    {
+      to: email,
+      subject: 'Reset Your BahrainNights Password',
+      html: passwordResetEmail(resetToken, expiresIn),
+    },
+    'password_reset'
+  );
 }
 
 /**
- * Send welcome email after first login
+ * Send the WELCOME email to a venue.
+ *
+ * This goes out when a venue registration is APPROVED - not when the form is
+ * submitted. A pending venue should not be welcomed to a platform it is not
+ * on yet.
  */
 export async function sendWelcomeEmail(
   email: string,
-  venueName: string
+  venueName: string,
+  venueSlug: string
 ): Promise<EmailResult> {
-  return sendEmail({
-    to: email,
-    subject: `Welcome to BahrainNights, ${venueName}!`,
-    html: welcomeEmail(venueName),
-  });
+  return sendLogged(
+    {
+      to: email,
+      subject: `Welcome to Bahrain Nights - ${venueName} is live`,
+      html: welcomeEmail(venueName, venueSlug),
+      text: welcomeEmailText(venueName, venueSlug),
+    },
+    'venue_welcome',
+    { venue_slug: venueSlug, trigger: 'approval' }
+  );
 }
 
 /**
@@ -145,11 +213,14 @@ export async function sendWelcomeEmail(
 export async function sendPasswordChangedEmail(
   email: string
 ): Promise<EmailResult> {
-  return sendEmail({
-    to: email,
-    subject: 'Your BahrainNights Password Has Been Changed',
-    html: passwordChangedEmail(),
-  });
+  return sendLogged(
+    {
+      to: email,
+      subject: 'Your BahrainNights Password Has Been Changed',
+      html: passwordChangedEmail(),
+    },
+    'password_changed'
+  );
 }
 
 /**
@@ -161,13 +232,16 @@ export async function sendContactFormNotification(
   recipient: string = process.env.CONTACT_FORM_RECIPIENT || 'sales@bahrainnights.com'
 ): Promise<EmailResult> {
   const subject = data.subject?.trim() || 'General enquiry';
-  return sendEmail({
-    to: recipient,
-    subject: `[BahrainNights] ${subject} — ${data.name}`,
-    html: contactFormNotification(data),
-    text: `New contact form enquiry\n\nName: ${data.name}\nEmail: ${data.email}\nSubject: ${subject}\n\nMessage:\n${data.message}`,
-    replyTo: data.email,
-  });
+  return sendLogged(
+    {
+      to: recipient,
+      subject: `[BahrainNights] ${subject} — ${data.name}`,
+      html: contactFormNotification(data),
+      text: `New contact form enquiry\n\nName: ${data.name}\nEmail: ${data.email}\nSubject: ${subject}\n\nMessage:\n${data.message}`,
+      replyTo: data.email,
+    },
+    'contact_notification'
+  );
 }
 
 /**
@@ -177,12 +251,15 @@ export async function sendContactFormConfirmation(
   data: ContactFormData
 ): Promise<EmailResult> {
   const subject = data.subject?.trim() || 'your enquiry';
-  return sendEmail({
-    to: data.email,
-    subject: 'We received your message — BahrainNights',
-    html: contactFormConfirmation(data),
-    text: `Hi ${data.name},\n\nThanks for getting in touch about "${subject}". Your message has reached the BahrainNights team and we usually respond within one business day.\n\nIf it is urgent, call us on +973 3900 7750.\n\nBahrainNights.com`,
-  });
+  return sendLogged(
+    {
+      to: data.email,
+      subject: 'We received your message — BahrainNights',
+      html: contactFormConfirmation(data),
+      text: `Hi ${data.name},\n\nThanks for getting in touch about "${subject}". Your message has reached the BahrainNights team and we usually respond within one business day.\n\nIf it is urgent, call us on +973 3900 7750.\n\nBahrainNights.com`,
+    },
+    'contact_confirmation'
+  );
 }
 
 // Re-export types and low-level function for custom emails
