@@ -35,7 +35,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     : categoryLabels[artist.category];
 
   return {
-    title: `${artist.stage_name} - ${displayCategory} | Book Now | Bahrain Nights`,
+    // `absolute` because the title already ends with "| Bahrain Nights" and
+    // the layout template appends it a second time. The rendered title was
+    // "DJ Alona - DJ | Book Now | Bahrain Nights | Bahrain Nights".
+    title: {
+      absolute: `${artist.stage_name} - ${displayCategory} | Book Now | Bahrain Nights`,
+    },
     description: artist.short_description || artist.bio || `Book ${artist.stage_name} for your event in Bahrain. Professional ${displayCategory.toLowerCase()} available for private parties, corporate events, weddings, and more.`,
     openGraph: {
       title: `${artist.stage_name} - ${displayCategory}`,

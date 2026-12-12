@@ -2,7 +2,11 @@ import { OG_IMAGE } from '@/lib/og';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'List Your Event on Bahrain Nights',
+  // `absolute` because the title already ends with "on Bahrain Nights" and
+  // the layout template appends "| Bahrain Nights" again.
+  title: {
+    absolute: 'List Your Event on Bahrain Nights',
+  },
   description: 'Promote your event on BahrainNights. Reach thousands of people looking for events and things to do in Bahrain. Free and premium listings available.',
   alternates: {
     canonical: 'https://www.bahrainnights.com/list-event',

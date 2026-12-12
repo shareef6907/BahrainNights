@@ -18,7 +18,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   return {
-    title: `${venue.name} | Cafes in Bahrain | Bahrain Nights`,
+    // `absolute` because the title already ends with "| Bahrain Nights" and
+    // the layout template appends it a second time.
+    title: {
+      absolute: `${venue.name} | Cafes in Bahrain | Bahrain Nights`,
+    },
     description: venue.description?.slice(0, 160) || `Discover ${venue.name} in ${venue.area}, Bahrain. View photos, hours, menu, and more.`,
     openGraph: {
       title: venue.name,

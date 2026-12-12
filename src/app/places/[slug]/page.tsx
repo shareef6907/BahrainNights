@@ -24,7 +24,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   return {
-    title: `${venue.name} | Bahrain Nights`,
+    // `absolute` because the title already ends with "| Bahrain Nights" and
+    // the layout template appends it a second time. The rendered title was
+    // "Circa | Bahrain Nights | Bahrain Nights" on every venue page.
+    title: {
+      absolute: `${venue.name} | Bahrain Nights`,
+    },
     description: venue.description?.slice(0, 160) || `Discover ${venue.name} in ${venue.area}, Bahrain`,
     alternates: {
       canonical: `https://www.bahrainnights.com/places/${slug}`,
