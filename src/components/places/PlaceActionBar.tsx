@@ -2,7 +2,7 @@
 
 import { motion } from 'framer-motion';
 import { Phone, Navigation, Calendar, Menu, Instagram, Globe, MessageCircle } from 'lucide-react';
-import EatAppBookingButton from './EatAppBookingButton';
+import BookTableButton from './BookTableButton';
 
 interface PlaceActionBarProps {
   phone?: string;
@@ -15,6 +15,13 @@ interface PlaceActionBarProps {
   instagram?: string;
   website?: string;
   name: string;
+  /**
+   * The venue's slug.
+   *
+   * Some booking providers bind themselves to an element and need an
+   * id for it, and the slug is what that id is built from.
+   */
+  venueSlug?: string;
 }
 
 export default function PlaceActionBar({
@@ -28,6 +35,7 @@ export default function PlaceActionBar({
   instagram,
   website,
   name,
+  venueSlug,
 }: PlaceActionBarProps) {
   const handleCall = () => {
     if (phone) {
@@ -155,13 +163,14 @@ export default function PlaceActionBar({
             a Book Table button that does nothing is not.
           */}
           {bookingUrl && (
-            <EatAppBookingButton
+            <BookTableButton
               bookingUrl={bookingUrl}
+              venueSlug={venueSlug}
               className="flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-yellow-400 via-orange-500 to-pink-500 rounded-xl text-black font-bold whitespace-nowrap hover:shadow-lg hover:shadow-orange-500/25 transition-all"
             >
               <Calendar className="w-5 h-5" />
               <span>Book Table</span>
-            </EatAppBookingButton>
+            </BookTableButton>
           )}
 
           {/* Menu Button */}

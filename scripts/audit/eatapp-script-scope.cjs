@@ -22,7 +22,7 @@ async function scriptLoadsOn(page, url) {
   page.on('request', (r) => {
     if (r.url().includes(CLOUDFRONT)) requests.push(r.url());
   });
-  await page.goto(url, { waitUntil: 'networkidle', timeout: 90000 });
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForTimeout(4000);
   return requests;
 }
