@@ -1,23 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import {
+  GEMINI_MODEL,
+  GEMINI_GENERATION_CONFIG,
+  getGoogleStatus,
+  isTruncated,
+} from '@/lib/gemini-model';
 
 // Initialize Gemini AI
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
-
-/**
- * THE MODEL.
- *
- * `gemini-2.0-flash` was the free-tier model when this was written. It
- * is no longer the current one. On a prepaid tier an old model can be
- * rejected for reasons that have nothing to do with the credits, and
- * the error that comes back does not say which model was refused - so
- * an out-of-date model is indistinguishable from an empty account.
- *
- * `gemini-2.5-flash` is the current Flash. It is overridable, so the
- * model can be changed without a code change if Google moves it on
- * again.
- */
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
 // Rate limiting: simple in-memory store (resets on server restart)
 const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
@@ -128,16 +119,41 @@ export async function POST(request: NextRequest) {
 
     const result = await model.generateContent({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.7,
-        topK: 40,
-        topP: 0.95,
-        maxOutputTokens: 500,
-      },
+      generationConfig: GEMINI_GENERATION_CONFIG,
     });
 
     const response = result.response;
     const generatedText = response.text();
+
+    /*
+     * A TRUNCATED ANSWER IS A FAILURE.
+     *
+     * `finishReason: MAX_TOKENS` means the model ran out of budget
+     * mid-sentence. On the old 500-token budget it spent 478 tokens
+     * thinking and 18 on the answer, and the description came back
+     * cut off in the middle of a word.
+     *
+     * A half sentence must never be shown to a client as if it were
+     * a finished description - it would be published.
+     */
+    const theFinishReason = response.candidates?.[0]?.finishReason;
+    if (isTruncated(theFinishReason)) {
+      console.error(
+        `[ai] The answer was truncated by the token budget (${GEMINI_MODEL}). ` +
+          `The budget is ${GEMINI_GENERATION_CONFIG.maxOutputTokens}. Raise GEMINI_MAX_OUTPUT_TOKENS.`
+      );
+      return NextResponse.json(
+        {
+          error:
+            'The AI service ran out of output budget and the description was cut off. The model budget needs raising.',
+          theStatus: 500,
+          theReason: 'truncated',
+          theModel: GEMINI_MODEL,
+          theFinishReason,
+        },
+        { status: 500 }
+      );
+    }
 
     if (!generatedText) {
       return NextResponse.json(
@@ -162,35 +178,34 @@ export async function POST(request: NextRequest) {
     console.error('AI Generation Error:', error);
 
     /*
-     * THE REAL ERROR, UNMASKED.
+     * THE REAL ERROR, AND IT IS KEYED OFF THE NUMERIC STATUS.
      *
-     * The old catch matched on `error.message.includes('quota')` and
-     * returned a flat "API quota exceeded. Please try again later."
-     * with a 429.
+     * NEVER off a message substring.
      *
-     * That was wrong twice over:
+     * This cost a full day. The catch matched
+     * `error.message.includes('rate')`, and the word "rate" is inside
+     * `...flash:geneRATEContent:` in the URL that the SDK puts in the
+     * error message. So a RETIRED MODEL - which Google refuses with a
+     * 404 - was reported as a transient rate limit, and "wait a minute"
+     * was the advice, for a day.
      *
-     * 1. IT MASKED THE REAL STATUS. Google returns HTTP 402
-     *    RESOURCE_EXHAUSTED with "Your prepayment credits are
-     *    depleted" - a BILLING problem that no amount of waiting
-     *    fixes. The route reported it as a 429 rate limit, which
-     *    tells the operator to wait and try again. Waiting is
-     *    exactly what does not work.
+     * It also missed the 404 entirely: the SDK's message says
+     * "404 Not Found" - capital N, capital F - so the lowercase
+     * 'not found' test never matched.
      *
-     * 2. IT WAS NOT PERSISTENT. A 429 with "please try again later"
-     *    reads as a transient blip. The account had been empty for
-     *    days.
+     * The status is a NUMBER and it is unambiguous:
      *
-     * So the status Google actually sent is passed through, and the
-     * message says what is true and what to do about it.
+     *     401  the key is wrong
+     *     402  the account has no prepaid credit
+     *     404  the model is retired, or does not exist for this key
+     *     429  genuinely rate limited
+     *
+     * So the branches are ordered by status, and the status decides.
      */
-    const theStatus =
-      typeof error === 'object' && error !== null && 'status' in error
-        ? Number((error as { status?: number }).status)
-        : undefined;
+    const theStatus = getGoogleStatus(error);
 
     if (error instanceof Error) {
-      if (error.message.includes('API_KEY') || error.message.includes('API key not valid')) {
+      if (theStatus === 401 || error.message.includes('API_KEY') || error.message.includes('API key not valid')) {
         return NextResponse.json(
           { error: 'Invalid API key. Please check your GEMINI_API_KEY configuration.' },
           { status: 401 }
@@ -198,23 +213,40 @@ export async function POST(request: NextRequest) {
       }
 
       /*
-       * THE BILLING CASE - Google says 402 RESOURCE_EXHAUSTED, and
-       * the message says the prepayment credits are depleted.
+       * THE MODEL CASE - 404.
        *
-       * It is passed through as 402, with the real message, because
-       * that is what it is. A 429 would tell the operator to wait.
+       * This is the one that was disguised. It is now its own case,
+       * it is checked BEFORE the rate limit, and the message says what
+       * to do about it.
        */
-      if (
-        theStatus === 402 ||
-        error.message.includes('RESOURCE_EXHAUSTED') ||
-        error.message.includes('prepayment credits are depleted') ||
-        error.message.includes('billing')
-      ) {
+      if (theStatus === 404) {
+        return NextResponse.json(
+          {
+            error:
+              `The AI model "${GEMINI_MODEL}" is no longer available and needs updating. ` +
+              `Set GEMINI_MODEL in the environment to a model this Google AI Studio project can call. ` +
+              `Check the live model list for the project: https://aistudio.google.com/prompts/new_chat?model=${GEMINI_MODEL}`,
+            theStatus: 404,
+            theReason: 'model_not_found',
+            theModel: GEMINI_MODEL,
+          },
+          { status: 404 }
+        );
+      }
+
+      /*
+       * THE BILLING CASE - 402.
+       *
+       * A BILLING problem that no amount of waiting fixes. It is
+       * passed through as 402 with the real message, because a 429
+       * would tell the operator to wait.
+       */
+      if (theStatus === 402) {
         return NextResponse.json(
           {
             error:
               'The AI service has no prepaid credit left. The Google AI Studio project for this key needs a top-up before descriptions can be generated.',
-            theStatus: theStatus ?? 402,
+            theStatus: 402,
             theReason: 'billing',
             theModel: GEMINI_MODEL,
           },
@@ -222,28 +254,22 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (error.message.includes('quota') || error.message.includes('rate')) {
+      /*
+       * THE RATE LIMIT CASE - 429, and ONLY 429.
+       *
+       * Nothing else reaches here. A status of 429 is the only thing
+       * that is a rate limit.
+       */
+      if (theStatus === 429) {
         return NextResponse.json(
           {
             error:
               'The AI service is temporarily rate limited. Please try again in a minute.',
-            theStatus: theStatus ?? 429,
+            theStatus: 429,
             theReason: 'rate_limit',
             theModel: GEMINI_MODEL,
           },
           { status: 429 }
-        );
-      }
-
-      if (error.message.includes('not found') || error.message.includes('NOT_FOUND')) {
-        return NextResponse.json(
-          {
-            error: `The AI model "${GEMINI_MODEL}" is not available for this key.`,
-            theStatus: theStatus ?? 404,
-            theReason: 'model_not_found',
-            theModel: GEMINI_MODEL,
-          },
-          { status: 404 }
         );
       }
     }
